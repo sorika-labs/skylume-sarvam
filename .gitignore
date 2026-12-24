@@ -1,0 +1,45 @@
+# Secrets & environment files (NEVER commit)
+.env
+.env.*
+!.env.example
+*.env
+*.pem
+*.key
+*.p12
+secrets/
+
+# Dependencies & build output
+node_modules/
+dist/
+build/
+.cache/
+.turbo/
+
+# Local media uploads, generated clips & logs
+uploads/
+backend/uploads/
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.mp3
+*.wav
+*.srt
+*.ass
+*.log
+npm-debug.log*
+.tmp_*
+
+# Unrelated local reference folder
+onyx-main/
+
+# Python / OS / IDE
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,29 @@
+# Universal Execution Agent — Custom Non-Commercial License
+
+Copyright (c) 2026 Universal Execution Agent Author. All rights reserved.
+
+> **STATUS: WORK IN PROGRESS (Active Development)**
+> This repository is an active hackathon build submitted for Sarvam AI's "Stop Procrastinating" track. Features, APIs, and architecture are actively evolving and incomplete.
+
+---
+
+## Terms of Use
+
+1. **No Commercial Use Without Permission**
+   You may **not** use, copy, modify, host, redistribute, sell, sublicense, or incorporate this software (or any substantial portion of it) for **any commercial purpose** — including SaaS products, paid services, client work, internal business tooling, or monetized distribution — **without prior explicit written permission from the copyright holder**.
+
+2. **Permitted Non-Commercial Access**
+   Subject to this notice being preserved in full, you may:
+   - View and inspect the source code on GitHub.
+   - Evaluate the project for hackathon judging, educational study, or personal non-commercial review.
+
+3. **No Redistribution or Rebranding**
+   You may not republish forks or modified copies claiming authorship or removing this license notice without prior written permission.
+
+4. **Third-Party Components**
+   Open-source dependencies referenced in `package.json` remain under their respective licenses.
+
+5. **Work in Progress & No Warranty**
+   THIS SOFTWARE IS UNDER ACTIVE DEVELOPMENT AND IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.
+
+For commercial licensing inquiries or written permission, please contact the repository owner directly via GitHub.
