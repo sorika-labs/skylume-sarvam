@@ -136,9 +136,9 @@ const css = /* css */ `
   .ui-shm-text { animation: none; background-image: none; -webkit-text-fill-color: currentColor; }
 }
 
-/* Dark mode: follows a .dark class or data-theme="dark" on any ancestor, e.g. <html> */
-:where(.dark, [data-theme="dark"]) .ui-shm,
-:where(.dark, [data-theme="dark"]) .ui-shm-text {
+/* Dark mode: follows .dark, .theme-apricity-dark, or data-theme="dark" on any ancestor */
+:where(.dark, .theme-apricity-dark, [data-theme="dark"]) .ui-shm,
+:where(.dark, .theme-apricity-dark, [data-theme="dark"]) .ui-shm-text {
   --ui-shm-base: #2f2f33;
   --ui-shm-glow: rgba(255, 255, 255, 0.08);
   --ui-shm-text: #6e6e73;

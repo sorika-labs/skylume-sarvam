@@ -1,3 +1,5 @@
+import { Skeleton } from "@/components/affectui/ShimmerLoader.js";
+
 const DEFAULT_TEMPLATE_SKELETON_CARD_KEYS = [
   "template-skeleton-1",
   "template-skeleton-2",
@@ -14,17 +16,17 @@ export function AutomationTemplateSkeletonGrid({ label }: { label: string }) {
           key={key}
           data-automation-template-skeleton-card
           aria-hidden="true"
-          className="motion-safe:animate-pulse flex min-h-[114px] flex-col gap-2 rounded-xl border border-card-border bg-background p-3"
+          className="flex min-h-[114px] flex-col gap-2.5 rounded-xl border border-card-border bg-background p-3.5"
         >
-          <div className="flex items-center gap-1">
-            <span className="size-5 shrink-0 rounded-md bg-surface" />
-            <span className="h-5 w-1/2 rounded-md bg-surface" />
+          <div className="flex items-center gap-2">
+            <Skeleton width={20} height={20} radius={6} />
+            <Skeleton width="48%" height={14} radius={6} />
           </div>
           <div className="flex flex-1 flex-col gap-2">
-            <span className="h-5 w-full rounded-md bg-surface" />
-            <span className="h-5 w-3/4 rounded-md bg-surface" />
+            <Skeleton width="100%" height={12} radius={6} />
+            <Skeleton width="76%" height={12} radius={6} />
           </div>
-          <span className="h-5 w-1/2 rounded-md bg-surface" />
+          <Skeleton width="42%" height={12} radius={6} />
         </div>
       ))}
     </div>

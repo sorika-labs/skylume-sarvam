@@ -115,7 +115,7 @@ export function PurposeSections({
                       >
                         <Button
                           variant="ghost"
-                          size="icon-sm"
+                          size="icon"
                           className="text-foreground-subtle hover:text-foreground"
                           data-testid="virtual-project-toggle-all"
                           aria-label={msg(hasExpandedProjects ? "collapseAll" : "expandAll")}
@@ -123,9 +123,9 @@ export function PurposeSections({
                           onClick={onToggleProjects}
                         >
                           {hasExpandedProjects ? (
-                            <ListChevronsDownUp className="size-3.5" />
+                            <ListChevronsDownUp className="size-4" />
                           ) : (
-                            <ListChevronsUpDown className="size-3.5" />
+                            <ListChevronsUpDown className="size-4" />
                           )}
                         </Button>
                       </ControlHintTooltip>
@@ -133,16 +133,16 @@ export function PurposeSections({
                     <ControlHintTooltip title={msg(isProject ? "new" : "createTask")}>
                       <Button
                         variant="ghost"
-                        size="icon-sm"
+                        size="icon"
                         className="text-foreground-subtle hover:text-foreground"
                         data-testid={isProject ? "virtual-project-add" : "virtual-project-new-task"}
                         aria-label={msg(isProject ? "new" : "createTask")}
                         onClick={isProject ? onAdd : onCreate}
                       >
                         {isProject ? (
-                          <Plus className="size-3.5" />
+                          <Plus className="size-4" />
                         ) : (
-                          <MessageCirclePlus className="size-3.5" />
+                          <MessageCirclePlus className="size-4" />
                         )}
                       </Button>
                     </ControlHintTooltip>

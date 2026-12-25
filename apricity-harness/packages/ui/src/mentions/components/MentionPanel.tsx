@@ -9,6 +9,7 @@ import {
   testId,
 } from "@apricity/shared/test-ids";
 import { cn } from "@/components/lib/utils.js";
+import { Skeleton } from "@/components/affectui/ShimmerLoader.js";
 import { CircleAlertIcon, Info } from "lucide-react";
 import {
   EMPTY_SCROLL_MASK_STATE,
@@ -400,10 +401,10 @@ function StatusRow({ row }: { row: Extract<VirtualRow, { kind: "status" }> }) {
       >
         {Array.from({ length: LOADING_ROW_COUNT }, (_, index) => (
           <div key={index} aria-hidden="true" className="py-px">
-            <div className="flex h-8 items-center gap-3 px-3 motion-safe:animate-pulse">
-              <span className="size-5 shrink-0 rounded-md bg-surface-hover" />
-              <span className="h-3 w-28 rounded-sm bg-surface-hover" />
-              <span className="hidden h-2.5 w-40 rounded-sm bg-surface-hover sm:block" />
+            <div className="flex h-8 items-center gap-3 px-3">
+              <Skeleton width={20} height={20} radius={6} />
+              <Skeleton width={112} height={12} radius={4} />
+              <Skeleton width={160} height={10} radius={4} className="hidden sm:block" />
             </div>
           </div>
         ))}

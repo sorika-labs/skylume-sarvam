@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Skeleton } from "@/components/affectui/ShimmerLoader.js";
 import { ContextMenuItem } from "@/components/ui/context-menu.js";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu.js";
 import { DefaultFileApplicationLabel } from "@/file-menu/DefaultFileApplicationLabel.js";
@@ -131,16 +132,15 @@ function FileApplicationPlaceholderRows({
           // 「更多打开方式」是子菜单触发行，行高比普通项小；占位必须与真实行逐行等高，结果回来才不挪位。
           className={hasMoreSlot && index === rows - 1 ? "text-ui-base" : undefined}
         >
-          <span
-            aria-hidden="true"
-            className="size-4 shrink-0 animate-pulse rounded bg-menu-hover"
-          />
+          <Skeleton width={16} height={16} radius={4} />
           <span aria-hidden="true" className="relative min-w-0 flex-1">
             {/* 隐形文字撑出与真实菜单项相同的行高。 */}
             <span className="invisible">{label}</span>
-            <span
-              className="absolute inset-y-0 left-0 my-auto h-3 animate-pulse rounded bg-menu-hover"
-              style={{ width: `${[62, 48, 56, 40][index % 4]}%` }}
+            <Skeleton
+              height={12}
+              radius={4}
+              width={`${[62, 48, 56, 40][index % 4]}%`}
+              className="absolute inset-y-0 left-0 my-auto"
             />
           </span>
         </Item>

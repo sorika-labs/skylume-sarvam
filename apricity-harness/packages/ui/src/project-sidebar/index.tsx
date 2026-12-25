@@ -56,6 +56,7 @@ import { ProjectSidebarListHeader } from "@/project-sidebar/ProjectSidebarListHe
 import { ProjectSidebarNavigation } from "@/project-sidebar/ProjectSidebarNavigation.js";
 import { HomeOnlyWorkspaceRows } from "@/project-sidebar/HomeOnlyWorkspaceRows.js";
 import { ApricityBrandMark } from "@/ApricityBrandMark.js";
+import { Skeleton } from "@/components/affectui/ShimmerLoader.js";
 import { WorkspaceSidebarFooter } from "@/WorkspaceSidebarFooter.js";
 import { SidebarBottomActivity } from "@/sidebar-activity/SidebarBottomActivity.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
@@ -417,9 +418,18 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
                         />
                       )}
                       {loading && !homeOnlySwitcher ? (
-                        <p className="px-4 text-ui-sm text-foreground-subtle">
-                          {intl.formatMessage({ id: "common.loading" })}
-                        </p>
+                        <div
+                          role="status"
+                          aria-label={intl.formatMessage({ id: "common.loading" })}
+                          className="flex flex-col gap-2 px-4 py-1"
+                        >
+                          <span className="sr-only">
+                            {intl.formatMessage({ id: "common.loading" })}
+                          </span>
+                          <Skeleton width="78%" height={12} radius={6} />
+                          <Skeleton width="56%" height={12} radius={6} />
+                          <Skeleton width="66%" height={12} radius={6} />
+                        </div>
                       ) : null}
                       {error && !homeOnlySwitcher ? (
                         <p role="alert" className="px-4 text-ui-sm text-destructive">

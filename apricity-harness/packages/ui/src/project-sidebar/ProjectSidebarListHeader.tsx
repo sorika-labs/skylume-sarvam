@@ -49,13 +49,13 @@ export const ProjectSidebarListHeader = memo(function ProjectSidebarListHeader({
       >
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           className="shrink-0 text-foreground-subtle hover:text-foreground"
           data-testid="sidebar-search-open"
           aria-label={intl.formatMessage({ id: "commandCenter.open" })}
           onClick={onOpenCommandCenter}
         >
-          <Search className="size-3.5" />
+          <Search className="size-4" />
         </Button>
       </ControlHintTooltip>
       <DropdownMenu>
@@ -63,12 +63,12 @@ export const ProjectSidebarListHeader = memo(function ProjectSidebarListHeader({
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               className="shrink-0 text-foreground-subtle hover:text-foreground"
               data-testid="sidebar-view-menu"
               aria-label={intl.formatMessage({ id: "project.view" })}
             >
-              <ListFilter className="size-3.5" />
+              <ListFilter className="size-4" />
             </Button>
           </DropdownMenuTrigger>
         </ControlHintTooltip>

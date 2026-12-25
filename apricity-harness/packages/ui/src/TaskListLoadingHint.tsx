@@ -1,13 +1,15 @@
-import { Spinner } from "@/components/ui/spinner.js";
+import { ShimmerText } from "@/components/affectui/ShimmerLoader.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
 
 export function TaskListLoadingHint() {
   const { intl } = useApricityIntl();
 
   return (
-    <div className="flex items-center gap-2 px-2.5 py-1 text-ui-base text-foreground-subtlest">
-      <Spinner className="size-4 text-foreground-subtlest" />
-      <span>{intl.formatMessage({ id: "taskList.loading" })}</span>
+    <div
+      role="status"
+      className="flex items-center gap-2 px-2.5 py-1.5 text-ui-base text-foreground-subtlest"
+    >
+      <ShimmerText>{intl.formatMessage({ id: "taskList.loading" })}</ShimmerText>
     </div>
   );
 }

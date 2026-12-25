@@ -37,6 +37,7 @@ import {
 } from "@apricity/shared/test-ids";
 import { Button } from "@/components/ui/button.js";
 import { toast } from "@/components/ui/toast.js";
+import { ApricityBrandMark } from "@/ApricityBrandMark.js";
 import { DesktopWindowFrame } from "@/DesktopWindowFrame.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
@@ -1568,8 +1569,15 @@ export function SettingsPage({
               spec：docs/settings-narrow-layout.md */}
           <aside className="min-w-0">
             <div className="flex h-full flex-col compact-web:flex-row compact-web:items-center">
-              <div className="h-12 [app-region:drag] compact-web:hidden"></div>
-              <div className="px-2 pb-3 pt-3 compact-web:shrink-0 compact-web:py-1.5 compact-web:pr-0">
+              <div className="flex h-14 shrink-0 items-center px-2.5 [app-region:drag] max-lg:justify-center max-lg:px-1 compact-web:hidden">
+                <div className="[app-region:no-drag]">
+                  <ApricityBrandMark
+                    onClick={onBack}
+                    className="max-lg:px-1 [&_img]:max-lg:hidden"
+                  />
+                </div>
+              </div>
+              <div className="px-2.5 pb-2.5 pt-1 compact-web:shrink-0 compact-web:py-1.5 compact-web:pr-0">
                 {onBack ? (
                   <ControlHintTooltip
                     title={intl.formatMessage({
@@ -1586,7 +1594,7 @@ export function SettingsPage({
                       aria-label={intl.formatMessage({
                         id: "workspace.backToWorkspace",
                       })}
-                      className="m-1 w-[calc(100%-0.5rem)] justify-start gap-2 rounded-xl bg-surface px-1.5 text-remote-foreground-muted hover:bg-surface-hover hover:text-foreground max-lg:m-1 max-lg:size-10 max-lg:justify-center max-lg:px-0"
+                      className="h-9 w-full justify-start gap-2 rounded-[10px] border border-border bg-card px-3 text-[13.5px] font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/4%)] transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-surface-hover active:scale-[0.985] max-lg:mx-auto max-lg:size-10 max-lg:justify-center max-lg:px-0"
                       onClick={() => {
                         runUserAction({
                           input: {
@@ -1605,8 +1613,8 @@ export function SettingsPage({
                         });
                       }}
                     >
-                      <ArrowLeft className="size-4" />
-                      <span className="max-lg:sr-only">
+                      <ArrowLeft className="size-4 shrink-0 text-foreground-subtle" />
+                      <span className="truncate max-lg:sr-only">
                         {intl.formatMessage({
                           id: "workspace.backToWorkspace",
                         })}

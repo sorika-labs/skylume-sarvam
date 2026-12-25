@@ -341,7 +341,7 @@ const enUS: Record<string, string> = {
   "projectManagement.confirm.data.title": "Remove {count} projects and delete their data?",
   "projectManagement.confirm.data.titleOne": "Remove 1 project and delete its data?",
   "projectManagement.confirm.data.description":
-    "They leave the sidebar and the project picker. The {sessions} of the {count} projects on this computer are deleted with their files. Folders on disk are not touched.",
+    "Removes {count} projects and {sessions} from Apricity. Folders on disk stay untouched.",
   "projectManagement.confirm.data.descriptionOne":
     "They leave the sidebar and the project picker. The {sessions} of the project on this computer are deleted with their files. Folders on disk are not touched.",
   "projectManagement.confirm.data.noRestore":
@@ -3787,7 +3787,7 @@ const enUS: Record<string, string> = {
   "chat.pendingCommand.resend": "Send again",
   "chat.pendingCommand.dismiss": "Later",
   "chat.runtimeExit.outOfMemory":
-    "The background runtime exited unexpectedly because the system ran out of memory. Another program may be using a lot of memory. Running tasks and subagents were interrupted.",
+    "The runtime stopped because the system ran out of memory. Running tasks were interrupted.",
   "chat.runtimeExit.generic":
     "The background runtime exited unexpectedly. Running tasks and subagents were interrupted.",
   "chat.runtimeExit.dismiss": "Dismiss",
@@ -3828,7 +3828,7 @@ const enUS: Record<string, string> = {
     "This Agent version does not support restarting tasks. Update it first.",
   "taskList.recoverWorkspace": "Restart Agent process",
   "taskList.recoverWorkspaceDescription":
-    "Task resources could not be safely released. Continuing stops every task sharing this Agent process, including tasks in other workspaces. Conversation history is kept.",
+    "Stops all tasks sharing this runtime so it can restart. Chat history is kept.",
   "taskList.restart": "Restart task",
   "taskList.restarting": "Restarting task…",
   "taskList.restartFailed": "Restart failed. Check the task status and try again.",
@@ -4080,25 +4080,25 @@ const enUS: Record<string, string> = {
   "settings.terminalFontFamilyPlaceholder": "Leave blank to inherit, e.g. MesloLGS NF, monospace",
   "settings.integratedTerminalShell": "Integrated terminal shell",
   "settings.integratedTerminalShellDescription":
-    "Used in new sessions and sessions restored after an app restart. Active sessions keep their current shell. On Windows, Bash uses this shell; Auto tries Git Bash, then cmd.exe.",
+    "Applies to new sessions. On Windows, Auto tries Git Bash then cmd.exe.",
   "settings.integratedTerminalShell.auto": "Auto",
   "settings.toolSearch": "Tool search",
   "settings.toolSearchDescription":
-    "Auto selects native or local search for the model. Local loads tools on demand. Off sends the full tool catalog. Applies to new sessions and sessions restored after an app restart; active sessions keep their settings.",
+    "Auto picks the best search mode. Local loads tools on demand. Off sends all tools.",
   "settings.toolSearchExperimentalNotice":
-    "Experimental feature. Using native mode with a model provider that does not fully support native ToolSearch may invalidate prompt caching and increase token usage.",
+    "Experimental. Native mode may affect prompt caching on unsupported providers.",
   "settings.toolSearch.auto": "Auto",
   "settings.toolSearch.local": "Local",
   "settings.toolSearch.off": "Off",
   "settings.nativeSearchEnhancements": "Enhanced Find and Grep",
   "settings.nativeSearchEnhancementsDescription":
-    "Use enhanced Find and Grep in new sessions and sessions restored after an app restart. Active sessions keep their current setting; Find remains unchanged on Windows.",
+    "Use faster Find and Grep in new sessions.",
   "settings.totalTokensReminder": "Token budget reminder",
   "settings.totalTokensReminderDescription":
-    "Give the model a fixed token budget and the amount left each turn, in new sessions and sessions restored after an app restart. It is only a reminder and does not limit usage. Active sessions keep their current setting.",
+    "Reminds the model of remaining tokens each turn without limiting usage.",
   "settings.agentAlwaysBackground": "Always run subagents in the background",
   "settings.agentAlwaysBackgroundDescription":
-    "Subagents always start in the background and their results arrive in a later turn, so you can keep working while they run. Turn this off to let the model choose: subagents then run in the foreground unless it asks for the background. Applies to new sessions and sessions restored after an app restart; active sessions keep their current setting.",
+    "Run subagents in the background so you can keep working.",
   "settings.replyLanguage": "Reply language",
   "settings.replyLanguageDescription":
     "The agent replies in this language. Leave empty to follow the conversation language.",
@@ -4109,7 +4109,7 @@ const enUS: Record<string, string> = {
   "settings.memory": "Memory",
   "settings.personalization.title": "Personalization",
   "settings.personalization.description":
-    "Add custom instructions to personalize Agent responses. Instructions apply to future conversations of the local Agent; remote devices need separate configuration.",
+    "Custom instructions for future chats.",
   "settings.personalization.placeholder": "Add custom instructions...",
   "settings.personalization.editorLabel": "Custom instructions editor",
   "settings.personalization.saved": "Saved; effective for new conversations",
@@ -4177,7 +4177,7 @@ const enUS: Record<string, string> = {
   "settings.httpProxyNoProxyPlaceholder": "e.g. localhost,127.0.0.1,::1,.example.com,*.corp.com",
   "settings.httpProxyCaCertPath": "Custom certificate",
   "settings.httpProxyCaCertPathDescription":
-    "Optional. Set a PEM root certificate path to inject it as NODE_EXTRA_CA_CERTS for models, MCP, command tools, and extensions, and to trust it in renderer certificate verification. Restart the app to take effect.",
+    "Optional PEM root certificate path. Restart to apply.",
   "settings.httpProxyCaCertPathPlaceholder": "e.g. /Users/name/certs/root-ca.pem",
   "settings.httpProxySavedHint": "Network proxy settings saved. Restart the app to take effect.",
   "settings.desktopChromiumHardwareAcceleration": "Chrome hardware acceleration",
@@ -4187,7 +4187,7 @@ const enUS: Record<string, string> = {
     "Chrome hardware acceleration setting saved. Restart the app to take effect.",
   "settings.receivePreviewUpdates": "Receive preview updates early",
   "settings.receivePreviewUpdatesDescription":
-    "When enabled, you will get the earliest access to new features and improvements. When disabled, you will receive update pushes according to the regular release schedule.",
+    "Get early access to preview updates.",
   "settings.autoDownloadAndInstallUpdates": "Automatically download and install updates",
   "settings.autoDownloadAndInstallUpdatesDescription":
     "When enabled, updates start downloading as soon as they are found. Restart still requires confirmation when tasks are running.",
@@ -4213,7 +4213,7 @@ const enUS: Record<string, string> = {
   "notification.file": "File: {paths}",
   "settings.closeToTrayOnWindows": "Hide to tray when closing window",
   "settings.closeToTrayOnWindowsDescription":
-    "The close button and close-window shortcut hide the window, while Quit from the tray still exits the app. On by default on Windows; on Linux it depends on whether the desktop environment provides a system tray.",
+    "Closing hides the window to the tray. Use Quit from the tray to exit.",
   "settings.closeToTrayUnavailable":
     "Your desktop environment has no system tray, so close-to-tray cannot be enabled.",
   "settings.closeToTrayGnomeHint":
@@ -4243,7 +4243,7 @@ const enUS: Record<string, string> = {
     "Let the model orchestrate many subagents working in parallel, so it can take on complex tasks and deliver polished results.",
   "settings.dynamicWorkflow.option.disabled": "Off",
   "settings.dynamicWorkflow.option.disabled.description":
-    "Turn workflows off. The model cannot start new ones, and the Workflows tab leaves the Automations page. Workflows already in your conversations stay readable.",
+    "Turn workflows off. Existing workflows stay readable.",
   "settings.dynamicWorkflow.option.onDemand": "On command",
   "settings.dynamicWorkflow.option.onDemand.description":
     "The model starts a workflow only when you type /workflow.",
@@ -4298,7 +4298,7 @@ const enUS: Record<string, string> = {
   "settings.migration.title": "Migration",
   "settings.migration.sectionTitle": "Claude History Migration",
   "settings.migration.sectionDescription":
-    "Scan native Claude Code history on this machine, optionally filter by workspace and activity window, then import the selected sessions into their matching Apricity task lists.",
+    "Import local Claude Code sessions into matching projects.",
   "settings.migration.badge.localOnly": "Local Claude records",
   "settings.migration.badge.manualOnly": "Manual only",
   "settings.migration.currentWorkspace": "Current workspace",
@@ -4631,17 +4631,17 @@ const enUS: Record<string, string> = {
   "settings.mcp.failureAdvice.runtime_unavailable":
     "On the device running this MCP, install or configure its required runtime and make sure Apricity can find the startup command.",
   "settings.mcp.failureAdvice.process_start_failed":
-    "On the device running this MCP, check the startup command, working directory, script paths, and execute permissions. Install Python dependencies from the plugin’s requirements file (such as requirements.txt), using the interpreter or virtual environment of that command. For Node MCPs, check Node.js and package dependencies. Refresh after fixing the environment.",
+    "Check the startup command, script path, and dependencies (Python or Node), then refresh.",
   "settings.mcp.failureAdvice.network_unreachable":
     "Check that the device running MCP can reach the server address. Review proxy, VPN, firewall, and port settings.",
   "settings.mcp.failureAdvice.connection_timeout":
     "Confirm the server is running, check the network and proxy, and review server logs. If startup is slow, check the configured connection timeout.",
   "settings.mcp.failureAdvice.protocol_negotiation_failed":
-    "Check the MCP versions supported by the server. For an older server, try Legacy mode in its configuration. Make sure ordinary logs are not written to protocol output.",
+    "Check the server's supported MCP version. Try Legacy mode for older servers.",
   "settings.mcp.failureAdvice.tool_list_failed":
     "Review server logs and confirm tools/list returns a valid MCP tool list, then refresh the status.",
   "settings.mcp.failureAdvice.unexpected_disconnect":
-    "Review the error below and server logs. Check whether the process exited, a dependency is missing, or the connection was interrupted, then refresh the status.",
+    "Check the error and server logs, verify the connection, then refresh.",
   "settings.mcp.failureAdvice.oauth_authorization_failed":
     "Open this MCP server’s authorization link again. Complete browser authorization, then return to Apricity and refresh the status.",
   "settings.mcp.failureAdvice.official_origin_untrusted":
@@ -6193,7 +6193,7 @@ const enUS: Record<string, string> = {
   "settings.plugins.list.updateAvailable": "Update",
   "settings.plugins.workspaceTrust.pending": "Pending trust",
   "settings.plugins.workspaceTrust.pendingHint":
-    "This plugin comes from the project configuration and does not load until you trust it. After that, new sessions run its hooks, MCP servers, skills, commands, and agents.",
+    "Project plugin. Trust it to run its hooks, MCP servers, skills, and agents.",
   "settings.plugins.workspaceTrust.trust": "Trust",
   "settings.plugins.workspaceTrust.trusted": "Trusted {plugin}. It loads in new sessions.",
   "settings.plugins.workspaceTrust.changed":
@@ -6412,7 +6412,7 @@ const enUS: Record<string, string> = {
   "settings.workspaceFileSearch.description":
     "Edit .apricityignore rules (gitignore syntax) that scope workspace file search. Takes effect on the next search after saving.",
   "settings.workspaceFileSearch.templateHint":
-    ".apricityignore does not exist yet: the content below is the initial preview (.gitignore copy + default exclusions); it is written to the workspace only after saving.",
+    "Preview only. Saved as .apricityignore when you click Save.",
   "settings.workspaceFileSearch.editorLabel": "Workspace search ignore rules editor",
   "settings.workspaceFileSearch.save": "Save",
   "settings.workspaceFileSearch.saved": "Saved; effective on the next search",

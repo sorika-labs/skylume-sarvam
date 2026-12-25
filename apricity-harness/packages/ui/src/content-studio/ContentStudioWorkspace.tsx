@@ -1,5 +1,6 @@
 import { ArrowLeft, Film, Plus, Trash2 } from "lucide-react";
 import { useEffect } from "react";
+import { ApricityBrandMark } from "@/ApricityBrandMark.js";
 import { ContentStudioView } from "./ContentStudioView.js";
 import { useContentStudioStore } from "./contentStudioStore.js";
 
@@ -31,22 +32,25 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
       <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-sidebar">
-        <div className="flex h-14 items-center justify-between border-b border-border px-3">
+        <div className="flex h-14 shrink-0 items-center px-2.5 [app-region:drag]">
+          <div className="[app-region:no-drag]">
+            <ApricityBrandMark onClick={onBackToWorkspace} />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2 px-2.5 pb-3 pt-1">
           <button
             type="button"
             onClick={onBackToWorkspace}
-            className="flex h-10 flex-1 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-foreground transition-[background-color,transform] duration-100 hover:bg-hover active:scale-[0.985]"
+            className="flex h-9 w-full items-center gap-2 rounded-[10px] px-2.5 text-[13.5px] font-medium text-foreground-subtle transition-[background-color,color,transform] duration-100 hover:bg-hover hover:text-foreground active:scale-[0.985]"
           >
-            <ArrowLeft className="size-4 shrink-0 text-foreground-subtle" />
+            <ArrowLeft className="size-4 shrink-0" />
             <span className="truncate">Back to Coding</span>
           </button>
-        </div>
-
-        <div className="p-3">
           <button
             type="button"
             onClick={newProject}
-            className="flex h-[42px] w-full items-center justify-center gap-2 rounded-[10px] border border-border bg-card text-sm font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/4%)] transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-surface-hover active:scale-[0.985]"
+            className="flex h-9 w-full items-center justify-center gap-2 rounded-[10px] border border-border bg-card text-[13.5px] font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/4%)] transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-surface-hover active:scale-[0.985]"
           >
             <Plus className="size-4 shrink-0" />
             <span>New clip</span>
@@ -109,7 +113,7 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 overflow-y-auto bg-background">
+      <main className="ui-panel-enter min-w-0 flex-1 overflow-y-auto overscroll-contain bg-background">
         <ContentStudioView />
       </main>
     </div>
