@@ -8,7 +8,7 @@ Most AI tools are either one cluttered chatbot or five disconnected apps for cod
 
 ## Preview (Work in Progress)
 
-![Apricity Content Studio WIP Demo](./assets/wip-demo.gif)
+![Apricity Content Studio WIP-1 Demo](assets/wip-1-demo.gif)
 
 *2.5× speed preview of the 64s WIP walkthrough (`WIP-1`).*
 
