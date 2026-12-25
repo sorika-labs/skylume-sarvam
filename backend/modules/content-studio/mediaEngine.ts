@@ -348,15 +348,21 @@ export async function transcribeClipWithSarvamWords(
       "1",
       "-ar",
       "16000",
+      "-codec:a",
+      "libmp3lame",
       "-b:a",
-      "64k",
+      "48k",
+      "-compression_level",
+      "9",
+      "-threads",
+      "2",
       "-f",
       "segment",
       "-segment_time",
       "24",
       chunkPattern,
     ],
-    { timeout: 60_000 }
+    { timeout: 240_000, maxBuffer: 8 * 1024 * 1024 }
   );
 
   const chunks = fs
