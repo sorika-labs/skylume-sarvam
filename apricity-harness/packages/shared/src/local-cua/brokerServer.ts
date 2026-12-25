@@ -58,3 +58,97 @@ export function resolveHelperAppName(_env?: NodeJS.ProcessEnv): string {
 export function standaloneHelperCandidatePaths(_env?: NodeJS.ProcessEnv): string[] {
   return [];
 }
+
+export type CuaHelperHost = CuaProductHelperHost;
+export type CuaHelperTransportRestartOptions = Record<string, unknown>;
+export type CuaProductMcpServerResolverContext = {
+  workspacePath?: string;
+  [key: string]: unknown;
+};
+export type CuaProductMcpServerResolver = {
+  resolve(context?: CuaProductMcpServerResolverContext): Promise<unknown[] | undefined>;
+  restart?(options?: CuaHelperTransportRestartOptions): Promise<CuaHelperTransportRestartResult>;
+  [key: string]: any;
+};
+
+export function isOfficialCuaPluginEnabledForWorkspace(_options?: unknown): boolean {
+  return false;
+}
+
+export function isPotentialApricityCuaAgentMcpServer(_server?: unknown): boolean {
+  return false;
+}
+
+export function isScreenCaptureProbeSuccess(_result?: unknown): boolean {
+  return false;
+}
+
+export function reapOrphanedHelpers(_options?: unknown): void {
+  // No-op: Computer Use helper is disabled in Apricity local/web mode.
+}
+
+export function createProductCuaHelperHost(_options?: unknown): CuaProductHelperHost {
+  return {
+    running: false,
+    socketPath: null,
+    pluginAuthority: null,
+    async start() {
+      return undefined;
+    },
+    async stop() {
+      return undefined;
+    },
+    async restart() {
+      return { restarted: false, reason: "Computer Use is disabled in Apricity local/web mode." };
+    },
+    async queryScreenCaptureProbe() {
+      return { ok: false };
+    },
+  };
+}
+
+export function createCuaProductMcpServerResolver(
+  _host?: unknown,
+  _options?: unknown,
+): CuaProductMcpServerResolver {
+  return {
+    async resolve() {
+      return undefined;
+    },
+    async restart() {
+      return { restarted: false, reason: "Computer Use is disabled in Apricity local/web mode." };
+    },
+  };
+}
+
+export class CuaHelperLifecycleManager<T = unknown> {
+  private current: T | undefined = undefined;
+  private readonly onDispose?: (value: T) => Promise<void> | void;
+
+  constructor(onDispose?: (value: T) => Promise<void> | void) {
+    this.onDispose = onDispose;
+  }
+
+  peek(): T | undefined {
+    return this.current;
+  }
+
+  async acquire(_options?: {
+    isAdmitted?: () => boolean;
+    create?: () => Promise<T> | T;
+    [key: string]: unknown;
+  }): Promise<T | undefined> {
+    if (_options?.isAdmitted && !_options.isAdmitted()) {
+      return undefined;
+    }
+    return this.current;
+  }
+
+  async dispose(): Promise<void> {
+    const value = this.current;
+    this.current = undefined;
+    if (value !== undefined && this.onDispose) {
+      await this.onDispose(value);
+    }
+  }
+}
