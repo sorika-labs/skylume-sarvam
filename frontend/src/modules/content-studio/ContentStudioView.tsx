@@ -1,5 +1,8 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { NumberTicker } from '../../components/affectui/NumberTicker.js'
+import { ShimmerText, Skeleton } from '../../components/affectui/ShimmerLoader.js'
+import { ThinkingLoader } from '../../components/affectui/ThinkingLoader.js'
 import { Button } from '../../components/base/Button.js'
 import { API_ORIGIN } from '../../services/api/client.js'
 import {
@@ -101,13 +104,29 @@ const WaitingScreen = ({ project }: { project: ContentProject }) => {
       <div className={styles.waitingHero}>
         <div className={styles.waitingTop}>
           <div className={styles.waitingTitleGroup}>
-            <span className={styles.waitingEyebrow}>
-              {project.jobStatus === 'failed' ? 'Failed' : 'Processing'}
-            </span>
+            {project.jobStatus === 'failed' ? (
+              <span className={styles.waitingEyebrow}>Failed</span>
+            ) : (
+              <ThinkingLoader
+                variant="plain"
+                size="sm"
+                phases={['Processing']}
+                done={project.jobStatus === 'completed'}
+                doneLabel="Done"
+              />
+            )}
             <h1 className={styles.waitingTitle}>{project.title}</h1>
-            <span className={styles.waitingStepText}>{project.currentStepLabel}</span>
+            {project.jobStatus === 'running' ? (
+              <ShimmerText className={styles.waitingStepText}>
+                {project.currentStepLabel}
+              </ShimmerText>
+            ) : (
+              <span className={styles.waitingStepText}>{project.currentStepLabel}</span>
+            )}
           </div>
-          <span className={styles.pctBadge}>{project.progressPct}%</span>
+          <span className={styles.pctBadge}>
+            <NumberTicker value={project.progressPct} duration={550} />%
+          </span>
         </div>
 
         <div className={styles.progressTrack} role="progressbar" aria-valuenow={project.progressPct} aria-valuemin={0} aria-valuemax={100}>
@@ -593,10 +612,10 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
 
               {sourceType === 'youtube' && inspecting ? (
                 <div className={styles.metaPreview} aria-busy="true" aria-label="Loading video info">
-                  <div className={clsx(styles.skeleton, styles.skelThumb)} />
+                  <Skeleton width={92} height={52} radius={8} />
                   <div className={styles.skelLines}>
-                    <div className={clsx(styles.skeleton, styles.skelLineLg)} />
-                    <div className={clsx(styles.skeleton, styles.skelLineSm)} />
+                    <Skeleton width="68%" height={14} radius={5} />
+                    <Skeleton width="38%" height={11} radius={5} />
                   </div>
                 </div>
               ) : sourceType === 'youtube' && videoMeta ? (

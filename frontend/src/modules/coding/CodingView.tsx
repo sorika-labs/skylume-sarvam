@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useState, type FormEvent } from 'react'
+import { LayerStack } from '../../components/affectui/LayerStack.js'
 import { Button } from '../../components/base/Button.js'
 import { useCodingStore } from './codingStore.js'
 import styles from './CodingView.module.css'
@@ -92,6 +93,16 @@ export const CodingView = ({ siderCollapsed }: { siderCollapsed: boolean }) => {
                   </Button>
                 </div>
               </form>
+
+              <LayerStack
+                items={[
+                  { title: 'Describe task', hint: 'Prompt', icon: 'spark' },
+                  { title: 'Plan steps', hint: 'Sarvam 105B', icon: 'bolt' },
+                  { title: 'Target files', hint: 'Repo scope', icon: 'database' },
+                  { title: 'Review edits', hint: 'Diffs', icon: 'plug' },
+                  { title: 'Verify build', hint: 'Checks', icon: 'pulse' },
+                ]}
+              />
             </>
           ) : (
             <>
