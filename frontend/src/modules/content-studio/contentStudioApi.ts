@@ -6,6 +6,7 @@ export type CaptionTemplateId =
   | 'editorial_highlight'
   | 'soft_focus'
   | 'soft_glow'
+  | 'cinema_stack'
 
 export interface CaptionTemplate {
   id: CaptionTemplateId
@@ -19,7 +20,7 @@ export interface CaptionTemplate {
   pillRadius: number
   maxWordsPerLine: number
   position: 'bottom' | 'middle'
-  animation: 'fade' | 'karaoke' | 'highlight' | 'lift' | 'glow'
+  animation: 'fade' | 'karaoke' | 'highlight' | 'lift' | 'glow' | 'cinema_stack'
   glow?: boolean
   sampleLine: string
   sampleEmphasis: string
@@ -71,6 +72,16 @@ export interface RangeDownloadSpec {
   commandPreview: string
 }
 
+export type FramingMode = 'auto' | 'track' | 'split' | 'center'
+
+export interface InspectedVideoMeta {
+  title: string
+  durationSec: number | null
+  thumbnailUrl: string | null
+  uploader: string | null
+  chapters: Array<{ title: string; startSec: number; endSec: number }>
+}
+
 export interface ContentProject {
   id: string
   title: string
@@ -93,6 +104,8 @@ export interface ContentProject {
   clipCount: number
   targetLanguage: string
   aspectRatio: '9:16' | '16:9' | '1:1'
+  framingMode: FramingMode
+  resolvedFraming?: 'track' | 'split' | 'center'
   captionSource: 'youtube_captions' | 'local_asr'
   templateId: CaptionTemplateId
   template: CaptionTemplate
@@ -121,6 +134,7 @@ export interface CreateProjectPayload {
   clipCount: number
   targetLanguage: string
   aspectRatio: '9:16' | '16:9' | '1:1'
+  framingMode: FramingMode
   templateId: CaptionTemplateId
   captionsEnabled: boolean
   dubbingEnabled: boolean
@@ -139,6 +153,15 @@ export const fetchCaptionTemplates = async (): Promise<CaptionTemplate[]> => {
   const res = await request(`${BASE}/templates`, { method: 'GET' })
   const data = (await res.json()) as { templates: CaptionTemplate[] }
   return data.templates
+}
+
+export const inspectYouTubeMeta = async (url: string): Promise<InspectedVideoMeta> => {
+  const res = await request(`${BASE}/inspect-url`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  })
+  return (await res.json()) as InspectedVideoMeta
 }
 
 export const uploadStudioMedia = async (

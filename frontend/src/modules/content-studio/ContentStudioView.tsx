@@ -1,44 +1,36 @@
 import clsx from 'clsx'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { API_ORIGIN } from '../../services/api/client.js'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '../../components/base/Button.js'
+import { API_ORIGIN } from '../../services/api/client.js'
 import {
+  inspectYouTubeMeta,
   uploadStudioMedia,
   type CaptionTemplate,
   type CaptionTemplateId,
   type ContentProject,
+  type FramingMode,
+  type InspectedVideoMeta,
 } from './contentStudioApi.js'
 import { useContentStudioStore } from './contentStudioStore.js'
+import { formatClock, SmartRangePicker } from './SmartRangePicker.js'
 import styles from './ContentStudioView.module.css'
 
-const LANGUAGES = ['English', 'Hindi', 'Hinglish', 'Tamil', 'Telugu', 'Bengali', 'Marathi', 'Kannada']
+const LANGUAGES = [
+  'English',
+  'Hindi',
+  'Hinglish',
+  'Tamil',
+  'Telugu',
+  'Bengali',
+  'Marathi',
+  'Kannada',
+  'Gujarati',
+  'Malayalam',
+  'Punjabi',
+]
 
-function parseTimeSec(raw: string): number | null {
-  const clean = raw.trim()
-  if (!clean) {return null}
-  if (!clean.includes(':')) {
-    const n = Number(clean)
-    return Number.isFinite(n) && n >= 0 ? n : null
-  }
-  const parts = clean.split(':').map((p) => Number(p.trim()))
-  if (parts.some((n) => !Number.isFinite(n) || n < 0)) {return null}
-  if (parts.length === 2) {return parts[0] * 60 + parts[1]}
-  if (parts.length === 3) {return parts[0] * 3600 + parts[1] * 60 + parts[2]}
-  return null
-}
-
-function formatClock(sec: number): string {
-  const safe = Math.max(0, Math.floor(sec))
-  const m = Math.floor(safe / 60)
-  const s = safe % 60
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-}
-
-function renderStyledCaption(line: string, emphasis: string, template: CaptionTemplate) {
-  if (!emphasis.trim()) {return line}
-  const lowerLine = line.toLowerCase()
-  const lowerEm = emphasis.toLowerCase()
-  const idx = lowerLine.indexOf(lowerEm)
+function renderStyledSample(line: string, emphasis: string, template: CaptionTemplate) {
+  const idx = emphasis ? line.toLowerCase().indexOf(emphasis.toLowerCase()) : -1
   if (idx === -1) {return line}
   const before = line.slice(0, idx)
   const match = line.slice(idx, idx + emphasis.length)
@@ -48,19 +40,13 @@ function renderStyledCaption(line: string, emphasis: string, template: CaptionTe
       ? {
           color: template.accentColor,
           fontWeight: 600,
-          textShadow: '0 0 12px rgba(255, 224, 102, 0.62), 0 0 4px rgba(255, 224, 102, 0.45)',
+          textShadow: '0 0 10px rgba(255, 224, 102, 0.65), 0 0 3px rgba(255, 224, 102, 0.45)',
         }
-      : {
-          color: template.accentColor,
-          fontWeight: 600,
-        }
-
+      : { color: template.accentColor, fontWeight: 600 }
   return (
     <>
       {before}
-      <span className={styles.emphasisInline} style={highlightStyle}>
-        {match}
-      </span>
+      <span style={highlightStyle}>{match}</span>
       {after}
     </>
   )
@@ -73,7 +59,7 @@ function renderWordSyncedCaption(
 ) {
   const words = cue.words
   if (!words || words.length === 0) {
-    return renderStyledCaption(cue.text, cue.emphasis, template)
+    return renderStyledSample(cue.text, cue.emphasis, template)
   }
   return words.map((w, idx) => {
     const isActive = currentSec >= w.startSec && currentSec <= w.endSec
@@ -98,7 +84,7 @@ function renderWordSyncedCaption(
   })
 }
 
-const WaitingPipelineScreen = ({ project }: { project: ContentProject }) => {
+const WaitingScreen = ({ project }: { project: ContentProject }) => {
   const [elapsedSec, setElapsedSec] = useState(0)
 
   useEffect(() => {
@@ -110,8 +96,6 @@ const WaitingPipelineScreen = ({ project }: { project: ContentProject }) => {
     return () => window.clearInterval(timer)
   }, [project.startedAt, project.jobStatus])
 
-  const isFailed = project.jobStatus === 'failed'
-
   return (
     <div className={styles.waitingWrap}>
       <div className={styles.waitingHero}>
@@ -119,7 +103,7 @@ const WaitingPipelineScreen = ({ project }: { project: ContentProject }) => {
           <div className={styles.waitingTitleGroup}>
             <span className={styles.waitingEyebrow}>
               <span className={styles.pulseOrb} />
-              {isFailed ? 'Pipeline stopped' : 'Processing pipeline'}
+              {project.jobStatus === 'failed' ? 'Stopped' : 'Processing clip'}
             </span>
             <h1 className={styles.waitingTitle}>{project.title}</h1>
             <span className={styles.waitingStepText}>{project.currentStepLabel}</span>
@@ -133,8 +117,8 @@ const WaitingPipelineScreen = ({ project }: { project: ContentProject }) => {
 
         <div className={styles.waitingMetaRow}>
           <span>
-            Window: {project.startLabel}–{project.endLabel} ({formatClock(project.durationSec)}) ·{' '}
-            {project.template.name} · {project.targetLanguage}
+            {project.startLabel}–{project.endLabel} · {project.template.name} · {project.targetLanguage}
+            {project.dubbingEnabled ? ' · Dubbed' : ''}
           </span>
           <span>Elapsed {formatClock(elapsedSec)}</span>
         </div>
@@ -166,7 +150,7 @@ const WaitingPipelineScreen = ({ project }: { project: ContentProject }) => {
                 )}
               </span>
               <div className={styles.cueBody}>
-                <span className={styles.templateName}>{stage.label}</span>
+                <span className={styles.sectionTitle}>{stage.label}</span>
                 <span className={styles.cueNote}>{stage.detail}</span>
               </div>
               <span
@@ -176,17 +160,7 @@ const WaitingPipelineScreen = ({ project }: { project: ContentProject }) => {
                   stage.status === 'failed' && styles.statusFailed
                 )}
               >
-                {stage.status === 'running'
-                  ? 'Running'
-                  : stage.status === 'completed'
-                    ? 'Done'
-                    : stage.status === 'failed'
-                      ? 'Failed'
-                      : stage.status === 'queued'
-                        ? 'Queued'
-                        : stage.status === 'ready'
-                          ? 'Ready'
-                          : 'Pending'}
+                {stage.status}
               </span>
             </div>
           ))}
@@ -206,15 +180,11 @@ const WaitingPipelineScreen = ({ project }: { project: ContentProject }) => {
           </div>
         </div>
       ) : null}
-
-      <div className={styles.sectionHint} style={{ textAlign: 'center' }}>
-        This job is saved in your sidebar History — feel free to switch to Coding or Work while it finishes.
-      </div>
     </div>
   )
 }
 
-const ProjectStudioPreview = ({
+const OutputScreen = ({
   project,
   onNew,
 }: {
@@ -223,35 +193,17 @@ const ProjectStudioPreview = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [currentSec, setCurrentSec] = useState(0)
-  const [playing, setPlaying] = useState(false)
   const fullMediaUrl = project.mediaUrl ? `${API_ORIGIN}${project.mediaUrl}` : null
   const fullSrtUrl = project.srtUrl ? `${API_ORIGIN}${project.srtUrl}` : null
 
   useEffect(() => {
     setCurrentSec(0)
-    setPlaying(false)
   }, [project.id])
-
-  useEffect(() => {
-    if (fullMediaUrl || !playing) {return}
-    const timer = window.setInterval(() => {
-      setCurrentSec((prev) => {
-        if (prev + 0.25 >= project.durationSec) {
-          setPlaying(false)
-          return project.durationSec
-        }
-        return prev + 0.25
-      })
-    }, 250)
-    return () => window.clearInterval(timer)
-  }, [fullMediaUrl, playing, project.durationSec])
 
   const seekTo = (sec: number) => {
     setCurrentSec(sec)
     if (videoRef.current) {
       videoRef.current.currentTime = sec
-    } else {
-      setPlaying(false)
     }
   }
 
@@ -268,13 +220,15 @@ const ProjectStudioPreview = ({
         : styles.stage916
 
   return (
-    <div className={styles.formGrid}>
+    <div className={styles.outputWrap}>
       <div className={styles.outputBanner}>
         <div className={styles.cueBody}>
-          <span className={styles.sectionTitle}>Output Ready — {project.title}</span>
+          <span className={styles.sectionTitle}>{project.title}</span>
           <span className={styles.cueNote}>
-            Window {project.startLabel}–{project.endLabel} ({formatClock(project.durationSec)}) ·{' '}
+            {project.startLabel}–{project.endLabel} ({formatClock(project.durationSec)}) ·{' '}
             {project.template.name} · {project.targetLanguage} · {project.aspectRatio}
+            {project.resolvedFraming ? ` · ${project.resolvedFraming}` : ''}
+            {project.dubbingEnabled ? ' · dubbed' : ''}
           </span>
         </div>
         <div className={styles.downloadRow}>
@@ -295,193 +249,106 @@ const ProjectStudioPreview = ({
       </div>
 
       <div className={styles.resultGrid}>
-      <div className={styles.previewCard}>
-        <div className={styles.panelHeader}>
-          <span className={styles.sectionTitle}>
-            {fullMediaUrl ? 'Rendered Clip Preview' : 'Template Preview'}
-          </span>
-          <span className={styles.sectionHint}>{project.template.name}</span>
-        </div>
-
-        <div className={clsx(styles.stageFrame, frameClass)}>
-          {fullMediaUrl ? (
-            <video
-              ref={videoRef}
-              src={fullMediaUrl}
-              controls
-              playsInline
-              className={styles.videoEl}
-              onTimeUpdate={(e) => setCurrentSec(e.currentTarget.currentTime)}
-            />
-          ) : (
-            <>
-              <span className={styles.stageBadge}>
-                {project.aspectRatio} · {project.targetLanguage}
-              </span>
-              <span className={styles.stageClock}>
-                {formatClock(currentSec)} / {formatClock(project.durationSec)}
-              </span>
-
-              {activeCue ? (
-                <div
-                  className={clsx(
-                    styles.stageOverlay,
-                    project.template.position === 'middle' ? styles.stageMiddle : styles.stageBottom
-                  )}
-                >
-                  <div
-                    key={activeCue.id}
-                    className={clsx(styles.captionPill, styles.captionEnter)}
-                    style={{
-                      color: project.template.textColor,
-                      backgroundColor: project.template.bgColor,
-                      borderRadius: project.template.pillRadius,
-                      fontFamily: project.template.fontFamily,
-                      fontSize: project.aspectRatio === '16:9' ? 14 : 16,
-                    }}
-                  >
-                    {renderWordSyncedCaption(activeCue, currentSec, project.template)}
-                  </div>
-                </div>
-              ) : (
-                <span className={styles.sectionHint}>No cues generated</span>
-              )}
-            </>
-          )}
-        </div>
-
-        {!fullMediaUrl ? (
-          <div className={styles.scrubberRow}>
-            <button
-              type="button"
-              className={styles.playBtn}
-              onClick={() => {
-                if (currentSec >= project.durationSec) {setCurrentSec(0)}
-                setPlaying((p) => !p)
-              }}
-            >
-              {playing ? 'Pause' : 'Play'}
-            </button>
-            <input
-              type="range"
-              className={styles.scrubber}
-              min={0}
-              max={Math.max(1, project.durationSec)}
-              step={0.25}
-              value={currentSec}
-              onChange={(e) => seekTo(Number(e.target.value))}
-            />
-          </div>
-        ) : null}
-
-        {fullMediaUrl || fullSrtUrl ? (
-          <div className={styles.downloadRow}>
-            {fullMediaUrl ? (
-              <a className={styles.downloadLink} href={fullMediaUrl} download>
-                Download MP4
-              </a>
-            ) : null}
-            {fullSrtUrl ? (
-              <a className={styles.downloadLink} href={fullSrtUrl} download>
-                Download SRT
-              </a>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-
-      <div className={styles.rightStack}>
-        <div className={styles.panel}>
+        <div className={styles.previewCard}>
           <div className={styles.panelHeader}>
-            <span className={styles.sectionTitle}>Interactive Timeline Cues</span>
-            <span className={styles.sectionHint}>
-              {project.captionSource === 'youtube_captions'
-                ? 'Source: YouTube captions'
-                : 'Source: Sarvam ASR (saaras:v4)'}
-            </span>
+            <span className={styles.sectionTitle}>Preview</span>
+            {project.resolvedFraming ? (
+              <span className={styles.badgePill}>
+                {project.resolvedFraming === 'split'
+                  ? 'Split view'
+                  : project.resolvedFraming === 'track'
+                    ? 'Face track'
+                    : 'Center'}
+              </span>
+            ) : null}
           </div>
-          <div className={styles.cueList}>
-            {project.cues.map((cue) => {
-              const isActive = activeCue?.id === cue.id
-              return (
+
+          <div className={clsx(styles.stageFrame, frameClass)}>
+            {fullMediaUrl ? (
+              <video
+                ref={videoRef}
+                src={fullMediaUrl}
+                controls
+                playsInline
+                className={styles.videoEl}
+                onTimeUpdate={(e) => setCurrentSec(e.currentTarget.currentTime)}
+              />
+            ) : activeCue ? (
+              <div
+                className={clsx(
+                  styles.stageOverlay,
+                  project.template.position === 'middle' ? styles.stageMiddle : styles.stageBottom
+                )}
+              >
+                <div
+                  className={clsx(styles.captionPill, project.template.glow && styles.captionGlowWhite)}
+                  style={{ color: project.template.textColor }}
+                >
+                  {renderWordSyncedCaption(activeCue, currentSec, project.template)}
+                </div>
+              </div>
+            ) : (
+              <span className={styles.sectionHint}>No preview available</span>
+            )}
+          </div>
+        </div>
+
+        <div className={styles.rightStack}>
+          <div className={styles.panel}>
+            <div className={styles.panelHeader}>
+              <span className={styles.sectionTitle}>Timeline Cues</span>
+              <span className={styles.sectionHint}>Click any line to seek</span>
+            </div>
+            <div className={styles.cueList}>
+              {project.cues.map((cue) => (
                 <button
                   key={cue.id}
                   type="button"
-                  className={clsx(styles.cueRow, isActive && styles.cueRowActive)}
+                  className={clsx(styles.cueRow, activeCue?.id === cue.id && styles.cueRowActive)}
                   onClick={() => seekTo(cue.startSec)}
                 >
                   <span className={styles.cueTime}>
                     {cue.startLabel}–{cue.endLabel}
                   </span>
-                  <div className={styles.cueBody}>
-                    <span className={styles.cueText}>{cue.text}</span>
-                    {cue.note ? <span className={styles.cueNote}>{cue.note}</span> : null}
-                  </div>
+                  <span className={styles.cueText}>{cue.text}</span>
                   <span className={styles.cueTag}>{cue.overlayType}</span>
                 </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className={styles.panel}>
-          <div className={styles.panelHeader}>
-            <span className={styles.sectionTitle}>Pipeline Stages</span>
-            <span className={styles.windowBadge}>
-              Window: {project.startLabel} – {project.endLabel} ({formatClock(project.durationSec)})
-            </span>
-          </div>
-          <div className={styles.stageList}>
-            {project.stages.map((stage, idx) => (
-              <div key={stage.id} className={styles.pipelineRow}>
-                <span className={styles.stepDot}>{idx + 1}</span>
-                <div className={styles.cueBody}>
-                  <span className={styles.templateName}>{stage.label}</span>
-                  <span className={styles.cueNote}>{stage.detail}</span>
-                </div>
-                <span
-                  className={clsx(
-                    styles.statusTag,
-                    stage.status === 'completed' && styles.statusDone,
-                    stage.status === 'failed' && styles.statusFailed
-                  )}
-                >
-                  {stage.status === 'completed'
-                    ? 'Done'
-                    : stage.status === 'failed'
-                      ? 'Failed'
-                      : stage.status === 'ready'
-                        ? 'Ready'
-                        : 'Pending'}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {project.rangeSpec ? (
-          <div className={styles.panel}>
-            <div className={styles.panelHeader}>
-              <span className={styles.sectionTitle}>Partial Window Download Spec</span>
-              <span className={styles.sectionHint}>Only selected segment — never full video</span>
+              ))}
             </div>
-            <pre className={styles.codeBox}>{project.rangeSpec.commandPreview}</pre>
           </div>
-        ) : null}
 
-        {project.hookIdeas.length > 0 ? (
           <div className={styles.panel}>
-            <span className={styles.sectionTitle}>Clip &amp; Hook Angles</span>
-            <div className={styles.cueList}>
-              {project.hookIdeas.map((idea, idx) => (
-                <div key={idx} className={styles.windowBadge}>
-                  {idea}
+            <span className={styles.sectionTitle}>Pipeline Summary</span>
+            <div className={styles.stageList}>
+              {project.stages.map((stage, idx) => (
+                <div key={stage.id} className={styles.pipelineRow}>
+                  <span
+                    className={clsx(
+                      styles.stepDot,
+                      stage.status === 'completed' && styles.stepDotDone,
+                      stage.status === 'failed' && styles.stepDotFail
+                    )}
+                  >
+                    {stage.status === 'completed' ? '✓' : stage.status === 'failed' ? '!' : idx + 1}
+                  </span>
+                  <div className={styles.cueBody}>
+                    <span className={styles.sectionTitle}>{stage.label}</span>
+                    <span className={styles.cueNote}>{stage.detail}</span>
+                  </div>
+                  <span
+                    className={clsx(
+                      styles.statusTag,
+                      stage.status === 'completed' && styles.statusDone,
+                      stage.status === 'failed' && styles.statusFailed
+                    )}
+                  >
+                    {stage.status}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
-        ) : null}
-      </div>
+        </div>
       </div>
     </div>
   )
@@ -503,22 +370,31 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [sourceType, setSourceType] = useState<'youtube' | 'upload'>('youtube')
   const [sourceUrl, setSourceUrl] = useState('')
+  const [inspecting, setInspecting] = useState(false)
+  const [inspectError, setInspectError] = useState<string | null>(null)
+  const [videoMeta, setVideoMeta] = useState<InspectedVideoMeta | null>(null)
+
   const [uploadedMeta, setUploadedMeta] = useState<{
     uploadedFilename: string
     originalName: string
     sizeBytes: number
   } | null>(null)
+  const [localDuration, setLocalDuration] = useState<number | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
-  const [title, setTitle] = useState('')
-  const [startTime, setStartTime] = useState('01:00')
-  const [endTime, setEndTime] = useState('02:00')
-  const [clipCount, setClipCount] = useState(3)
-  const [targetLanguage, setTargetLanguage] = useState('English')
+
+  const [startSec, setStartSec] = useState(0)
+  const [endSec, setEndSec] = useState(45)
+  const [templateId, setTemplateId] = useState<CaptionTemplateId>('soft_glow')
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1'>('9:16')
-  const [templateId, setTemplateId] = useState<CaptionTemplateId>('minimal_glass')
-  const [captionsEnabled, setCaptionsEnabled] = useState(true)
+  const [framingMode, setFramingMode] = useState<FramingMode>('auto')
+  const [targetLanguage, setTargetLanguage] = useState('Hindi')
   const [dubbingEnabled, setDubbingEnabled] = useState(false)
+
+  const [showMore, setShowMore] = useState(false)
+  const [title, setTitle] = useState('')
+  const [clipCount, setClipCount] = useState(1)
+  const [captionsEnabled, setCaptionsEnabled] = useState(true)
   const [transcriptText, setTranscriptText] = useState('')
   const [instructions, setInstructions] = useState('')
 
@@ -528,29 +404,51 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
     }
   }, [loaded, loadStudio])
 
-  const windowSec = useMemo(() => {
-    const s = parseTimeSec(startTime)
-    const e = parseTimeSec(endTime)
-    if (s === null || e === null || e <= s) {return null}
-    return e - s
-  }, [startTime, endTime])
-
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null
-
-  // Poll backend smoothly only while a job is running
   const runningProjectId = activeProject?.jobStatus === 'running' ? activeProject.id : null
   useEffect(() => {
     if (!runningProjectId) {return}
-    const timer = window.setInterval(() => {
-      void pollProject(runningProjectId)
-    }, 1200)
+    const timer = window.setInterval(() => void pollProject(runningProjectId), 1200)
     return () => window.clearInterval(timer)
   }, [runningProjectId, pollProject])
 
-  const handleFileChange = async (file: File | undefined) => {
+  const handleInspect = async () => {
+    const clean = sourceUrl.trim()
+    if (!clean) {return}
+    setInspecting(true)
+    setInspectError(null)
+    try {
+      const meta = await inspectYouTubeMeta(clean)
+      setVideoMeta(meta)
+      if (!title) {setTitle(meta.title)}
+      const dur = meta.durationSec ?? 300
+      setStartSec(0)
+      setEndSec(Math.min(dur, 45))
+    } catch (err) {
+      setInspectError(err instanceof Error ? err.message : 'Could not fetch video info')
+    } finally {
+      setInspecting(false)
+    }
+  }
+
+  const handleLocalFile = async (file: File | undefined) => {
     if (!file) {return}
-    setUploading(true)
     setUploadError(null)
+    setUploading(true)
+    // Read duration locally right in browser for instant range scrubber
+    const objUrl = URL.createObjectURL(file)
+    const v = document.createElement('video')
+    v.preload = 'metadata'
+    v.src = objUrl
+    v.onloadedmetadata = () => {
+      if (Number.isFinite(v.duration) && v.duration > 0) {
+        const d = Math.round(v.duration)
+        setLocalDuration(d)
+        setStartSec(0)
+        setEndSec(Math.min(d, 45))
+      }
+      URL.revokeObjectURL(objUrl)
+    }
     try {
       const meta = await uploadStudioMedia(file)
       setUploadedMeta(meta)
@@ -565,18 +463,19 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (creating || windowSec === null) {return}
+    if (creating || endSec <= startSec) {return}
     await submitProject({
       title: title.trim() || undefined,
       sourceType,
       sourceUrl: sourceType === 'youtube' ? sourceUrl.trim() : uploadedMeta?.originalName ?? '',
       uploadedFilename: uploadedMeta?.uploadedFilename,
       uploadedSizeBytes: uploadedMeta?.sizeBytes,
-      startTime,
-      endTime,
+      startTime: formatClock(startSec),
+      endTime: formatClock(endSec),
       clipCount,
       targetLanguage,
       aspectRatio,
+      framingMode,
       templateId,
       captionsEnabled,
       dubbingEnabled,
@@ -585,10 +484,11 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
     })
   }
 
+  const totalDuration = sourceType === 'youtube' ? videoMeta?.durationSec ?? null : localDuration
   const canSubmit =
     !creating &&
     !uploading &&
-    windowSec !== null &&
+    endSec > startSec &&
     (sourceType === 'youtube' ? Boolean(sourceUrl.trim()) : Boolean(uploadedMeta))
 
   return (
@@ -598,336 +498,337 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
           <span className={styles.eyebrow}>Content Studio</span>
           <span className={styles.dot} />
           <span className={styles.headerTitle}>
-            {activeProject ? activeProject.title : 'New Pipeline'}
+            {activeProject ? activeProject.title : 'New clip'}
           </span>
         </div>
 
         <div className={styles.toolStrip}>
-          <span className={styles.toolChip} title="Used for partial YouTube segment downloads">
+          <span className={styles.toolChip}>
             <span className={clsx(styles.toolDot, tools?.ytdlp && styles.toolDotOk)} />
             yt-dlp
           </span>
-          <span className={styles.toolChip} title="Used for trimming and MP4 rendering">
+          <span className={styles.toolChip}>
             <span className={clsx(styles.toolDot, tools?.ffmpeg && styles.toolDotOk)} />
             ffmpeg
           </span>
-          <span className={styles.toolChip} title="Sarvam 105B interactive template planner">
+          <span className={styles.toolChip}>
             <span className={clsx(styles.toolDot, styles.toolDotOk)} />
-            Sarvam 105B
+            Sarvam AI
           </span>
         </div>
       </div>
 
       <div className={styles.scrollArea}>
-        <div className={styles.container}>
-          {activeProject ? (
-            activeProject.jobStatus === 'running' ||
-            (activeProject.jobStatus === 'failed' && activeProject.cues.length === 0) ? (
-              <WaitingPipelineScreen project={activeProject} />
-            ) : (
-              <ProjectStudioPreview project={activeProject} onNew={newProject} />
-            )
+        {activeProject ? (
+          activeProject.jobStatus === 'running' ||
+          (activeProject.jobStatus === 'failed' && activeProject.cues.length === 0) ? (
+            <WaitingScreen project={activeProject} />
           ) : (
-            <>
-              <div className={styles.hero}>
-                <h1 className={styles.heroTitle}>Clean Video Pipeline</h1>
-                <p className={styles.heroSubtitle}>
-                  Select only the exact time range you want — never the full video. YouTube links
-                  use captions directly; local uploads route to ASR.
-                </p>
-              </div>
+            <OutputScreen project={activeProject} onNew={newProject} />
+          )
+        ) : (
+          <div className={styles.composerWrap}>
+            <div className={styles.hero}>
+              <h1 className={styles.heroTitle}>Create a clip</h1>
+              <p className={styles.heroSubtitle}>
+                Trim any window, auto-frame speakers, add word-synced captions, and optionally dub in Indian languages.
+              </p>
+            </div>
 
-              <form className={styles.formGrid} onSubmit={(e) => void handleSubmit(e)}>
-                <div className={styles.panel}>
-                  <div className={styles.panelHeader}>
-                    <span className={styles.sectionTitle}>1. Source &amp; Time Window</span>
-                    <div className={styles.segmented} role="tablist">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={sourceType === 'youtube'}
-                        className={clsx(
-                          styles.segmentBtn,
-                          sourceType === 'youtube' && styles.segmentBtnActive
-                        )}
-                        onClick={() => setSourceType('youtube')}
-                      >
-                        YouTube URL
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={sourceType === 'upload'}
-                        className={clsx(
-                          styles.segmentBtn,
-                          sourceType === 'upload' && styles.segmentBtnActive
-                        )}
-                        onClick={() => setSourceType('upload')}
-                      >
-                        Local Video
-                      </button>
-                    </div>
-                  </div>
+            <form className={styles.studioCard} onSubmit={(e) => void handleSubmit(e)}>
+              {/* 1. Clean single-row source bar */}
+              <div className={styles.sourceBar}>
+                <div className={styles.segmented} role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={sourceType === 'youtube'}
+                    className={clsx(styles.segmentBtn, sourceType === 'youtube' && styles.segmentBtnActive)}
+                    onClick={() => setSourceType('youtube')}
+                  >
+                    YouTube
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={sourceType === 'upload'}
+                    className={clsx(styles.segmentBtn, sourceType === 'upload' && styles.segmentBtnActive)}
+                    onClick={() => setSourceType('upload')}
+                  >
+                    Local
+                  </button>
+                </div>
 
-                  {sourceType === 'youtube' ? (
-                    <div className={styles.field}>
-                      <label className={styles.label} htmlFor="cs-url">
-                        YouTube Link
-                      </label>
-                      <input
-                        id="cs-url"
-                        className={styles.input}
-                        placeholder="https://www.youtube.com/watch?v=..."
-                        value={sourceUrl}
-                        onChange={(e) => setSourceUrl(e.target.value)}
-                      />
-                      <span className={styles.sectionHint}>
-                        Transcript path: YouTube captions trimmed to your selected window
+                {sourceType === 'youtube' ? (
+                  <>
+                    <input
+                      className={styles.urlInput}
+                      placeholder="Paste YouTube link..."
+                      value={sourceUrl}
+                      onChange={(e) => {
+                        setSourceUrl(e.target.value)
+                        setVideoMeta(null)
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className={styles.inspectBtn}
+                      disabled={inspecting || !sourceUrl.trim()}
+                      onClick={() => void handleInspect()}
+                    >
+                      {inspecting ? 'Loading...' : 'Load info'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div
+                      className={styles.fileDropPill}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <span className={styles.fileDropName}>
+                        {uploading
+                          ? 'Uploading...'
+                          : uploadedMeta
+                            ? uploadedMeta.originalName
+                            : 'Choose video file (MP4, MOV, WebM)'}
+                      </span>
+                      <span className={styles.badgePill}>
+                        {uploadedMeta ? `${(uploadedMeta.sizeBytes / 1048576).toFixed(1)} MB` : 'Browse'}
                       </span>
                     </div>
-                  ) : (
-                    <>
-                      <div
-                        className={styles.dropzone}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => fileInputRef.current?.click()}
-                      >
-                        <div>
-                          <div className={styles.dropTitle}>
-                            {uploading
-                              ? 'Uploading video...'
-                              : uploadedMeta
-                                ? uploadedMeta.originalName
-                                : 'Choose a local video or audio file'}
-                          </div>
-                          <div className={styles.dropMeta}>
-                            {uploadedMeta
-                              ? `${(uploadedMeta.sizeBytes / (1024 * 1024)).toFixed(1)} MB · Stored locally · Routes to ASR (STT)`
-                              : 'MP4, MOV, MKV, WebM · Routes to local ASR for word timestamps'}
-                          </div>
-                        </div>
-                        <span className={styles.windowBadge}>Browse</span>
-                      </div>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="video/*,audio/*"
-                        hidden
-                        onChange={(e) => {
-                          void handleFileChange(e.target.files?.[0])
-                          e.target.value = ''
-                        }}
-                      />
-                      {uploadError ? <div className={styles.errorBox}>{uploadError}</div> : null}
-                    </>
-                  )}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="video/*,audio/*"
+                      hidden
+                      onChange={(e) => {
+                        void handleLocalFile(e.target.files?.[0])
+                        e.target.value = ''
+                      }}
+                    />
+                  </>
+                )}
+              </div>
 
-                  <div className={styles.row3}>
-                    <div className={styles.field}>
-                      <label className={styles.label} htmlFor="cs-start">
-                        Start (MM:SS)
-                      </label>
-                      <input
-                        id="cs-start"
-                        className={styles.input}
-                        placeholder="01:00"
-                        value={startTime}
-                        onChange={(e) => setStartTime(e.target.value)}
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label className={styles.label} htmlFor="cs-end">
-                        End (MM:SS)
-                      </label>
-                      <input
-                        id="cs-end"
-                        className={styles.input}
-                        placeholder="02:00"
-                        value={endTime}
-                        onChange={(e) => setEndTime(e.target.value)}
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label className={styles.label} htmlFor="cs-title">
-                        Project Title (optional)
-                      </label>
-                      <input
-                        id="cs-title"
-                        className={styles.input}
-                        placeholder="e.g. Founder Podcast Clip"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                      />
-                    </div>
-                  </div>
+              {inspectError ? <div className={styles.errorBox}>{inspectError}</div> : null}
+              {uploadError ? <div className={styles.errorBox}>{uploadError}</div> : null}
 
-                  <div className={styles.footerBar}>
-                    <span className={styles.windowBadge}>
-                      {windowSec !== null
-                        ? `Selected window: ${formatClock(windowSec)} (partial download only)`
-                        : 'End time must be after start time'}
+              {sourceType === 'youtube' && videoMeta ? (
+                <div className={styles.metaPreview}>
+                  {videoMeta.thumbnailUrl ? (
+                    <img src={videoMeta.thumbnailUrl} alt={videoMeta.title} className={styles.thumb} />
+                  ) : null}
+                  <div className={styles.metaText}>
+                    <span className={styles.metaTitle}>{videoMeta.title}</span>
+                    <span className={styles.metaSub}>
+                      {videoMeta.uploader ? `${videoMeta.uploader} · ` : ''}
+                      {videoMeta.durationSec ? `Duration ${formatClock(videoMeta.durationSec)}` : 'Ready'}
+                      {videoMeta.chapters.length > 0 ? ` · ${videoMeta.chapters.length} chapters` : ''}
                     </span>
                   </div>
                 </div>
+              ) : null}
 
-                <div className={styles.panel}>
-                  <div className={styles.panelHeader}>
-                    <span className={styles.sectionTitle}>2. Soft Caption Template</span>
-                    <span className={styles.sectionHint}>Clean typography · zero clutter</span>
-                  </div>
+              {/* 2. Smooth AutoClip-style dual-handle range picker */}
+              <SmartRangePicker
+                totalDurationSec={totalDuration}
+                startSec={startSec}
+                endSec={endSec}
+                chapters={sourceType === 'youtube' ? videoMeta?.chapters : []}
+                onChange={(s, e) => {
+                  setStartSec(s)
+                  setEndSec(e)
+                }}
+              />
 
-                  <div className={styles.templateGrid}>
-                    {templates.map((tpl) => {
-                      const active = tpl.id === templateId
-                      return (
-                        <button
-                          key={tpl.id}
-                          type="button"
-                          className={clsx(
-                            styles.templateCard,
-                            active && styles.templateCardActive
-                          )}
-                          onClick={() => setTemplateId(tpl.id)}
-                        >
-                          <div className={styles.templatePreviewStage}>
-                            <span
-                              className={clsx(
-                                styles.captionPill,
-                                tpl.glow && styles.captionGlowWhite
-                              )}
-                              style={{
-                                color: tpl.textColor,
-                                fontFamily: tpl.fontFamily,
-                              }}
-                            >
-                              {renderStyledCaption(tpl.sampleLine, tpl.sampleEmphasis, tpl)}
+              <div className={styles.divider} />
+
+              {/* 3. Compact pure-floating-text caption template strip */}
+              <div>
+                <div className={styles.labelRow}>
+                  <span className={styles.groupLabel}>Caption style</span>
+                  <span className={styles.groupHint}>Pure floating text · Hindi &amp; English synced</span>
+                </div>
+                <div className={styles.styleStrip}>
+                  {templates.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      className={clsx(styles.stylePill, tpl.id === templateId && styles.stylePillActive)}
+                      onClick={() => setTemplateId(tpl.id)}
+                    >
+                      <div className={styles.styleStage}>
+                        {tpl.id === 'cinema_stack' ? (
+                          <div className={styles.cinemaMiniStack}>
+                            <span className={styles.cinemaMiniSmall} style={{ alignSelf: 'flex-start' }}>
+                              Apne aap
+                            </span>
+                            <span className={styles.cinemaMiniHero}>JEEVAN</span>
+                            <span className={styles.cinemaMiniSmall} style={{ alignSelf: 'flex-end' }}>
+                              mein wo
                             </span>
                           </div>
-                          <div className={styles.templateMeta}>
-                            <span className={styles.templateName}>{tpl.name}</span>
-                            <span className={styles.templateTagline}>{tpl.tagline}</span>
-                          </div>
+                        ) : (
+                          <span
+                            className={clsx(tpl.glow && styles.captionGlowWhite)}
+                            style={{ color: tpl.textColor }}
+                          >
+                            {renderStyledSample(tpl.sampleLine, tpl.sampleEmphasis, tpl)}
+                          </span>
+                        )}
+                      </div>
+                      <span className={styles.styleName}>{tpl.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 4. One clean row of essential controls */}
+              <div className={styles.controlsStrip}>
+                <div className={styles.controlGroup}>
+                  <span className={styles.controlLabel}>Ratio</span>
+                  <div className={styles.segmented}>
+                    {(['9:16', '16:9', '1:1'] as const).map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        className={clsx(styles.segmentBtn, aspectRatio === r && styles.segmentBtnActive)}
+                        onClick={() => setAspectRatio(r)}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {aspectRatio === '9:16' ? (
+                  <div className={styles.controlGroup}>
+                    <span className={styles.controlLabel}>Framing</span>
+                    <div className={styles.segmented}>
+                      {(
+                        [
+                          { id: 'auto', label: 'Auto' },
+                          { id: 'track', label: 'Track' },
+                          { id: 'split', label: 'Split' },
+                          { id: 'center', label: 'Center' },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          className={clsx(styles.segmentBtn, framingMode === f.id && styles.segmentBtnActive)}
+                          onClick={() => setFramingMode(f.id)}
+                        >
+                          {f.label}
                         </button>
-                      )
-                    })}
+                      ))}
+                    </div>
                   </div>
+                ) : null}
+
+                <div className={styles.controlGroup}>
+                  <span className={styles.controlLabel}>Language</span>
+                  <select
+                    className={styles.select}
+                    value={targetLanguage}
+                    onChange={(e) => setTargetLanguage(e.target.value)}
+                  >
+                    {LANGUAGES.map((lang) => (
+                      <option key={lang} value={lang}>
+                        {lang}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                <div className={styles.panel}>
-                  <span className={styles.sectionTitle}>3. Clips &amp; Language</span>
-                  <div className={styles.row3}>
-                    <div className={styles.field}>
-                      <label className={styles.label} htmlFor="cs-clips">
-                        Clip Count
-                      </label>
-                      <input
-                        id="cs-clips"
-                        type="number"
-                        min={1}
-                        max={10}
-                        className={styles.input}
-                        value={clipCount}
-                        onChange={(e) => setClipCount(Number(e.target.value) || 1)}
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label className={styles.label} htmlFor="cs-lang">
-                        Language
-                      </label>
-                      <select
-                        id="cs-lang"
-                        className={styles.select}
-                        value={targetLanguage}
-                        onChange={(e) => setTargetLanguage(e.target.value)}
-                      >
-                        {LANGUAGES.map((lang) => (
-                          <option key={lang} value={lang}>
-                            {lang}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className={styles.field}>
-                      <label className={styles.label} htmlFor="cs-ratio">
-                        Aspect Ratio
-                      </label>
-                      <select
-                        id="cs-ratio"
-                        className={styles.select}
-                        value={aspectRatio}
-                        onChange={(e) =>
-                          setAspectRatio(e.target.value as '9:16' | '16:9' | '1:1')
-                        }
-                      >
-                        <option value="9:16">9:16 Vertical</option>
-                        <option value="16:9">16:9 Landscape</option>
-                        <option value="1:1">1:1 Square</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className={styles.toggleRow}>
-                    <label className={styles.toggleLabel}>
-                      <input
-                        type="checkbox"
-                        checked={captionsEnabled}
-                        onChange={(e) => setCaptionsEnabled(e.target.checked)}
-                      />
-                      Interactive timed captions
-                    </label>
-                    <label className={styles.toggleLabel}>
-                      <input
-                        type="checkbox"
-                        checked={dubbingEnabled}
-                        onChange={(e) => setDubbingEnabled(e.target.checked)}
-                      />
-                      Translate &amp; dub ({targetLanguage})
-                    </label>
-                  </div>
-
-                  <div className={styles.row2}>
-                    <div className={styles.field}>
-                      <label className={styles.label} htmlFor="cs-transcript">
-                        Transcript / Captions Snippet (optional)
-                      </label>
-                      <textarea
-                        id="cs-transcript"
-                        className={styles.textarea}
-                        placeholder="Paste sample captions to preview real timed cues right now..."
-                        value={transcriptText}
-                        onChange={(e) => setTranscriptText(e.target.value)}
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label className={styles.label} htmlFor="cs-notes">
-                        Pacing / Focus Note (optional)
-                      </label>
-                      <textarea
-                        id="cs-notes"
-                        className={styles.textarea}
-                        placeholder="e.g. Calm editorial pacing, highlight key stats & takeaways..."
-                        value={instructions}
-                        onChange={(e) => setInstructions(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  {error ? <div className={styles.errorBox}>{error}</div> : null}
-
-                  <div className={styles.footerBar}>
-                    <span className={styles.sectionHint}>
-                      Template &amp; timeline cues generated live by Sarvam 105B
-                    </span>
-                    <Button type="submit" variant="primary" size="m" disabled={!canSubmit}>
-                      {creating ? 'Building timeline...' : 'Generate pipeline'}
-                    </Button>
-                  </div>
+                <div className={styles.controlGroup}>
+                  <span className={styles.controlLabel}>Voiceover</span>
+                  <button
+                    type="button"
+                    className={clsx(styles.dubToggle, dubbingEnabled && styles.dubToggleActive)}
+                    onClick={() => setDubbingEnabled((d) => !d)}
+                  >
+                    <span className={clsx(styles.dubDot, dubbingEnabled && styles.dubDotActive)} />
+                    {dubbingEnabled ? `Dub (${targetLanguage})` : 'Original'}
+                  </button>
                 </div>
-              </form>
-            </>
-          )}
-        </div>
+              </div>
+
+              {/* Progressive disclosure for power options */}
+              <button
+                type="button"
+                className={styles.moreBtn}
+                onClick={() => setShowMore((s) => !s)}
+              >
+                {showMore ? '− Hide more options' : '+ More options'}
+              </button>
+
+              {showMore ? (
+                <div className={styles.moreGrid}>
+                  <div className={styles.controlGroup}>
+                    <span className={styles.controlLabel}>Project title (optional)</span>
+                    <input
+                      className={styles.input}
+                      placeholder="Auto-generated if blank"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                    />
+                  </div>
+                  <div className={styles.controlGroup}>
+                    <span className={styles.controlLabel}>Target clips</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      className={styles.input}
+                      value={clipCount}
+                      onChange={(e) => setClipCount(Number(e.target.value) || 1)}
+                    />
+                  </div>
+                  <div className={styles.controlGroup}>
+                    <span className={styles.controlLabel}>Manual transcript override</span>
+                    <textarea
+                      className={styles.textarea}
+                      placeholder="Optional — leave empty for auto Sarvam word sync"
+                      value={transcriptText}
+                      onChange={(e) => setTranscriptText(e.target.value)}
+                    />
+                  </div>
+                  <div className={styles.controlGroup}>
+                    <span className={styles.controlLabel}>Editorial note</span>
+                    <textarea
+                      className={styles.textarea}
+                      placeholder="Optional focus or tone hint..."
+                      value={instructions}
+                      onChange={(e) => setInstructions(e.target.value)}
+                    />
+                  </div>
+                  <label className={styles.checkInline}>
+                    <input
+                      type="checkbox"
+                      checked={captionsEnabled}
+                      onChange={(e) => setCaptionsEnabled(e.target.checked)}
+                    />
+                    Burn animated captions into MP4
+                  </label>
+                </div>
+              ) : null}
+
+              {error ? <div className={styles.errorBox}>{error}</div> : null}
+
+              <div className={styles.actionBar}>
+                <span className={styles.groupHint}>
+                  Only {formatClock(Math.max(0, endSec - startSec))} downloads · capped 720p fast
+                </span>
+                <Button type="submit" variant="primary" size="m" disabled={!canSubmit}>
+                  {creating ? 'Starting...' : 'Create clip'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
     </div>
   )

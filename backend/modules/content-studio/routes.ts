@@ -4,15 +4,20 @@ import path from "node:path";
 import { Router, type Request, type Response } from "express";
 import multer from "multer";
 import { callSarvamJson } from "../../router.js";
+import { dubVideoWithSarvam, translateTextSarvam } from "./dubbingEngine.js";
 import {
+  analyzeFraming,
   downloadYouTubeWindow,
   fetchYouTubeCaptions,
+  inspectYouTubeUrl,
   renderCaptionedClip,
   resolveMediaTools,
   transcribeClipWithSarvamWords,
   trimLocalVideo,
   writeAssFile,
   writeSrtFile,
+  type FramingMode,
+  type FramingPlan,
 } from "./mediaEngine.js";
 import {
   buildRangeDownloadSpec,
@@ -80,6 +85,8 @@ export interface ContentProject {
   clipCount: number;
   targetLanguage: string;
   aspectRatio: "9:16" | "16:9" | "1:1";
+  framingMode: FramingMode;
+  resolvedFraming?: FramingPlan["resolvedMode"];
   captionSource: "youtube_captions" | "local_asr";
   templateId: CaptionTemplateId;
   template: CaptionTemplate;
@@ -188,12 +195,20 @@ Return ONLY valid JSON:
   "lines": ["translated line 0", "translated line 1"]
 }`;
 
+const HINGLISH_PROMPT = `Convert each caption line into natural, clean Roman Hinglish (Hindi words spelled casually in English/Latin letters, keeping real English words as English).
+Do NOT output any Devanagari characters. Keep each line concise and preserve the exact same number of lines.
+Respond ONLY with valid JSON:
+{
+  "lines": ["roman hinglish line 0", "roman hinglish line 1"]
+}`;
+
 function languageMatches(detectedCode: string | null, targetLanguage: string): boolean {
   if (!detectedCode) return true;
   const code = detectedCode.toLowerCase();
   const target = targetLanguage.toLowerCase();
   if (target === "english" && code.startsWith("en")) return true;
-  if ((target === "hindi" || target === "hinglish") && code.startsWith("hi")) return true;
+  if (target === "hindi" && code.startsWith("hi")) return true;
+  if (target === "hinglish") return false; // handled via saaras:v4 translit + Hinglish script pass
   if (target === "tamil" && code.startsWith("ta")) return true;
   if (target === "telugu" && code.startsWith("te")) return true;
   if (target === "bengali" && code.startsWith("bn")) return true;
@@ -309,7 +324,10 @@ async function runPipelineJob(
       addLog(project, `Loaded manual transcript (${alignedWords.length} words).`);
     } else if (fs.existsSync(clipPath) && process.env.SARVAM_API_KEY?.trim()) {
       // PRIMARY for exact word-to-word sync: Sarvam saaras:v4 directly on the trimmed audio frame!
-      const asr = await transcribeClipWithSarvamWords(resolvedTools, clipPath, workDir);
+      // When Hinglish is selected, use native mode="translit" for crisp Roman Hinglish word timestamps.
+      const asrMode =
+        project.targetLanguage.toLowerCase() === "hinglish" ? "translit" : "transcribe";
+      const asr = await transcribeClipWithSarvamWords(resolvedTools, clipPath, workDir, asrMode);
       detectedLang = asr.languageCode;
       if (asr.words.length > 0) {
         alignedWords = asr.words;
@@ -379,30 +397,68 @@ async function runPipelineJob(
     const maxWords = Math.min(5, Math.max(3, project.template.maxWordsPerLine || 4));
     let cues = groupWordsIntoCues(alignedWords, maxWords);
 
-    // Only translate if user explicitly chose a DIFFERENT language from detected audio
-    const needsTranslation =
-      cues.length > 0 &&
-      detectedLang !== null &&
-      !languageMatches(detectedLang, project.targetLanguage);
+    const isHinglish = project.targetLanguage.toLowerCase() === "hinglish";
+    const hasDevanagariCues = cues.some((c) => /[\u0900-\u097F]/.test(c.text));
 
-    if (needsTranslation) {
-      const tr = await callSarvamJson<{ lines?: string[] }>(
-        TRANSLATE_CUES_PROMPT,
-        JSON.stringify({
-          targetLanguage: project.targetLanguage,
-          lines: cues.map((c) => c.text),
-        })
+    if (isHinglish && cues.length > 0 && hasDevanagariCues) {
+      // Guarantee pure Roman Hinglish captions when Hinglish is selected (even for YT Hindi subs / manual Hindi text)
+      const hl = await callSarvamJson<{ lines?: string[] }>(
+        HINGLISH_PROMPT,
+        JSON.stringify({ lines: cues.map((c) => c.text) })
       );
-      if (Array.isArray(tr?.lines) && tr.lines.length === cues.length) {
+      if (Array.isArray(hl?.lines) && hl.lines.length === cues.length) {
         cues = cues.map((cue, idx) => {
-          const translated = String(tr.lines?.[idx] ?? "").trim() || cue.text;
+          const line = String(hl.lines?.[idx] ?? "").trim() || cue.text;
+          return {
+            ...cue,
+            text: line,
+            words: distributeWordsProportionally(line, cue.startSec, cue.endSec),
+          };
+        });
+        addLog(project, `Converted ${cues.length} cue(s) to Roman Hinglish (timestamps locked 1:1).`);
+      }
+    } else if (isHinglish && cues.length > 0 && detectedLang?.toLowerCase().startsWith("en")) {
+      // English audio with Hinglish selected -> natural conversational Hinglish
+      const hl = await callSarvamJson<{ lines?: string[] }>(
+        HINGLISH_PROMPT,
+        JSON.stringify({ lines: cues.map((c) => c.text) })
+      );
+      if (Array.isArray(hl?.lines) && hl.lines.length === cues.length) {
+        cues = cues.map((cue, idx) => {
+          const line = String(hl.lines?.[idx] ?? "").trim() || cue.text;
+          return {
+            ...cue,
+            text: line,
+            words: distributeWordsProportionally(line, cue.startSec, cue.endSec),
+          };
+        });
+        addLog(project, `Adapted ${cues.length} cue(s) to Hinglish (timestamps locked 1:1).`);
+      }
+    } else {
+      const needsTranslation =
+        cues.length > 0 &&
+        project.targetLanguage.trim() !== "" &&
+        (project.dubbingEnabled ||
+          (detectedLang !== null && !languageMatches(detectedLang, project.targetLanguage)));
+
+      if (needsTranslation && !languageMatches(detectedLang, project.targetLanguage)) {
+        const translatedLines: string[] = [];
+        for (const cue of cues) {
+          const line = await translateTextSarvam(cue.text, project.targetLanguage);
+          translatedLines.push(line);
+        }
+        cues = cues.map((cue, idx) => {
+          const translated = translatedLines[idx]?.trim() || cue.text;
           return {
             ...cue,
             text: translated,
             words: distributeWordsProportionally(translated, cue.startSec, cue.endSec),
           };
         });
-        addLog(project, `Translated ${cues.length} synced cue(s) to ${project.targetLanguage} (timestamps preserved 1:1).`);
+        addLog(
+          project,
+          `Translated ${cues.length} synced cue(s) via Sarvam Mayura to ${project.targetLanguage}.`
+        );
       }
     }
 
@@ -462,29 +518,84 @@ async function runPipelineJob(
     });
     addLog(project, `Prepared ${cues.length} word-synced cues (${project.template.name}).`);
 
-    // Stage 4: Lightweight MP4 render
-    project.progressPct = 86;
-    project.currentStepLabel = `Rendering ${project.aspectRatio} preview clip (720p fast)...`;
+    // Stage 4: Optional Sarvam Bulbul TTS Dubbing
+    let videoInputForRender = clipPath;
+    if (project.dubbingEnabled && fs.existsSync(clipPath) && cues.length > 0) {
+      project.progressPct = 78;
+      project.currentStepLabel = `Dubbing ${project.targetLanguage} voiceover (removing original voice)...`;
+      updateStage(project, "dub", { status: "running" });
+      addLog(project, project.currentStepLabel);
+      saveIndex();
+
+      const dubbedPath = path.join(workDir, "dubbed.mp4");
+      try {
+        const dubRes = await dubVideoWithSarvam(
+          resolvedTools,
+          clipPath,
+          cues,
+          project.targetLanguage,
+          workDir,
+          dubbedPath,
+          detectedLang ?? "en-IN"
+        );
+        if (dubRes.ok) {
+          videoInputForRender = dubbedPath;
+          updateStage(project, "dub", {
+            status: "completed",
+            detail: dubRes.note ?? `Dubbed ${dubRes.segmentsDubbed} segment(s) in ${project.targetLanguage}.`,
+          });
+          addLog(project, `[${dubRes.method}] ${dubRes.note ?? "Dubbing complete."}`);
+        } else {
+          updateStage(project, "dub", {
+            status: "failed",
+            detail: dubRes.note ?? "TTS returned no audio segments; keeping original audio.",
+          });
+          addLog(project, `Dubbing failed: ${dubRes.note ?? "no segments"}`);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message.slice(0, 160) : "Dubbing failed";
+        updateStage(project, "dub", { status: "failed", detail: msg });
+        addLog(project, `Dubbing error: ${msg}`);
+      }
+    }
+
+    // Stage 5: Smart Face-Track / Podcast Split Framing + Lightweight MP4 render
+    project.progressPct = 88;
+    project.currentStepLabel =
+      project.aspectRatio === "9:16" && project.framingMode !== "center"
+        ? `Analyzing framing (${project.framingMode}) & rendering ${project.aspectRatio} MP4...`
+        : `Rendering ${project.aspectRatio} preview clip (720p fast)...`;
     updateStage(project, "render", { status: "running" });
     addLog(project, project.currentStepLabel);
     saveIndex();
 
-    if (fs.existsSync(clipPath) && resolvedTools.ffmpeg) {
+    if (fs.existsSync(videoInputForRender) && resolvedTools.ffmpeg) {
+      let framingPlan: FramingPlan | undefined;
+      if (project.aspectRatio === "9:16") {
+        framingPlan = await analyzeFraming(videoInputForRender, project.framingMode);
+        project.resolvedFraming = framingPlan.resolvedMode;
+        addLog(
+          project,
+          `Framing resolved: ${framingPlan.resolvedMode} (faces detected: ${framingPlan.faceCount}).`
+        );
+      }
+
       if (project.captionsEnabled && project.cues.length > 0) {
         try {
           writeAssFile(project.cues, project.template, project.aspectRatio, assPath);
           await renderCaptionedClip(
             resolvedTools,
-            clipPath,
+            videoInputForRender,
             assPath,
             renderedPath,
-            project.aspectRatio
+            project.aspectRatio,
+            framingPlan
           );
           const outMb = (fs.statSync(renderedPath).size / (1024 * 1024)).toFixed(1);
           project.mediaUrl = `/api/content-studio/media/${project.id}/rendered.mp4`;
           updateStage(project, "render", {
             status: "completed",
-            detail: `Rendered ${project.aspectRatio} MP4 (${outMb} MB) with ${project.template.name} captions.`,
+            detail: `Rendered ${project.aspectRatio} MP4 (${outMb} MB) · ${project.resolvedFraming ?? "center"} framing · ${project.template.name}.`,
           });
           addLog(project, `Rendered captioned preview (${outMb} MB).`);
         } catch (err) {
@@ -497,10 +608,23 @@ async function runPipelineJob(
           addLog(project, "Serving trimmed clip (caption burn-in skipped).");
         }
       } else {
-        project.mediaUrl = `/api/content-studio/media/${project.id}/clip.mp4`;
+        try {
+          await renderCaptionedClip(
+            resolvedTools,
+            videoInputForRender,
+            path.join(workDir, "_none.ass"),
+            renderedPath,
+            project.aspectRatio,
+            framingPlan,
+            project.template.id
+          );
+          project.mediaUrl = `/api/content-studio/media/${project.id}/rendered.mp4`;
+        } catch {
+          project.mediaUrl = `/api/content-studio/media/${project.id}/clip.mp4`;
+        }
         updateStage(project, "render", {
           status: "completed",
-          detail: "Trimmed window clip ready for playback.",
+          detail: `Trimmed window clip ready (${project.resolvedFraming ?? "center"} framing).`,
         });
         addLog(project, "Clip ready for playback.");
       }
@@ -542,6 +666,22 @@ contentStudioRouter.get("/health", (_req: Request, res: Response) => {
 
 contentStudioRouter.get("/templates", (_req: Request, res: Response) => {
   res.json({ templates: CAPTION_TEMPLATES });
+});
+
+contentStudioRouter.post("/inspect-url", async (req: Request, res: Response) => {
+  const rawUrl = (req.body as { url?: unknown })?.url;
+  const url = typeof rawUrl === "string" ? rawUrl.trim() : "";
+  if (!url || !isYouTubeUrl(url)) {
+    return res.status(400).json({ error: { message: "Enter a valid YouTube URL." } });
+  }
+  try {
+    const tools = resolveMediaTools();
+    const meta = await inspectYouTubeUrl(tools, url);
+    return res.json(meta);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to inspect YouTube URL";
+    return res.status(502).json({ error: { message } });
+  }
 });
 
 contentStudioRouter.post("/upload", mediaUpload.single("file"), (req: Request, res: Response) => {
@@ -620,6 +760,7 @@ contentStudioRouter.post("/projects", (req: Request, res: Response) => {
     clipCount?: unknown;
     targetLanguage?: unknown;
     aspectRatio?: unknown;
+    framingMode?: unknown;
     templateId?: unknown;
     captionsEnabled?: unknown;
     dubbingEnabled?: unknown;
@@ -684,6 +825,12 @@ contentStudioRouter.post("/projects", (req: Request, res: Response) => {
       : "English";
   const aspectRatio: "9:16" | "16:9" | "1:1" =
     body.aspectRatio === "16:9" || body.aspectRatio === "1:1" ? body.aspectRatio : "9:16";
+  const framingMode: FramingMode =
+    body.framingMode === "track" ||
+    body.framingMode === "split" ||
+    body.framingMode === "center"
+      ? body.framingMode
+      : "auto";
   const template = getTemplateById(
     typeof body.templateId === "string" ? body.templateId : undefined
   );
@@ -722,6 +869,7 @@ contentStudioRouter.post("/projects", (req: Request, res: Response) => {
     clipCount,
     targetLanguage,
     aspectRatio,
+    framingMode,
     captionSource,
     templateId: template.id,
     template,
@@ -766,9 +914,9 @@ contentStudioRouter.post("/projects", (req: Request, res: Response) => {
         ? [
             {
               id: "dub",
-              label: `Translate & Dub (${targetLanguage})`,
-              detail: "Voiceover dubbing worker hooks into this stage next.",
-              status: "engine_pending" as const,
+              label: `Voiceover Dub (${targetLanguage})`,
+              detail: "Translates with Mayura & synthesizes speech with Sarvam Bulbul.",
+              status: "queued" as const,
             },
           ]
         : []),

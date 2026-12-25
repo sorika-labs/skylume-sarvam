@@ -272,7 +272,8 @@ export interface SarvamWordTranscription {
 export async function transcribeClipWithSarvamWords(
   tools: ResolvedMediaTools,
   clipPath: string,
-  workDir: string
+  workDir: string,
+  mode: "transcribe" | "translit" | "codemix" | "translate" = "transcribe"
 ): Promise<SarvamWordTranscription> {
   const apiKey = process.env.SARVAM_API_KEY?.trim();
   if (!apiKey || !tools.ffmpegPath) {
@@ -324,7 +325,7 @@ export async function transcribeClipWithSarvamWords(
     const form = new FormData();
     form.append("file", new Blob([buf], { type: "audio/mpeg" }), chunks[i]);
     form.append("model", "saaras:v4");
-    form.append("mode", "transcribe");
+    form.append("mode", mode);
     form.append("timestamp_granularity", "word");
     form.append("with_timestamps", "true");
 
@@ -487,15 +488,16 @@ export function writeAssFile(
   const playResX = aspectRatio === "16:9" ? 1280 : 720;
   const playResY = aspectRatio === "9:16" ? 1280 : 720;
   const fontSize = aspectRatio === "16:9" ? 36 : 42;
+  const allTextSamples = cues.map((c) => c.text).join(" ");
   // Auto-select Nirmala UI for Hindi/Devanagari so libass renders crisp glyphs instead of tofu boxes
-  const fontName = hasDevanagari(cues) ? "Nirmala UI" : "Segoe UI";
+  const fontName = /[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "Segoe UI";
   const anchorX = Math.round(playResX / 2);
   const anchorY =
     template.position === "middle"
       ? Math.round(playResY * 0.52)
       : aspectRatio === "9:16"
-        ? Math.round(playResY * 0.80)
-        : Math.round(playResY * 0.86);
+        ? Math.round(playResY * 0.78)
+        : Math.round(playResY * 0.85);
 
   const primary = hexToAssColor(template.textColor, "00");
   const accent = hexToAssColor(template.accentColor, "00");
@@ -529,14 +531,129 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: SoftCaption,${fontName},${fontSize},${primary},${accent},&H66000000,&H88000000,0,0,0,0,100,100,0.4,0,1,1.6,1.8,5,44,44,24,1
-Style: SoftGlowHalo,${fontName},${fontSize},${glowPrimary},${glowAccent},${glowPrimary},&HFF000000,0,0,0,0,100,100,0.4,0,1,2.2,0,5,44,44,24,1
+Style: SoftCaption,${fontName},${fontSize},${primary},${accent},&H66000000,&H88000000,0,0,0,0,100,100,0,0,1,1.6,1.8,5,44,44,24,1
+Style: SoftGlowHalo,${fontName},${fontSize},${glowPrimary},${glowAccent},${glowPrimary},&HFF000000,0,0,0,0,100,100,0,0,1,2.2,0,5,44,44,24,1
+Style: CinemaSmall,${fontName},${aspectRatio === "16:9" ? 30 : 34},&H00FFFFFF,&H00FFFFFF,&H55000000,&H88000000,1,0,0,0,100,100,0,0,1,1.0,1.6,5,44,44,24,1
+Style: CinemaHero,${fontName},${aspectRatio === "16:9" ? 72 : 84},&H003B3BFF,&H003B3BFF,&H44000000,&H88000000,1,0,0,0,100,100,0,0,1,0.8,0,5,24,24,24,1
+Style: CinemaHeroHalo,${fontName},${aspectRatio === "16:9" ? 72 : 84},&H703B3BFF,&H703B3BFF,&H703B3BFF,&HFF000000,1,0,0,0,100,100,0,0,1,2.8,0,5,24,24,24,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
 
   const dialogueLines: string[] = [];
+
+  // ---- CINEMA STACK TEMPLATE (inspired strictly by refrence.mp4 caption craft:
+  //      NO hook line, NO boxes — progressive white word reveal + staggered giant glowing red/yellow hero words!)
+  if (template.id === "cinema_stack") {
+    let heroCount = 0;
+
+    cues.forEach((cue, cueIdx) => {
+      const words =
+        Array.isArray(cue.words) && cue.words.length > 0
+          ? cue.words
+          : distributeWordsProportionally(cue.text, cue.startSec, cue.endSec);
+      if (words.length === 0) return;
+
+      // Promote a cue to a giant staggered hero stack when it has an emphasis keyword
+      // and either it's a hook cue or spaced nicely (~every 2nd-3rd phrase)
+      const em = cue.emphasis?.trim() ?? "";
+      const emIdx = em
+        ? words.findIndex((w) =>
+            w.text.replace(/[.,!?;:।]+/g, "").toLowerCase() ===
+            em.replace(/[.,!?;:।]+/g, "").split(/\s+/)[0]?.toLowerCase()
+          )
+        : -1;
+      const shouldBeHero =
+        emIdx !== -1 && (cueIdx === 1 || cueIdx % 3 === 1 || words.length >= 4);
+
+      if (shouldBeHero) {
+        const beforeText = words
+          .slice(0, emIdx)
+          .map((w) => escapeAssText(w.text))
+          .join(" ");
+        const heroRaw = words[emIdx].text.replace(/[.,!?;:।]+$/g, "");
+        const heroDisplay = /[\u0900-\u097F]/.test(heroRaw)
+          ? escapeAssText(heroRaw)
+          : escapeAssText(heroRaw.toUpperCase());
+        const afterText = words
+          .slice(emIdx + 1)
+          .map((w) => escapeAssText(w.text))
+          .join(" ");
+
+        // Alternate soft glowing red (#FF3B3B) and warm glowing yellow (#FFE066)
+        const isRed = heroCount % 2 === 0;
+        heroCount += 1;
+        const heroColor = isRed ? "&H003B3BFF" : "&H0066E0FF";
+        const heroHaloColor = isRed ? "&H663B3BFF" : "&H6666E0FF";
+
+        const cStart = formatAssClock(cue.startSec);
+        const cEnd = formatAssClock(Math.max(cue.startSec + 0.35, cue.endSec));
+        const heroY = anchorY;
+        const topY = heroY - (aspectRatio === "16:9" ? 50 : 58);
+        const botY = heroY + (aspectRatio === "16:9" ? 48 : 54);
+        const topX = Math.max(120, anchorX - (aspectRatio === "16:9" ? 130 : 105));
+        const botX = Math.min(playResX - 120, anchorX + (aspectRatio === "16:9" ? 120 : 90));
+
+        // Top small white lead-in
+        if (beforeText) {
+          dialogueLines.push(
+            `Dialogue: 2,${cStart},${cEnd},CinemaSmall,,0,0,0,,{\\an5\\move(${topX},${topY + 10},${topX},${topY},0,180)\\fad(130,140)}${beforeText}`
+          );
+        }
+
+        // Giant hero keyword soft ambient halo (Layer 0)
+        dialogueLines.push(
+          `Dialogue: 0,${cStart},${cEnd},CinemaHeroHalo,,0,0,0,,{\\an5\\pos(${anchorX},${heroY})\\c${heroHaloColor}\\3c${heroHaloColor}\\blur8\\t(0,95,\\fscx108\\fscy108)\\t(95,210,\\fscx100\\fscy100)\\fad(100,150)}${heroDisplay}`
+        );
+
+        // Giant hero keyword crisp core (Layer 1)
+        dialogueLines.push(
+          `Dialogue: 1,${cStart},${cEnd},CinemaHero,,0,0,0,,{\\an5\\pos(${anchorX},${heroY})\\c${heroColor}\\t(0,95,\\fscx108\\fscy108)\\t(95,210,\\fscx100\\fscy100)\\fad(100,150)}${heroDisplay}`
+        );
+
+        // Bottom small white follow-up
+        if (afterText) {
+          const afterStart = formatAssClock(
+            Math.max(cue.startSec, Math.min(cue.endSec - 0.25, words[emIdx].startSec + 0.08))
+          );
+          dialogueLines.push(
+            `Dialogue: 2,${afterStart},${cEnd},CinemaSmall,,0,0,0,,{\\an5\\move(${botX},${botY + 10},${botX},${botY},0,180)\\fad(140,140)}${afterText}`
+          );
+        }
+        return;
+      }
+
+      // Normal phrases: soft progressive word-by-word WHITE reveal (matches refrence.mp4: "Jab" -> "sahi aap" -> full line!)
+      for (let wi = 0; wi < words.length; wi++) {
+        const wStart = words[wi].startSec;
+        const wEnd =
+          wi < words.length - 1
+            ? Math.max(wStart + 0.06, words[wi + 1].startSec)
+            : Math.max(wStart + 0.14, cue.endSec);
+        const isFirst = wi === 0;
+        const isLast = wi === words.length - 1;
+        const visibleText = words
+          .slice(0, wi + 1)
+          .map((t) => escapeAssText(t.text))
+          .join(" ");
+        const motion = isFirst
+          ? `\\an5\\move(${anchorX},${anchorY + 8},${anchorX},${anchorY},0,160)\\fad(110,0)`
+          : `\\an5\\pos(${anchorX},${anchorY})${isLast ? "\\fad(0,140)" : ""}`;
+
+        // Gentle white ambient glow halo behind crisp white text
+        dialogueLines.push(
+          `Dialogue: 0,${formatAssClock(wStart)},${formatAssClock(wEnd)},CinemaSmall,,0,0,0,,{${motion}\\c&H99FFFFFF&\\3c&H99FFFFFF&\\blur4\\bord1.8\\shad0}${visibleText}`
+        );
+        dialogueLines.push(
+          `Dialogue: 1,${formatAssClock(wStart)},${formatAssClock(wEnd)},CinemaSmall,,0,0,0,,{${motion}}${visibleText}`
+        );
+      }
+    });
+
+    fs.writeFileSync(outPath, header + dialogueLines.join("\n") + "\n", "utf8");
+    return;
+  }
 
   for (const cue of cues) {
     const words =
@@ -619,26 +736,135 @@ function escapeFfmpegFilterPath(filePath: string): string {
     .replace(/'/g, "\\'");
 }
 
+export type FramingMode = "auto" | "track" | "split" | "center";
+
+export interface FramingPlan {
+  resolvedMode: "track" | "split" | "center";
+  frameWidth: number;
+  frameHeight: number;
+  faceCount: number;
+  trackCenterX: number;
+  splitCentersX: [number, number] | null;
+}
+
+export interface InspectedVideoMeta {
+  title: string;
+  durationSec: number | null;
+  thumbnailUrl: string | null;
+  uploader: string | null;
+  chapters: Array<{ title: string; startSec: number; endSec: number }>;
+}
+
 /**
- * Renders lightweight 720p MP4 with soft burned-in captions using -preset veryfast (laptop-friendly).
+ * Fast metadata inspection for YouTube links (NO video download!).
+ */
+export async function inspectYouTubeUrl(
+  tools: ResolvedMediaTools,
+  sourceUrl: string
+): Promise<InspectedVideoMeta> {
+  if (!tools.ytdlpMode) {
+    throw new Error("yt-dlp is required to inspect YouTube URLs.");
+  }
+  const args = [
+    "--dump-single-json",
+    "--no-download",
+    "--no-playlist",
+    sourceUrl,
+  ];
+  const { cmd, fullArgs } = ytDlpCommand(tools.ytdlpMode, args);
+  const { stdout } = await execFileAsync(cmd, fullArgs, {
+    timeout: 25_000,
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  const info = JSON.parse(stdout) as {
+    title?: string;
+    duration?: number;
+    thumbnail?: string;
+    uploader?: string;
+    chapters?: Array<{ title?: string; start_time?: number; end_time?: number }>;
+  };
+  const durationSec =
+    typeof info.duration === "number" && Number.isFinite(info.duration) && info.duration > 0
+      ? Math.round(info.duration)
+      : null;
+  const chapters = Array.isArray(info.chapters)
+    ? info.chapters
+        .filter((c) => typeof c.start_time === "number" && typeof c.end_time === "number")
+        .slice(0, 16)
+        .map((c) => ({
+          title: String(c.title ?? "Chapter").slice(0, 48),
+          startSec: Math.max(0, Math.round(c.start_time ?? 0)),
+          endSec: Math.max(1, Math.round(c.end_time ?? durationSec ?? 60)),
+        }))
+    : [];
+
+  return {
+    title: String(info.title ?? "YouTube Video").slice(0, 120),
+    durationSec,
+    thumbnailUrl: typeof info.thumbnail === "string" ? info.thumbnail : null,
+    uploader: typeof info.uploader === "string" ? info.uploader : null,
+    chapters,
+  };
+}
+
+/**
+ * Lightweight CPU OpenCV face detection for single-speaker follow or 2-speaker podcast split.
+ */
+export async function analyzeFraming(
+  clipPath: string,
+  requestedMode: FramingMode
+): Promise<FramingPlan> {
+  const fallback: FramingPlan = {
+    resolvedMode: requestedMode === "split" ? "split" : "center",
+    frameWidth: 1280,
+    frameHeight: 720,
+    faceCount: 0,
+    trackCenterX: 0.5,
+    splitCentersX: requestedMode === "split" ? [0.28, 0.72] : null,
+  };
+  if (requestedMode === "center" || !fs.existsSync(clipPath)) {
+    return fallback;
+  }
+  const scriptPath = path.resolve(process.cwd(), "modules", "content-studio", "reframe.py");
+  if (!fs.existsSync(scriptPath)) {
+    return fallback;
+  }
+  try {
+    const { stdout } = await execFileAsync("python", [scriptPath, clipPath, requestedMode], {
+      timeout: 25_000,
+      maxBuffer: 2 * 1024 * 1024,
+    });
+    const parsed = JSON.parse(stdout.trim()) as FramingPlan;
+    if (parsed && (parsed.resolvedMode === "track" || parsed.resolvedMode === "split" || parsed.resolvedMode === "center")) {
+      return parsed;
+    }
+  } catch (err) {
+    console.warn("[content-studio] reframe.py failed:", err instanceof Error ? err.message : err);
+  }
+  return fallback;
+}
+
+/**
+ * Renders lightweight 720p MP4 with smart framing (center / face-track / podcast split)
+ * and soft burned-in captions using -preset veryfast (laptop-friendly).
  */
 export async function renderCaptionedClip(
   tools: ResolvedMediaTools,
   inputClipPath: string,
   assPath: string,
   outputPath: string,
-  aspectRatio: "9:16" | "16:9" | "1:1"
+  aspectRatio: "9:16" | "16:9" | "1:1",
+  framing?: FramingPlan,
+  templateId?: string
 ): Promise<void> {
   if (!tools.ffmpegPath) throw new Error("ffmpeg is required to render captions.");
   const targetW = aspectRatio === "16:9" ? 1280 : 720;
   const targetH = aspectRatio === "9:16" ? 1280 : 720;
   const escapedAss = escapeFfmpegFilterPath(assPath);
   let fontsOpt = "";
-  if (process.platform === "win32") {
+  if (process.platform === "win32" && fs.existsSync(assPath)) {
     const assText = fs.readFileSync(assPath, "utf8");
     if (/[\u0900-\u097F]/.test(assText)) {
-      // Copy ONLY Nirmala TTF into a tiny gitignored cache dir so libass scans in <0.1s
-      // instead of scanning all 300+ fonts in C:\Windows\Fonts.
       const tinyFontDir = path.join(path.dirname(assPath), "_fonts");
       fs.mkdirSync(tinyFontDir, { recursive: true });
       for (const name of ["NIRMALA.TTF", "NIRMALAB.TTF"]) {
@@ -652,31 +878,96 @@ export async function renderCaptionedClip(
     }
   }
 
-  // Soft scale + center crop + burned ASS captions (fast & crisp; tiny fontsdir fixes Hindi instantly)
-  const vf = `scale=${targetW}:${targetH}:force_original_aspect_ratio=increase,crop=${targetW}:${targetH},ass='${escapedAss}'${fontsOpt}`;
+  // Always use :shaping=complex when libass renders Indic/Devanagari matras cleanly
+  const assFilter = fs.existsSync(assPath) ? `,ass='${escapedAss}'${fontsOpt}:shaping=complex` : "";
 
-  const args = [
-    "-y",
-    "-i",
-    inputClipPath,
-    "-vf",
-    vf,
-    "-c:v",
-    "libx264",
-    "-preset",
-    "veryfast",
-    "-crf",
-    "26",
-    "-pix_fmt",
-    "yuv420p",
-    "-c:a",
-    "aac",
-    "-b:a",
-    "128k",
-    "-movflags",
-    "+faststart",
-    outputPath,
-  ];
+  let args: string[];
+
+  if (aspectRatio === "9:16" && framing?.resolvedMode === "split" && framing.splitCentersX) {
+    // 2-speaker Podcast Split View: stack left speaker (top 720x640) + right speaker (bottom 720x640)
+    const halfH = Math.floor(targetH / 2);
+    const [leftCx, rightCx] = framing.splitCentersX;
+    const srcW = framing.frameWidth || 1280;
+    const srcH = framing.frameHeight || 720;
+    const tileScale = Math.max(targetW / srcW, halfH / srcH);
+    const scaledW = Math.max(targetW, Math.round(srcW * tileScale / 2) * 2);
+    const scaledH = Math.max(halfH, Math.round(srcH * tileScale / 2) * 2);
+    const maxCropX = Math.max(0, scaledW - targetW);
+    const topX = Math.round(Math.max(0, Math.min(maxCropX, leftCx * scaledW - targetW / 2)));
+    const botX = Math.round(Math.max(0, Math.min(maxCropX, rightCx * scaledW - targetW / 2)));
+    const cropY = Math.round(Math.max(0, (scaledH - halfH) / 2));
+
+    const filterComplex =
+      `[0:v]scale=${scaledW}:${scaledH},split=2[vtop][vbot];` +
+      `[vtop]crop=${targetW}:${halfH}:${topX}:${cropY}[top];` +
+      `[vbot]crop=${targetW}:${halfH}:${botX}:${cropY}[bot];` +
+      `[top][bot]vstack=inputs=2${assFilter}[vout]`;
+
+    args = [
+      "-y",
+      "-i",
+      inputClipPath,
+      "-filter_complex",
+      filterComplex,
+      "-map",
+      "[vout]",
+      "-map",
+      "0:a?",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "veryfast",
+      "-crf",
+      "26",
+      "-pix_fmt",
+      "yuv420p",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "128k",
+      "-movflags",
+      "+faststart",
+      outputPath,
+    ];
+  } else {
+    let vf: string;
+    if (aspectRatio === "9:16" && framing?.resolvedMode === "track") {
+      const srcW = framing.frameWidth || 1280;
+      const srcH = framing.frameHeight || 720;
+      const scaleFactor = Math.max(targetW / srcW, targetH / srcH);
+      const scaledW = Math.max(targetW, Math.round(srcW * scaleFactor / 2) * 2);
+      const scaledH = Math.max(targetH, Math.round(srcH * scaleFactor / 2) * 2);
+      const maxX = Math.max(0, scaledW - targetW);
+      const cropX = Math.round(Math.max(0, Math.min(maxX, framing.trackCenterX * scaledW - targetW / 2)));
+      const cropY = Math.round(Math.max(0, (scaledH - targetH) / 2));
+      vf = `scale=${scaledW}:${scaledH},crop=${targetW}:${targetH}:${cropX}:${cropY}${assFilter}`;
+    } else {
+      vf = `scale=${targetW}:${targetH}:force_original_aspect_ratio=increase,crop=${targetW}:${targetH}${assFilter}`;
+    }
+
+    args = [
+      "-y",
+      "-i",
+      inputClipPath,
+      "-vf",
+      vf,
+      "-c:v",
+      "libx264",
+      "-preset",
+      "veryfast",
+      "-crf",
+      "26",
+      "-pix_fmt",
+      "yuv420p",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "128k",
+      "-movflags",
+      "+faststart",
+      outputPath,
+    ];
+  }
 
   await execFileAsync(tools.ffmpegPath, args, { timeout: 180_000, maxBuffer: 12 * 1024 * 1024 });
   if (!fs.existsSync(outputPath) || fs.statSync(outputPath).size === 0) {

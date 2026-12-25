@@ -8,7 +8,8 @@ export type CaptionTemplateId =
   | "warm_podcast"
   | "editorial_highlight"
   | "soft_focus"
-  | "soft_glow";
+  | "soft_glow"
+  | "cinema_stack";
 
 export interface CaptionTemplate {
   id: CaptionTemplateId;
@@ -22,7 +23,7 @@ export interface CaptionTemplate {
   pillRadius: number;
   maxWordsPerLine: number;
   position: "bottom" | "middle";
-  animation: "fade" | "karaoke" | "highlight" | "lift" | "glow";
+  animation: "fade" | "karaoke" | "highlight" | "lift" | "glow" | "cinema_stack";
   glow?: boolean;
   sampleLine: string;
   sampleEmphasis: string;
@@ -109,6 +110,23 @@ export const CAPTION_TEMPLATES: CaptionTemplate[] = [
     animation: "lift",
     sampleLine: "Start small and ship something real",
     sampleEmphasis: "something real",
+  },
+  {
+    id: "cinema_stack",
+    name: "Cinema Stack",
+    tagline: "Soft white word reveal + giant glowing red/yellow hero words",
+    fontFamily: "Inter, system-ui, sans-serif",
+    fontSizePx: 18,
+    textColor: "#FFFFFF",
+    accentColor: "#FF3B3B",
+    bgColor: "transparent",
+    pillRadius: 0,
+    maxWordsPerLine: 5,
+    position: "bottom",
+    animation: "cinema_stack",
+    glow: true,
+    sampleLine: "Apne aap JEEVAN mein",
+    sampleEmphasis: "JEEVAN",
   },
 ];
 
