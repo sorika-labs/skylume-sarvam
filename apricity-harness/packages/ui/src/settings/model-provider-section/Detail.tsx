@@ -397,7 +397,15 @@ export function ModelProviderSectionDetail({
   }, [selectedItemKey]);
 
   if (!selectedNavItem) {
-    return <ModelProviderLoadingCard loadingLabel={loadingLabel} />;
+    return (
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-6">
+        <h3 className="text-ui-lg font-medium text-foreground">Custom providers</h3>
+        <p className="max-w-lg text-ui-base/relaxed text-foreground-subtle">
+          Sarvam 105B is built in and ready in the message composer. Add Claude, OpenAI, or any
+          OpenAI-compatible provider if you want to use your own API key.
+        </p>
+      </div>
+    );
   }
 
   if (selectedNavItem.type === "preset") {

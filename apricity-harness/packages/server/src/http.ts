@@ -374,8 +374,63 @@ export function createHttpServer(
     c.json({ code: 0, data: { configs: { clientConfigRefreshIntervalSeconds: 3600 } } }),
   );
 
-  // Apricity Sarvam 105B health + intent router + native Content Studio API (zero extra ports)
+  // Apricity Sarvam 105B health + intent router + OpenAI-compatible proxy (key stays strictly server-side)
   app.get("/api/sarvam/health", (c) => c.json({ ok: true, ...getSarvamStatus() }));
+  app.get("/api/sarvam/v1/models", (c) => {
+    const status = getSarvamStatus();
+    return c.json({
+      object: "list",
+      data: [
+        {
+          id: status.model,
+          object: "model",
+          owned_by: "sarvam-ai",
+        },
+      ],
+    });
+  });
+  app.post("/api/sarvam/v1/chat/completions", async (c) => {
+    const status = getSarvamStatus();
+    const apiKey = process.env["SARVAM_API_KEY"]?.trim();
+    if (!apiKey) {
+      return c.json(
+        { error: { message: "SARVAM_API_KEY is not configured on the server.", type: "config_error" } },
+        503,
+      );
+    }
+    const rawBody = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!rawBody || !Array.isArray(rawBody["messages"])) {
+      return c.json({ error: { message: "Invalid chat completions payload.", type: "invalid_request" } }, 400);
+    }
+    const payload: Record<string, unknown> = {
+      ...rawBody,
+      model: status.model,
+      reasoning_effort: rawBody["reasoning_effort"] ?? "none",
+      max_tokens:
+        typeof rawBody["max_tokens"] === "number" && rawBody["max_tokens"] > 0
+          ? rawBody["max_tokens"]
+          : 16384,
+    };
+    const upstream = await fetch(`${status.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "api-subscription-key": apiKey,
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const contentType = upstream.headers.get("content-type") ?? "application/json";
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: {
+        "Content-Type": contentType,
+        ...(contentType.includes("text/event-stream")
+          ? { "Cache-Control": "no-cache", Connection: "keep-alive" }
+          : {}),
+      },
+    });
+  });
   app.post("/api/route", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { text?: unknown; input?: unknown };
     const text =

@@ -16,11 +16,15 @@ async function main(): Promise<void> {
   console.log(
     `[apricity-server:sarvam] configured=${sarvam.configured} model=${sarvam.model}`,
   );
+  const port = Number(process.env["PORT"]) || 3030;
   const apricityBuiltinProviderConfigFilePath = await materializeBuiltinProviderConfig({
     environmentConfigRoot: getAppConfigDir(),
-    content: readBuiltinProviderConfig(),
+    content: readBuiltinProviderConfig({
+      port,
+      sarvamConfigured: sarvam.configured,
+      sarvamModel: sarvam.model,
+    }),
   });
-  const port = Number(process.env["PORT"]) || 3030;
   const host = process.env["APRICITY_SERVER_HOST"]?.trim() || process.env["HOST"]?.trim() || undefined;
   const staticRoot = process.env["APRICITY_WEB_STATIC_ROOT"]?.trim() || undefined;
   const authToken = process.env["APRICITY_SERVER_AUTH_TOKEN"]?.trim() || undefined;

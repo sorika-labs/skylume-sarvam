@@ -5,24 +5,160 @@ export interface MaterializeBuiltinProviderConfigOptions {
   readonly content: string;
 }
 
-/** Clean, vendor-free empty built-in provider configuration. */
-export const EMPTY_BUILTIN_PROVIDER_CONFIG_JSON = JSON.stringify({
-  schemaVersion: 1,
-  revision: 0,
-  config: {
-    providerConfigRules: { templateRules: [], providerRules: [] },
-    modelConfigRules: {
-      modelRules: [],
-      modelApiRules: [],
-      providerSiteRules: [],
-      templateModelRules: [],
-      builtinProviderModelRules: [],
+export interface BuiltinProviderConfigParams {
+  readonly port: number;
+  readonly sarvamConfigured: boolean;
+  readonly sarvamModel: string;
+}
+
+const CUSTOM_PROVIDER_TEMPLATES = [
+  {
+    templateId: "anthropic-claude",
+    templateNameMap: { "en-US": "Claude (Anthropic)" },
+    config: {
+      access: {
+        type: "api-key",
+        apiKeyManagementUrl: "https://console.anthropic.com/settings/keys",
+      },
+      api: {
+        type: "anthropic-messages",
+        baseUrl: "https://api.anthropic.com",
+      },
+      builtinModelIds: ["claude-sonnet-4-20250514", "claude-3-7-sonnet-20250219"],
     },
   },
+  {
+    templateId: "openai",
+    templateNameMap: { "en-US": "OpenAI" },
+    config: {
+      access: {
+        type: "api-key",
+        apiKeyManagementUrl: "https://platform.openai.com/api-keys",
+      },
+      api: {
+        type: "openai-chat-completions",
+        baseUrl: "https://api.openai.com/v1",
+      },
+      builtinModelIds: ["gpt-4.1", "gpt-4o"],
+    },
+  },
+  {
+    templateId: "custom-openai",
+    templateNameMap: { "en-US": "Custom (OpenAI-compatible)" },
+    config: {
+      access: {
+        type: "api-key",
+      },
+      api: {
+        type: "openai-chat-completions",
+        baseUrl: "https://api.openai.com/v1",
+      },
+      builtinModelIds: [],
+    },
+  },
+];
+
+/**
+ * Builds the built-in provider config with:
+ * - Sarvam 105B pre-wired via server-side proxy (real SARVAM_API_KEY NEVER enters config or client)
+ * - Clean custom provider templates (Claude, OpenAI, Custom OpenAI-compatible) for user keys
+ */
+export function buildBuiltinProviderConfigJson(params: BuiltinProviderConfigParams): string {
+  const modelId = params.sarvamModel.trim() || "sarvam-105b";
+  const providerRules = params.sarvamConfigured
+    ? [
+        {
+          providerId: "sarvam-builtin",
+          providerName: "Sarvam AI",
+          enabled: true,
+          config: {
+            // Kept in a non-personal group so it appears in the composer picker
+            // while staying hidden from Settings -> Custom Providers.
+            group: "zai-family",
+            visibility: "visible",
+            access: {
+              type: "api-key",
+              apiKey: "server-managed",
+            },
+            api: {
+              type: "openai-chat-completions",
+              baseUrl: `http://127.0.0.1:${params.port}/api/sarvam/v1`,
+            },
+            builtinModelIds: [modelId],
+          },
+        },
+      ]
+    : [];
+
+  const builtinProviderModelRules = params.sarvamConfigured
+    ? [
+        {
+          providerId: "sarvam-builtin",
+          modelId,
+          config: {
+            enabled: true,
+            properties: {
+              requiresMfjsToolSchema: false,
+              contextWindow: 65536,
+              inputFormat: {
+                supportsText: true,
+                supportsImage: false,
+                supportsVideo: false,
+                supportsAudio: false,
+                supportsPdf: false,
+              },
+              outputFormat: {
+                supportsText: true,
+              },
+              supportsToolCall: true,
+              supportsJsonSchemaOutput: true,
+              supportsNativeWebSearch: false,
+              supportsMidConversationSystem: true,
+            },
+            optionSpecs: {
+              reasoningLevel: {
+                values: ["none"],
+                map: '{ "reasoning_effort": "none" }',
+              },
+              maxOutputTokens: {
+                max: 16384,
+                map: '{ "max_tokens": maxOutputTokens }',
+              },
+            },
+          },
+        },
+      ]
+    : [];
+
+  return JSON.stringify({
+    schemaVersion: 1,
+    revision: 1,
+    config: {
+      providerConfigRules: {
+        templateRules: CUSTOM_PROVIDER_TEMPLATES,
+        providerRules,
+      },
+      modelConfigRules: {
+        modelRules: [],
+        modelApiRules: [],
+        providerSiteRules: [],
+        templateModelRules: [],
+        builtinProviderModelRules,
+      },
+    },
+  });
+}
+
+/** Clean, vendor-free empty built-in provider configuration fallback. */
+export const EMPTY_BUILTIN_PROVIDER_CONFIG_JSON = buildBuiltinProviderConfigJson({
+  port: 3030,
+  sarvamConfigured: false,
+  sarvamModel: "sarvam-105b",
 });
 
-export function readBuiltinProviderConfig(): string {
-  return EMPTY_BUILTIN_PROVIDER_CONFIG_JSON;
+export function readBuiltinProviderConfig(params?: BuiltinProviderConfigParams): string {
+  if (!params) return EMPTY_BUILTIN_PROVIDER_CONFIG_JSON;
+  return buildBuiltinProviderConfigJson(params);
 }
 
 export async function materializeBuiltinProviderConfig(
@@ -30,6 +166,6 @@ export async function materializeBuiltinProviderConfig(
 ): Promise<string> {
   return materializeApricityBuiltinProviderConfig({
     environmentConfigRoot: options.environmentConfigRoot,
-    content: EMPTY_BUILTIN_PROVIDER_CONFIG_JSON,
+    content: options.content || EMPTY_BUILTIN_PROVIDER_CONFIG_JSON,
   });
 }
