@@ -55,6 +55,7 @@ import { ProjectSections } from "@/project-sidebar/ProjectSections.js";
 import { ProjectSidebarListHeader } from "@/project-sidebar/ProjectSidebarListHeader.js";
 import { ProjectSidebarNavigation } from "@/project-sidebar/ProjectSidebarNavigation.js";
 import { HomeOnlyWorkspaceRows } from "@/project-sidebar/HomeOnlyWorkspaceRows.js";
+import { ApricityBrandMark } from "@/ApricityBrandMark.js";
 import { WorkspaceSidebarFooter } from "@/WorkspaceSidebarFooter.js";
 import { SidebarBottomActivity } from "@/sidebar-activity/SidebarBottomActivity.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
@@ -318,8 +319,12 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
           className="flex h-full min-h-0 flex-col overflow-hidden"
         >
           <div
-            className={`h-12 shrink-0 [app-region:drag] ${props.isWebRemoteControl ? "max-md:hidden" : ""}`}
-          />
+            className={`flex h-13 shrink-0 items-center px-2.5 [app-region:drag] ${props.isWebRemoteControl ? "max-md:hidden" : ""}`}
+          >
+            <div className="[app-region:no-drag]">
+              <ApricityBrandMark onClick={() => action(() => start())} />
+            </div>
+          </div>
           {/* 内联改名聚焦曾把 hidden 容器横向滚动，导致手机整栏左移；滑动面板只裁切，不允许焦点滚动。 */}
           <div className="relative min-h-0 flex-1 overflow-clip">
             <div

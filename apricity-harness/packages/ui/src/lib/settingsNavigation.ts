@@ -47,13 +47,17 @@ const SETTINGS_SECTION_INTENT_EVENT = "apricity:settings-section-intent",
   SETTINGS_LAST_SECTION_STORAGE_KEY = "apricity-settings-last-section";
 const HIDDEN_SETTINGS_SECTIONS = new Set<SettingsSectionId>([
   // 产品语义：定时任务是 workspace 主视图，不能再作为设置页分区出现。
-  // 注意：hooks 已是正式设置页分区，不在此列。
   "automations",
   // 旧插件市场已迁出设置页；保留 id 只用于迁移历史偏好和旧调用。
   "plugins",
   // 工作区搜索（.apricityignore）设置入口先隐藏：规则文件仍生效并可手动编辑，
   // 编辑页代码保留，放开时从这里移除即可。
   "workspaceFileSearch",
+  // Simplified Apricity Settings sidebar: hide low-frequency sections & merge Behavior into Personalization.
+  "commands",
+  "hooks",
+  "archives",
+  "agentBehavior",
 ]);
 
 /** 项目菜单 › Worktrees 的落点：预选项目所在设备与该项目（docs/git/worktree.md §3.10）。 */

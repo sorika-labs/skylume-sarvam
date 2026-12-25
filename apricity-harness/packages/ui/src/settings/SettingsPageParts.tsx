@@ -20,7 +20,7 @@ import { useSettingsSearchTarget, type SettingsSearchId } from "@/settings-searc
  * Settings 功能的标题起点、顶部基线和内容宽度不一致。
  */
 export const SETTINGS_FRAME_CONTENT_CLASSNAME =
-  "mx-auto w-full max-w-4xl px-4 pb-8 pt-0 lg:px-8 lg:pb-10";
+  "mx-auto w-full max-w-2xl px-5 pb-10 pt-0 sm:px-6 lg:pb-12";
 
 export function ThemeSelect({
   value,

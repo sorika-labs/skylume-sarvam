@@ -30,17 +30,17 @@ export function NewTaskButtonGroup({
         }
       }}
       className={cn(
-        "group w-full h-8 rounded-lg inline-flex shrink-0 items-center justify-stretch gap-2 overflow-hidden pl-2.5 pr-2.5 hover:bg-surface-hover hover:text-foreground active:translate-y-0 cursor-pointer",
+        "group inline-flex h-9 w-full shrink-0 cursor-pointer items-center justify-stretch gap-2 overflow-hidden rounded-[10px] border border-border bg-card px-3 text-foreground shadow-[0_1px_2px_rgb(0_0_0/4%)] transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-surface-hover active:scale-[0.985]",
         disabled &&
-          "cursor-not-allowed text-foreground-subtlest hover:bg-transparent hover:text-foreground-subtlest",
+          "cursor-not-allowed border-border/60 bg-transparent text-foreground-subtlest shadow-none hover:bg-transparent hover:text-foreground-subtlest active:scale-100",
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2 text-ui-base">
-        <MessageCirclePlus className="h-4 w-4 shrink-0" />
+      <div className="flex min-w-0 flex-1 items-center gap-2 text-[13.5px] font-medium">
+        <MessageCirclePlus className="size-4 shrink-0" />
         <span className="truncate">{intl.formatMessage({ id: "taskList.newThread" })}</span>
-        <span className="ml-auto shrink-0 text-ui-xs font-normal text-foreground-subtlest">
+        <kbd className="ml-auto shrink-0 rounded-md border border-border bg-background px-1.5 py-0.5 font-sans text-[10.5px] font-medium text-foreground-subtlest">
           {newTaskShortcutLabel}
-        </span>
+        </kbd>
       </div>
     </div>
   );

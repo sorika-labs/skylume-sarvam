@@ -1,5 +1,5 @@
-const CONVERSATION_DRAFT_CONTENT_WIDTH_CLASS_NAME = "max-w-2xl";
-const CONVERSATION_CONTENT_WIDTH_CLASS_NAME = "w-full max-w-6xl";
+const CONVERSATION_DRAFT_CONTENT_WIDTH_CLASS_NAME = "max-w-2xl px-4 sm:px-6";
+const CONVERSATION_CONTENT_WIDTH_CLASS_NAME = "w-full max-w-3xl px-4 sm:px-6";
 
 export function getConversationContentWidthClassName(params: {
   centeredEmptyLayout: boolean;

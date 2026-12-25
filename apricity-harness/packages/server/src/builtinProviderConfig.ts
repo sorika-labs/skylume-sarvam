@@ -117,8 +117,8 @@ export function buildBuiltinProviderConfigJson(params: BuiltinProviderConfigPara
             },
             optionSpecs: {
               reasoningLevel: {
-                values: ["none"],
-                map: '{ "reasoning_effort": "none" }',
+                values: ["none", "low", "medium", "high"],
+                map: '{ "reasoning_effort": reasoningLevel }',
               },
               maxOutputTokens: {
                 max: 16384,

@@ -161,8 +161,8 @@ export function DesktopTopOverlay({
               </DesktopTopOverlayActionButton>
             )}
 
-            {/* 远程控制移动端左上角空间有限，任务前进/后退在这里会与主操作拥挤重叠。*/}
-            {hideTaskNavigationButtons ? null : (
+            {/* Top-left back/forward arrows removed for a cleaner sidebar brand header. */}
+            {false && !hideTaskNavigationButtons ? (
               <>
                 <DesktopTopOverlayActionButton
                   title={taskBackTitle}
@@ -184,7 +184,7 @@ export function DesktopTopOverlay({
                   <ArrowRightIcon className="size-4" />
                 </DesktopTopOverlayActionButton>
               </>
-            )}
+            ) : null}
 
             <div
               aria-hidden={!isNewTaskButtonVisible}

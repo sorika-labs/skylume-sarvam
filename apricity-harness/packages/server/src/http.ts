@@ -428,10 +428,18 @@ export function createHttpServer(
     if (!rawBody || !Array.isArray(rawBody["messages"])) {
       return c.json({ error: { message: "Invalid chat completions payload.", type: "invalid_request" } }, 400);
     }
+    const requestedEffort = rawBody["reasoning_effort"];
+    const validEffort =
+      requestedEffort === "none" ||
+      requestedEffort === "low" ||
+      requestedEffort === "medium" ||
+      requestedEffort === "high"
+        ? requestedEffort
+        : "none";
     const payload: Record<string, unknown> = {
       ...rawBody,
       model: status.model,
-      reasoning_effort: rawBody["reasoning_effort"] ?? "none",
+      reasoning_effort: validEffort,
       max_tokens:
         typeof rawBody["max_tokens"] === "number" && rawBody["max_tokens"] > 0
           ? rawBody["max_tokens"]

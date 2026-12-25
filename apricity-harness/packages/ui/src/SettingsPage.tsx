@@ -2130,14 +2130,56 @@ export function SettingsPage({
                               />
                             </ServiceProvider>
                           ) : activeSection === "personalization" ? (
-                            // 个性化指令编辑的是本机 ~/.apricity/AGENTS.md（Agent 实际读取的文件）。
-                            // 仅桌面本地入口可编辑：手机远控的 base services 可能归属远程
-                            // Source（remoteWorkspaceServiceCollection 注册的是远端 settingService），
-                            // 编辑会写错机器；Web 端只显示本地桌面端指引。
-                            <PersonalizationSection
-                              settingService={localHostServices.settingService}
-                              isDesktop={Boolean(isDesktop)}
-                            />
+                            <div className="space-y-8">
+                              <PersonalizationSection
+                                settingService={localHostServices.settingService}
+                                isDesktop={Boolean(isDesktop)}
+                              />
+                              <div className="border-t border-border pt-6">
+                                <h2 className="mb-4 text-ui-lg font-medium text-foreground">
+                                  Behavior and tools
+                                </h2>
+                                <AgentBehaviorSectionContent
+                                  toolSearchMode={toolSearchMode}
+                                  onToolSearchModeChange={handleToolSearchModeChange}
+                                  nativeSearchEnhancementsEnabled={nativeSearchEnhancementsEnabled}
+                                  onNativeSearchEnhancementsEnabledChange={
+                                    handleNativeSearchEnhancementsEnabledChange
+                                  }
+                                  totalTokensReminderEnabled={totalTokensReminderEnabled}
+                                  onTotalTokensReminderEnabledChange={
+                                    handleTotalTokensReminderEnabledChange
+                                  }
+                                  agentAlwaysBackgroundEnabled={agentAlwaysBackgroundEnabled}
+                                  onAgentAlwaysBackgroundEnabledChange={
+                                    handleAgentAlwaysBackgroundEnabledChange
+                                  }
+                                  messageStreamShowReasoning={messageStreamShowReasoning}
+                                  messageStreamShowTodos={messageStreamShowTodos}
+                                  apricityInteractionBehavior={apricityInteractionBehavior}
+                                  askUserQuestionAutoResolutionEnabled={
+                                    askUserQuestionAutoResolutionEnabled
+                                  }
+                                  modelIoFullRetentionEnabled={modelIoFullRetentionEnabled}
+                                  onMessageStreamShowReasoningChange={
+                                    handleMessageStreamShowReasoningChange
+                                  }
+                                  onMessageStreamShowTodosChange={
+                                    handleMessageStreamShowTodosChange
+                                  }
+                                  onApricityInteractionBehaviorChange={
+                                    handleApricityInteractionBehaviorChange
+                                  }
+                                  onAskUserQuestionAutoResolutionEnabledChange={
+                                    handleAskUserQuestionAutoResolutionEnabledChange
+                                  }
+                                  onModelIoFullRetentionEnabledChange={
+                                    handleModelIoFullRetentionEnabledChange
+                                  }
+                                  replyLanguage={sharedSettings?.replyLanguage}
+                                />
+                              </div>
+                            </div>
                           ) : activeSection === "memory" ? (
                             <MemorySettingsPage
                               workspacePath={activeWorkspacePath}

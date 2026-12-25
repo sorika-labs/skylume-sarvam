@@ -30,7 +30,6 @@ import {
 } from "@/components/ui/dropdown-menu.js";
 import {
   Copy,
-  Film,
   PencilRuler,
   Globe,
   Gift,
@@ -52,7 +51,6 @@ import { useApricityStore } from "@/store/StoreProvider.js";
 import { normalizeInterfaceMode } from "@/lib/interfaceMode.js";
 import type { Theme } from "@/useTheme.js";
 import { WorkspaceWebRemoteControlTrigger } from "@/WorkspaceWebRemoteControlTrigger.js";
-import { useWorkspaceModeStore } from "@/content-studio/workspaceModeStore.js";
 import {
   WorkspaceSidebarFooterPlanBadge,
   WorkspaceSidebarFooterUsageSummaryContent,
@@ -232,19 +230,9 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
   const canZoomIn = desktopZoomLevel < DESKTOP_ZOOM_MAX_LEVEL;
   const canZoomOut = desktopZoomLevel > DESKTOP_ZOOM_MIN_LEVEL;
 
-  const openContentStudio = useWorkspaceModeStore((s) => s.openContentStudio);
-
   return (
     // footer 被 Settings 复用，页面专属边距由调用方传入，避免修改共享默认样式。
     <footer className={cn("flex shrink-0 flex-col gap-2.5 px-4 pt-2 pb-4", className)}>
-      <button
-        type="button"
-        onClick={openContentStudio}
-        className="flex h-[42px] w-full items-center gap-2.5 rounded-[10px] border border-border bg-card px-3 text-[13.5px] font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/4%)] transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-surface-hover active:scale-[0.985]"
-      >
-        <Film className="size-4 shrink-0 text-foreground-subtle" />
-        <span className="truncate">Content Studio</span>
-      </button>
       {banner}
       <div className="flex min-w-0 gap-2">
         <DropdownMenu open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
