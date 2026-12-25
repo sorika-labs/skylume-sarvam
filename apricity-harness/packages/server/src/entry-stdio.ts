@@ -84,7 +84,7 @@ async function main() {
   });
   if (authorityModeParseResult.invalidRawValue) {
     log(
-      `${SERVICE_AUTHORITY_MODE_ENV}=${authorityModeParseResult.invalidRawValue} 非法，按默认本机 Environment 权威模式启动`,
+      `${SERVICE_AUTHORITY_MODE_ENV}=${authorityModeParseResult.invalidRawValue} is invalid; starting with default local Environment authority mode`,
     );
   }
   const stdioServer = createStdioServer(

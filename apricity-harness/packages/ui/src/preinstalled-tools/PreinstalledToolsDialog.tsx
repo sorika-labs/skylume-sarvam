@@ -59,7 +59,7 @@ function usePreinstalledToolsState(open: boolean) {
         if (active && !eventReceived) setState(snapshot);
       },
       (error) => {
-        logger.warn("[PreinstalledTools] 读取状态失败", { error });
+        logger.warn("[PreinstalledTools] Failed to load status", { error });
         // 修复原因：预装进程在初始化前退出后，Main 让查询以错误结束且不再推送状态；此前这里只记日志，
         // state 保持 null，对话框永远显示“正在读取…”。读取失败要结束加载，之后若有推送仍按推送显示。
         if (active && !eventReceived) setLoadFailed(true);
@@ -80,11 +80,11 @@ function usePreinstalledCommand() {
     setPending(true);
     setError(false);
     try {
-      if (!platform.executePreinstalledToolsCommand) throw new Error("预装工具命令不可用");
+      if (!platform.executePreinstalledToolsCommand) throw new Error("Preinstalled tools command is unavailable");
       // 回执只结束本次控件请求；显示状态始终来自 owner 的完整快照。
       await platform.executePreinstalledToolsCommand(command);
     } catch (cause) {
-      logger.warn("[PreinstalledTools] 操作失败", { command, error: cause });
+      logger.warn("[PreinstalledTools] Operation failed", { command, error: cause });
       setError(true);
     } finally {
       setPending(false);

@@ -41,15 +41,15 @@ export class ApiProviderModelRuntime {
   }
 
   readonly modelFactory: RuntimeModelFactory = (target): Model => {
-    if (!this.#started) throw new Error("ApiProviderModelRuntime 必须先 start() 再创建 Model");
+    if (!this.#started) throw new Error("ApiProviderModelRuntime must call start() before creating a Model");
     const validation = this.#registry.validateSelection(target.selection);
     if (!validation.ok) throw createRegistrySelectionProtocolError(validation);
     const providerId = target.selection.providerId;
     const modelId = target.selection.modelId;
     const provider = this.#registry.getProvider(providerId);
-    if (!provider) throw new Error("Registry Selection 校验与 Provider 索引结果不一致");
+    if (!provider) throw new Error("Registry Selection validation is inconsistent with Provider index");
     const registryModel = this.#registry.getModel(providerId, modelId);
-    if (!registryModel) throw new Error("Registry Selection 校验与 Model 索引结果不一致");
+    if (!registryModel) throw new Error("Registry Selection validation is inconsistent with Model index");
     return this.#createRegistryModel(provider, registryModel, target);
   };
 

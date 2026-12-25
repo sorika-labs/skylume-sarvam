@@ -178,7 +178,7 @@ export function BotsDialog({
         }
       } catch (error) {
         logger.warn(
-          "[BotsDialog] 轮询 Bot 绑定结果失败",
+          "[BotsDialog] Failed to poll Bot binding result",
           error instanceof Error ? error.message : String(error),
         );
       }
@@ -221,7 +221,7 @@ export function BotsDialog({
         const nextStatus = await botsService.getStatus();
         if (!cancelled) setStatus(nextStatus);
       } catch (error) {
-        logger.debug("[BotsDialog] 刷新 Bot 运行状态失败", error);
+        logger.debug("[BotsDialog] Failed to refresh Bot runtime status", error);
       } finally {
         // 投递在后台完成；只在弹窗可见时串行刷新，避免慢 RPC 堆积或关闭后回写。
         if (!cancelled) timer = setTimeout(() => void pollStatus(), 2000);
@@ -253,7 +253,7 @@ export function BotsDialog({
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error("[BotsDialog] 加载 Bots 配置失败", message);
+      logger.error("[BotsDialog] Failed to load Bots config", message);
       try {
         const issues = await botsService.getStorageIssues();
         setStorageIssues(issues);
@@ -262,7 +262,7 @@ export function BotsDialog({
           return;
         }
       } catch (inspectionError) {
-        logger.error("[BotsDialog] 检查机器人存储失败", inspectionError);
+        logger.error("[BotsDialog] Failed to inspect Bot storage", inspectionError);
       }
       toast(intl.formatMessage({ id: "bots.loadFailed" }, { error: message }));
     }
@@ -286,7 +286,7 @@ export function BotsDialog({
         }
       } catch (error) {
         logger.warn(
-          "[BotsDialog] 轮询微信 Bot 激活状态失败",
+          "[BotsDialog] Failed to poll WeChat Bot activation status",
           error instanceof Error ? error.message : String(error),
         );
       }
@@ -442,7 +442,7 @@ export function BotsDialog({
         );
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        logger.error("[BotsDialog] 飞书扫码注册轮询失败", message);
+        logger.error("[BotsDialog] Feishu QR registration polling failed", message);
         if (!cancelled) {
           setFeishuRegistration((current) =>
             current?.deviceCode === registration.deviceCode
@@ -546,7 +546,7 @@ export function BotsDialog({
         cancelled = true;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        logger.error("[BotsDialog] 微信扫码登录轮询失败", message);
+        logger.error("[BotsDialog] WeChat QR login polling failed", message);
       }
     };
 
@@ -654,7 +654,7 @@ export function BotsDialog({
         await saveBot(optimisticBot);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        logger.error("[BotsDialog] 保存工作区访问范围失败", message);
+        logger.error("[BotsDialog] Failed to save workspace access scope", message);
         setConfig((previous) => ({
           ...previous,
           bots: previous.bots.map((bot) => (bot.id === previousBot.id ? previousBot : bot)),
@@ -705,7 +705,7 @@ export function BotsDialog({
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        logger.error("[BotsDialog] 创建 Bot 失败", message);
+        logger.error("[BotsDialog] Failed to create Bot", message);
         toast(intl.formatMessage({ id: "bots.saveFailed" }, { error: message }));
       } finally {
         setCreatingProvider(null);
@@ -754,7 +754,7 @@ export function BotsDialog({
       await saveBot(selectedBot, { credentialValue });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error("[BotsDialog] 保存 Bot secret 失败", message);
+      logger.error("[BotsDialog] Failed to save Bot secret", message);
       toast(intl.formatMessage({ id: "bots.saveFailed" }, { error: message }));
     } finally {
       setSecretSaving(false);
@@ -776,7 +776,7 @@ export function BotsDialog({
         });
       } catch (error) {
         logger.error(
-          "[BotsDialog] 生成飞书注册二维码失败",
+          "[BotsDialog] Failed to generate Feishu registration QR code",
           error instanceof Error ? error.message : String(error),
         );
       }
@@ -795,7 +795,7 @@ export function BotsDialog({
       toast(intl.formatMessage({ id: "bots.feishuRegistrationStarted" }));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error("[BotsDialog] 启动飞书扫码注册失败", message);
+      logger.error("[BotsDialog] Failed to start Feishu QR registration", message);
       toast(intl.formatMessage({ id: "bots.feishuRegistrationFailed" }, { error: message }));
     } finally {
       setFeishuRegistrationLoading(false);
@@ -815,7 +815,7 @@ export function BotsDialog({
         });
       } catch (error) {
         logger.error(
-          "[BotsDialog] 生成微信登录二维码失败",
+          "[BotsDialog] Failed to generate WeChat login QR code",
           error instanceof Error ? error.message : String(error),
         );
       }
@@ -831,7 +831,7 @@ export function BotsDialog({
       toast(intl.formatMessage({ id: "bots.weixinRegistrationStarted" }));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error("[BotsDialog] 启动微信扫码登录失败", message);
+      logger.error("[BotsDialog] Failed to start WeChat QR login", message);
       toast(intl.formatMessage({ id: "bots.weixinRegistrationFailed" }, { error: message }));
     } finally {
       setWeixinRegistrationLoading(false);
@@ -945,7 +945,7 @@ export function BotsDialog({
     const command = `/bind ${bindCode.code}`;
     await navigator.clipboard?.writeText(command).catch((error: unknown) => {
       logger.warn(
-        "[BotsDialog] 复制绑定命令失败",
+        "[BotsDialog] Failed to copy binding command",
         error instanceof Error ? error.message : String(error),
       );
     });
@@ -978,7 +978,7 @@ export function BotsDialog({
       void refresh();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error("[BotsDialog] 移除 Bot secret 失败", message);
+      logger.error("[BotsDialog] Failed to remove Bot secret", message);
       toast(intl.formatMessage({ id: "bots.removeSecretFailed" }, { error: message }));
     }
   };
@@ -1004,7 +1004,7 @@ export function BotsDialog({
       void refresh();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error("[BotsDialog] 删除 Bot 失败", message);
+      logger.error("[BotsDialog] Failed to delete Bot", message);
       toast(intl.formatMessage({ id: "bots.deleteFailed" }, { error: message }));
     }
   };
@@ -1045,7 +1045,7 @@ export function BotsDialog({
       await refresh();
       toast(intl.formatMessage({ id: "bots.storageRecovery.success" }));
     } catch (error) {
-      logger.error("[BotsDialog] 备份并恢复机器人存储失败", error);
+      logger.error("[BotsDialog] Failed to back up and restore Bot storage", error);
       if (!controller.signal.aborted) {
         toast(intl.formatMessage({ id: "bots.storageRecovery.failed" }));
         await refresh();

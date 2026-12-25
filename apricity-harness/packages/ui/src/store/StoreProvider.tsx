@@ -48,7 +48,7 @@ export function StoreProvider({
 export function useApricityStore<T>(selector: (state: ApricityState) => T): T {
   const store = useContext(StoreContext);
   if (!store) {
-    throw new Error("useApricityStore 必须在 StoreProvider 内使用");
+    throw new Error("useApricityStore must be used within StoreProvider");
   }
   return useStore(store, selector);
 }

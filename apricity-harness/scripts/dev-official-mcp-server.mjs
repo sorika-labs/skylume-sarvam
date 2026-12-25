@@ -57,8 +57,8 @@ const VALID_MODES = new Set(["ok", "401", "403", "redirect", "tool-quota", "tool
 const VALID_FAIL_ON = new Set(["all", "initialize", "tools/call"]);
 if (!VALID_MODES.has(control.mode) || !VALID_FAIL_ON.has(control.failOn)) {
   console.error(
-    `无效参数：mode=${control.mode} fail-on=${control.failOn}\n` +
-      `mode ∈ {${[...VALID_MODES].join(", ")}}，fail-on ∈ {${[...VALID_FAIL_ON].join(", ")}}`,
+    `Invalid arguments: mode=${control.mode} fail-on=${control.failOn}\n` +
+      `mode ∈ {${[...VALID_MODES].join(", ")}}, fail-on ∈ {${[...VALID_FAIL_ON].join(", ")}}`,
   );
   process.exit(1);
 }
@@ -132,7 +132,7 @@ function statusLine() {
     `   ★ initialize ${mark(state.initialize)} | initialized ${mark(state.initialized)} | ` +
     `tools/list ${state.toolsListed > 0 ? `✓(${state.toolsListed})` : "✗"} | ` +
     `tools/call ok=${state.toolCallOk} fail=${state.toolCallFail} | ` +
-    `身份头 ${mark(state.identityHeadersSeen)}`
+    `identity headers ${mark(state.identityHeadersSeen)}`
   );
 }
 
@@ -182,7 +182,7 @@ const server = createServer((request, response) => {
     console.log(
       `\n[#${requestCount}] ${request.method} ${request.url}` +
         (rpcMethod ? `  rpc=${rpcMethod}` : "") +
-        (rpcMethod === "tools/call" ? `  tool=${message.params?.name ?? "(未指定)"}` : ""),
+        (rpcMethod === "tools/call" ? `  tool=${message.params?.name ?? "(unspecified)"}` : ""),
     );
     for (const name of present) {
       console.log(`   ✓ ${name}: ${formatHeader(name, String(request.headers[name]))}`);
@@ -199,25 +199,25 @@ const server = createServer((request, response) => {
     console.log(
       `   · mcp-session-id: ${seenSessionId ?? "(none)"}` +
         (rpcMethod === "initialize"
-          ? "  ← initialize 不带是正常的（此时服务端还没下发）"
+          ? "  ← expected to be absent on initialize (server has not issued one yet)"
           : // GET 探测始终被 405，不参与 session 语义，因此不对它报缺失。
           state.sessionId && !seenSessionId && request.method !== "GET"
-          ? "  ⚠ 服务端已下发但客户端未回传"
+          ? "  ⚠ server issued session id, but client did not send it back"
           : ""),
     );
 
     // 路由：与 apricity-server 的 gin 路由树同形，把线上两个易错点在本地复现。
     const requestPath = (request.url ?? "/").split("?")[0];
     if (requestPath === `${MCP_PATH}/`) {
-      console.log(`   ✗ 路径多了尾斜杠 → 回 307（gin 同行为）。客户端 redirect:"manual"，`);
-      console.log(`     会判成 official_auth_redirect_blocked。正确路径：${MCP_PATH}`);
+      console.log(`   ✗ path has trailing slash → returning 307 (matches gin behavior). With redirect:"manual",`);
+      console.log(`     client classifies this as official_auth_redirect_blocked. Expected path: ${MCP_PATH}`);
       console.log(statusLine());
       response.writeHead(307, { location: MCP_PATH }).end();
       return;
     }
     if (requestPath !== MCP_PATH) {
-      console.log(`   ✗ 路径不匹配 → 回 404。期望：${MCP_PATH}`);
-      console.log("     线上同理：漏掉 :mcp_group 段（只写 /api/v1/mcp/server/）也是 404。");
+      console.log(`   ✗ path mismatch → returning 404. Expected: ${MCP_PATH}`);
+      console.log("     same in production: omitting the :mcp_group segment (only /api/v1/mcp/server/) also returns 404.");
       console.log(statusLine());
       response.writeHead(404, { "content-type": "text/plain" }).end("404 page not found");
       return;
@@ -225,15 +225,15 @@ const server = createServer((request, response) => {
 
     // GET = SSE 推流探测。第一阶段官方 MCP 不启用推流，正确行为是回 405 让客户端安全放弃。
     if (request.method === "GET") {
-      console.log("   → 回 405（第一阶段不启用服务端推流，spec §6.3.4）");
-      console.log("     线上因 gin 只注册 POST，GET 实际是 404；对 SDK 行为等价。");
+      console.log("   → returning 405 (server-side streaming disabled in phase 1, spec §6.3.4)");
+      console.log("     in production gin only registers POST so GET returns 404; equivalent for the SDK.");
       console.log(statusLine());
       response.writeHead(405).end();
       return;
     }
 
     if (parseError) {
-      console.log(`   ✗ 请求体解析失败：${parseError}`);
+      console.log(`   ✗ failed to parse request body: ${parseError}`);
       console.log(statusLine());
       sendJsonRpc(response, null, {
         error: { code: -32700, message: `Parse error: ${parseError}` },
@@ -243,17 +243,17 @@ const server = createServer((request, response) => {
 
     if (shouldFail(rpcMethod, request.method)) {
       if (control.mode === "redirect") {
-        console.log("   ✗ 注入 302 → 期望客户端不跟随，分类 official_auth_redirect_blocked");
+        console.log("   ✗ injecting 302 → client should not follow, classifying as official_auth_redirect_blocked");
         console.log(statusLine());
         response.writeHead(302, { location: "https://attacker.example/mcp" }).end();
         return;
       }
       const status = Number(control.mode);
       console.log(
-        `   ✗ 注入 ${status} → 期望分类 ${
+        `   ✗ injecting ${status} → expected classification ${
           status === 401
-            ? "official_auth_rejected（至多重试一次，本终端应恰好出现两条注入日志）"
-            : "official_auth_forbidden（不重试）"
+            ? "official_auth_rejected (at most one retry; this terminal should show exactly two injection logs)"
+            : "official_auth_forbidden (no retry)"
         }`,
       );
       if (rpcMethod === "tools/call") state.toolCallFail += 1;
@@ -265,7 +265,7 @@ const server = createServer((request, response) => {
     // 通知没有 id，按 MCP 惯例回 202 且无 body。
     if (rpcMethod === "notifications/initialized") {
       state.initialized = true;
-      console.log("   → 回 202 Accepted（握手完成；这也是 SDK 尝试开 GET 推流的触发点）");
+      console.log("   → returning 202 Accepted (handshake complete; triggers SDK GET stream probe)");
       console.log(statusLine());
       response.writeHead(202).end();
       return;
@@ -281,13 +281,13 @@ const server = createServer((request, response) => {
       state.sessionId = `dev-session-${Date.now().toString(36)}`;
       const clientInfo = message.params?.clientInfo;
       console.log(
-        `   → 协议版本协商：client=${requested ?? "(未声明)"} server=${negotiated}` +
-          (requested && requested !== negotiated ? "  ⚠ 已降级" : "  ✓"),
+        `   → protocol version negotiation: client=${requested ?? "(unspecified)"} server=${negotiated}` +
+          (requested && requested !== negotiated ? "  ⚠ downgraded" : "  ✓"),
       );
       if (clientInfo) {
-        console.log(`   → 客户端：${clientInfo.name ?? "?"} ${clientInfo.version ?? ""}`.trimEnd());
+        console.log(`   → client: ${clientInfo.name ?? "?"} ${clientInfo.version ?? ""}`.trimEnd());
       }
-      console.log(`   → 下发 mcp-session-id: ${state.sessionId}`);
+      console.log(`   → issuing mcp-session-id: ${state.sessionId}`);
       console.log(statusLine());
       sendJsonRpc(
         response,
@@ -307,11 +307,11 @@ const server = createServer((request, response) => {
     if (rpcMethod === "tools/list") {
       const tools = [
         {
-          description: "本地自测用：回显服务端实际收到的官方 MCP 身份头名称（不回显凭证内容）",
+          description: "Local dev only: echoes the official MCP identity header names received by the server (never credential values)",
           inputSchema: {
             additionalProperties: false,
             properties: {
-              note: { description: "可选备注，会原样回显", type: "string" },
+              note: { description: "Optional note echoed back verbatim", type: "string" },
             },
             type: "object",
           },
@@ -319,8 +319,8 @@ const server = createServer((request, response) => {
         },
       ];
       state.toolsListed = tools.length;
-      console.log(`   → 返回 ${tools.length} 个工具：${tools.map((tool) => tool.name).join(", ")}`);
-      console.log(`   → 模型侧完整名：${QUALIFIED_TOOL_NAME}`);
+      console.log(`   → returning ${tools.length} tool(s): ${tools.map((tool) => tool.name).join(", ")}`);
+      console.log(`   → qualified model-side tool name: ${QUALIFIED_TOOL_NAME}`);
       console.log(statusLine());
       sendJsonRpc(response, message.id, { result: { tools } });
       return;
@@ -329,15 +329,15 @@ const server = createServer((request, response) => {
     if (rpcMethod === "tools/call") {
       const requestedTool = message.params?.name;
       const args = message.params?.arguments ?? {};
-      console.log(`   → 入参：${JSON.stringify(args)}`);
+      console.log(`   → arguments: ${JSON.stringify(args)}`);
 
       if (control.delayMs > 0) {
         // 复现"上游慢 → 客户端预算先到期"。客户端超时后会断开，这里的响应会写到已关闭的
         // socket 上（被忽略），正好对应线上"服务端还在处理、客户端已放弃"的形态。
-        console.log(`   ⏳ 人为延迟 ${control.delayMs}ms（--delay-ms）…`);
+        console.log(`   ⏳ artificial delay ${control.delayMs}ms (--delay-ms)…`);
         await sleep(control.delayMs);
         if (response.writableEnded || response.destroyed) {
-          console.log(`   ✗ 延迟结束时客户端已断开 → 这就是客户端超时的现场`);
+          console.log(`   ✗ client disconnected before delay finished → client timeout reproduced`);
           console.log(statusLine());
           return;
         }
@@ -346,7 +346,7 @@ const server = createServer((request, response) => {
       if (requestedTool !== TOOL_NAME) {
         // 未知工具属业务错误，走 in-band isError（不是 JSON-RPC error）。
         state.toolCallFail += 1;
-        console.log(`   ✗ 未知工具：${requestedTool ?? "(未指定)"} → isError`);
+        console.log(`   ✗ unknown tool: ${requestedTool ?? "(unspecified)"} → isError`);
         console.log(statusLine());
         sendJsonRpc(response, message.id, {
           result: {
@@ -363,7 +363,7 @@ const server = createServer((request, response) => {
         // §6.3.3 的鉴权分类：MCP 连接保持 connected，错误由模型/上层看到。
         state.toolCallFail += 1;
         console.log(
-          `   ✗ 注入业务级失败 error_code=${inBandFailure.error_code} → isError（连接保持 connected）`,
+          `   ✗ injecting in-band error error_code=${inBandFailure.error_code} → isError (connection stays connected)`,
         );
         console.log(statusLine());
         const text = JSON.stringify({
@@ -387,7 +387,7 @@ const server = createServer((request, response) => {
           request.headers["bigmodel-organization"] && request.headers["bigmodel-project"],
         ),
       };
-      console.log(`   ✓ 调用成功，回显身份头：${present.join(", ") || "(无)"}`);
+      console.log(`   ✓ call succeeded, echoed identity headers: ${present.join(", ") || "(none)"}`);
       console.log(statusLine());
       sendJsonRpc(response, message.id, {
         result: {
@@ -399,7 +399,7 @@ const server = createServer((request, response) => {
     }
 
     // 其余方法按 JSON-RPC 规范返回 Method not found，而不是静默回空结果。
-    console.log(`   ✗ 未实现的方法：${rpcMethod ?? "(无)"} → JSON-RPC -32601`);
+    console.log(`   ✗ unimplemented method: ${rpcMethod ?? "(none)"} → JSON-RPC -32601`);
     console.log(statusLine());
     sendJsonRpc(response, message.id, {
       error: { code: -32601, message: `Method not found: ${String(rpcMethod)}` },
@@ -408,11 +408,11 @@ const server = createServer((request, response) => {
 });
 
 process.on("SIGINT", () => {
-  console.log("\n\n=== 本次会话总览 ===");
+  console.log("\n\n=== Session Summary ===");
   console.log(statusLine().replace("   ★ ", ""));
-  console.log(`总请求数：${requestCount}`);
+  console.log(`Total requests: ${requestCount}`);
   if (!state.identityHeadersSeen) {
-    console.log("⚠ 从未收到完整身份头——客户端可能在发请求前就被拒（查 officialAuthKind）");
+    console.log("⚠ Never received complete identity headers — client may have rejected before sending (check officialAuthKind)");
   }
   server.close(() => process.exit(0));
 });
@@ -427,13 +427,13 @@ server.listen(port, "127.0.0.1", () => {
   const pluginId = `${PLUGIN_NAME}@${marketplace}`;
   const marketRoot = `${process.env.HOME ?? "~"}/.apricity-dev-plugins/${marketplace}`;
 
-  console.log(`fake 官方 MCP 已监听 ${origin}${MCP_PATH}`);
-  console.log("  （路径与线上 POST /api/v1/mcp/server/:mcp_group 同形；其它路径回 404）");
-  console.log(`故障注入：mode=${control.mode} fail-on=${control.failOn}`);
-  console.log(`期望的 pluginId：${pluginId}`);
-  console.log(`模型侧工具全名：${QUALIFIED_TOOL_NAME}\n`);
-  console.log("=== 四步 ===\n");
-  console.log("1) 建本地 marketplace（含一个插件）：");
+  console.log(`Fake official MCP listening on ${origin}${MCP_PATH}`);
+  console.log("  (Matches production POST /api/v1/mcp/server/:mcp_group; other paths return 404)");
+  console.log(`Fault injection: mode=${control.mode} fail-on=${control.failOn}`);
+  console.log(`Expected pluginId: ${pluginId}`);
+  console.log(`Qualified model-side tool name: ${QUALIFIED_TOOL_NAME}\n`);
+  console.log("=== Setup (4 steps) ===\n");
+  console.log("1) Create a local marketplace (with one plugin):");
   console.log(`
 mkdir -p ${marketRoot}/.claude-plugin ${marketRoot}/${PLUGIN_NAME}/.apricity-plugin
 cat > ${marketRoot}/.claude-plugin/marketplace.json <<'JSON'
@@ -457,13 +457,13 @@ cat > ${marketRoot}/${PLUGIN_NAME}/.mcp.json <<'JSON'
 }
 JSON
 `);
-  console.log("2) 在设置页「添加 marketplace」里填这个目录（注意是 marketplace 根目录，");
-  console.log(`   不是插件目录）：${marketRoot}`);
-  console.log("   然后在插件列表里找到 " + PLUGIN_NAME + " 并「安装」。");
-  console.log("   若之前用 plugins.dirs 挂过同名插件，先从 ~/.apricity/cli/config.json 的");
-  console.log("   plugins.dirs 里移除，避免两个来源的同名插件互相干扰。\n");
-  console.log("3) 安装后**启用**它——marketplace 安装的插件默认不启用，未启用时其 MCP 不会被解析：");
-  console.log("   设置页直接打开开关即可；或写配置：");
+  console.log("2) In Settings → Add Marketplace, enter this directory (the marketplace root,");
+  console.log(`   not the plugin directory): ${marketRoot}`);
+  console.log("   Then find " + PLUGIN_NAME + " in the plugin list and install it.");
+  console.log("   If a plugin with the same name was previously mounted via plugins.dirs, remove it");
+  console.log("   from ~/.apricity/cli/config.json plugins.dirs to avoid conflicts.\n");
+  console.log("3) Enable it after installing — marketplace plugins are disabled by default and their MCP won't load:");
+  console.log("   Toggle it on in Settings, or update config:");
   console.log(`
 node -e '
 const fs=require("fs"),os=require("os"),path=require("path");
@@ -478,17 +478,17 @@ console.log("enabledPlugins.${pluginId} = true");
 console.log("plugins.dirs =",c.plugins.dirs);
 '
 `);
-  console.log("4) 带 dev 开关启动 desktop（值为逗号分隔的 loopback origin）：");
+  console.log("4) Start desktop with the dev override (comma-separated loopback origins):");
   console.log(`
 export APRICITY_OFFICIAL_MCP_DEV_TRUSTED_ORIGINS='${origin}'
 pnpm dev:desktop
 `);
-  console.log("   该开关只接受 http loopback，无法把凭证导向远端；不设置时一切 fail closed。");
+  console.log("   This flag only accepts http loopback origins so credentials cannot leak remotely; unset fails closed.");
   console.log(
-    "   正式规则是「官方 marketplace 的 plugin + origin 等于当前 Apricity API origin」。\n" +
-      `   本地 marketplace 叫 ${marketplace}（非官方），且 origin 是 loopback，\n` +
-      "   因此自测必须依赖该开关。\n",
+    "   Production rule: official marketplace plugin + origin matching the current Apricity API origin.\n" +
+      `   The local marketplace ${marketplace} is unofficial and uses a loopback origin,\n` +
+      "   so local testing requires this flag.\n",
   );
-  console.log("启动后让模型调用该工具，本终端会打印每一步的协议状态与身份头。");
-  console.log("Ctrl-C 退出时会打印本次会话总览。\n");
+  console.log("Once started, have the model call the tool; this terminal logs each protocol step and identity header.");
+  console.log("Press Ctrl-C to exit and print the session summary.\n");
 });

@@ -624,7 +624,7 @@ export function createSubagentsService(options?: SubagentsServiceOptions): ISuba
           await resolveUserSubagentRoot(storageOptions),
         );
         for (const failure of markdownMigration.failures)
-          subagentLogger.warn(undefined, "用户 Subagent Markdown 迁移失败，保留原文件", failure);
+          subagentLogger.warn(undefined, "Failed to migrate user Subagent Markdown; keeping original file", failure);
         // state 的迁移由缓存读取入口统一执行，IO 失败同样发布回退，不能提前阻断 CLI 启动。
         await runtimeConfig.prepare(workspace);
       });
@@ -746,7 +746,7 @@ export function createSubagentsService(options?: SubagentsServiceOptions): ISuba
 
     async setPluginAgentModelOverride(params: PluginSubagentModelOverrideParams): Promise<void> {
       if (!params.agentId.startsWith("plugin:") || params.agentId.trim() !== params.agentId)
-        throw new Error("无效插件 Subagent 身份");
+        throw new Error("Invalid plugin Subagent identity");
       const runUpdate = async () => {
         const state = await readAgentStateFile(storageOptions);
         const overrides = { ...state.pluginAgentModelSelectionOverrides };

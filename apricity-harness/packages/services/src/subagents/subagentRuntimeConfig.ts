@@ -150,7 +150,7 @@ export function createSubagentRuntimeConfigCache(reader: ConfigReader) {
         new Promise<void>((resolve) => {
           timer = setTimeout(() => {
             waiting = false;
-            logger.warn(undefined, "Subagent 配置初始化等待到期，继续启动并保留后台加载", {
+            logger.warn(undefined, "Subagent config initialization wait expired; continuing startup with background loading", {
               waitMs: INITIAL_LOAD_WAIT_MS,
             });
             resolve();

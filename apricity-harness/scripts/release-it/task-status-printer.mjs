@@ -13,13 +13,13 @@ export function createStatusPrinter(taskName) {
   const spinner = ora({ isEnabled: true, stream: process.stderr });
 
   return {
-    start(status = "进行中") {
+    start(status = "in progress") {
       spinner.start(`${normalizedTaskName} ${String(status).trim()}`);
     },
-    succeed(status = "完成") {
+    succeed(status = "done") {
       spinner.succeed(`${normalizedTaskName} ${String(status).trim()}`);
     },
-    fail(status = "失败") {
+    fail(status = "failed") {
       spinner.fail(`${normalizedTaskName} ${String(status).trim()}`);
     },
   };

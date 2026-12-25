@@ -178,7 +178,7 @@ export function useSavedWorkflowGlobalGroup({
         ?.writeText(entry.path)
         .then(() => toast(intl.formatMessage({ id: "workflows.hub.copied" })))
         .catch((error: unknown) => {
-          logger.warn("[SavedWorkflows] 复制路径失败", {
+          logger.warn("[SavedWorkflows] Failed to copy path", {
             error: error instanceof Error ? error.message : String(error),
           });
         });

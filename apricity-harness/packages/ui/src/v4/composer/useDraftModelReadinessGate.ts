@@ -121,7 +121,7 @@ export function useDraftModelReadinessGate(params: {
       // registry 读取异常不等价于“确实没有模型”。保留 Host 门禁作为兜底，避免把
       // app-global service 的瞬时故障错误显示成用户配置问题。
       commitStatus("check-failed");
-      logger.warn("[v4-draft-readiness] provider registry 检查失败，回落 Host 门禁", {
+      logger.warn("[v4-draft-readiness] Provider registry check failed, falling back to host gate", {
         error: error instanceof Error ? error.message : String(error),
         workspaceKey,
       });
@@ -144,7 +144,7 @@ export function useDraftModelReadinessGate(params: {
       const status = resolveModelSelectionReadinessStatus(view);
       commitStatus(status, { revealMissing: status === "missing" });
       if (status === "missing") {
-        logger.info("[v4-draft-readiness] 无可用 provider/model，草稿首发在 UI admission 拒绝", {
+        logger.info("[v4-draft-readiness] No available provider/model, rejecting draft first send at UI admission", {
           providerCount: view.providers.length,
           revision: view.revision,
           workspaceKey,
@@ -155,7 +155,7 @@ export function useDraftModelReadinessGate(params: {
     } catch (error) {
       // 与 mount 检查一致：读 registry 失败不冒充“没有模型”，继续由 Host 启动门禁裁决。
       commitStatus("check-failed");
-      logger.warn("[v4-draft-readiness] 首发复查 provider registry 失败，回落 Host 门禁", {
+      logger.warn("[v4-draft-readiness] First-send provider registry recheck failed, falling back to host gate", {
         error: error instanceof Error ? error.message : String(error),
         workspaceKey,
       });

@@ -79,7 +79,7 @@ export async function resolveStandaloneCodingPlanProvider(
   );
   if (matches.length !== 1) {
     throw new Error(
-      `Apricity Built-in Config 必须为 ${family} 声明唯一 Individual Coding Plan Provider`,
+      `Apricity Built-in Config must declare a unique Individual Coding Plan Provider for ${family}`,
     );
   }
   return matches[0]!;
@@ -87,7 +87,7 @@ export async function resolveStandaloneCodingPlanProvider(
 
 export function standaloneAccountIdentityCredentialKey(providerId: string): string {
   const normalized = providerId.trim();
-  if (!normalized) throw new Error("Standalone Account Provider ID 不能为空");
+  if (!normalized) throw new Error("Standalone Account Provider ID must not be empty");
   return `account-provider:${normalized}:identity`;
 }
 
@@ -107,15 +107,15 @@ export function standaloneAccountProviderCredentialKey(input: {
 }): string {
   const providerId = input.providerId.trim();
   const accountIdentity = input.accountIdentity.trim();
-  if (!providerId) throw new Error("Standalone Account Provider ID 不能为空");
-  if (!accountIdentity) throw new Error("Standalone Account Identity 不能为空");
+  if (!providerId) throw new Error("Standalone Account Provider ID must not be empty");
+  if (!accountIdentity) throw new Error("Standalone Account Identity must not be empty");
   return `account-provider:coding-plan:${providerId}:account:${encodeURIComponent(accountIdentity)}:api-key`;
 }
 
 /** 没有账号 Profile 的手工 Key 登录使用稳定、不可逆的连接身份。 */
 export function createStandaloneAccountIdentityFromSecret(secret: string): string {
   const normalized = secret.trim();
-  if (!normalized) throw new Error("Standalone Account Secret 不能为空");
+  if (!normalized) throw new Error("Standalone Account Secret must not be empty");
   return `key-${createHash("sha256").update(normalized).digest("hex").slice(0, 24)}`;
 }
 
@@ -235,13 +235,13 @@ export function createStandaloneProviderRuntimeHeadersPort(
       const providerId = input.providerId.trim();
       const access = input.accountAccess;
       if (!access || access.mode !== "individual-coding-plan") {
-        throw new Error(`Standalone Account Provider 请求身份无效: ${providerId}`);
+        throw new Error(`Invalid Standalone Account Provider request identity: ${providerId}`);
       }
       const currentIdentity = (
         await credentialStore.load(standaloneAccountIdentityCredentialKey(providerId))
       )?.trim();
       if (!currentIdentity)
-        throw new Error(`Standalone Account Provider 凭据已经失效: ${providerId}`);
+        throw new Error(`Standalone Account Provider credentials have expired: ${providerId}`);
       const family = access.accountType;
       if (!family) throw new Error("project_token_account_required");
       const sourceKey = standaloneAccountAuthSourceCredentialKey(providerId);
@@ -331,7 +331,7 @@ export function createStandaloneProviderRuntimeHeadersPort(
       }
       input.abortSignal?.throwIfAborted();
       if (!apiKey) {
-        throw new Error(`Standalone Account Provider 缺少请求凭据: ${providerId}`);
+        throw new Error(`Missing request credentials for Standalone Account Provider: ${providerId}`);
       }
       return {
         headersApplied: true,

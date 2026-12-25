@@ -34,15 +34,15 @@ async function walk(root, files) {
 
 function validatePolicy(raw, cwd) {
   if (!raw || raw.version !== 1 || !Array.isArray(raw.modules)) {
-    throw new Error("architecture-policy.yaml 必须包含 version: 1 和 modules 数组");
+    throw new Error("architecture-policy.yaml must contain version: 1 and a modules array");
   }
   const ids = new Set();
   const modules = raw.modules.map((module) => {
     if (!module?.id || ids.has(module.id))
-      throw new Error(`模块 id 重复或为空: ${module?.id ?? ""}`);
+      throw new Error(`Duplicate or empty module id: ${module?.id ?? ""}`);
     ids.add(module.id);
     if (!Array.isArray(module.roots) || module.roots.length === 0) {
-      throw new Error(`模块 ${module.id} 必须声明 roots`);
+      throw new Error(`Module ${module.id} must declare roots`);
     }
     return {
       id: module.id,
@@ -59,7 +59,7 @@ function validatePolicy(raw, cwd) {
   for (const module of modules) {
     for (const dependency of module.requires) {
       if (!moduleIds.has(dependency))
-        throw new Error(`模块 ${module.id} 依赖未知模块 ${dependency}`);
+        throw new Error(`Module ${module.id} depends on unknown module ${dependency}`);
     }
   }
   const global = {
@@ -92,14 +92,14 @@ function validatePolicy(raw, cwd) {
         !entry.reason.trim(),
     )
   ) {
-    throw new Error("acceptedUpstreamCommits 必须包含完整 commit、previousHead SHA 和非空 reason");
+    throw new Error("acceptedUpstreamCommits must include full commit, previousHead SHA, and non-empty reason");
   }
   if (
     global.acceptedUpstreamSnapshot !== null &&
     (!isSnapshotPath(global.acceptedUpstreamSnapshot) || global.acceptedUpstreamCommits.length)
   ) {
     throw new Error(
-      "acceptedUpstreamSnapshot 必须为仓库相对路径，且不能与 acceptedUpstreamCommits 混用",
+      "acceptedUpstreamSnapshot must be a repo-relative path and cannot be combined with acceptedUpstreamCommits",
     );
   }
   const exceptions = (raw.exceptions ?? []).map((exception) => ({

@@ -71,7 +71,7 @@ export function createWorkerWorkspaceFileSearchFilterBackend(): WorkspaceFileSea
     });
   } catch (error) {
     // 降级路径：非常老的事件循环/测试环境不支持 module worker 时回退同步打分。
-    logger.warn("[workspace-file-search] Worker 创建失败，回退主线程同步过滤", {
+    logger.warn("[workspace-file-search] Worker creation failed, falling back to main-thread sync filter", {
       error: error instanceof Error ? error.message : String(error),
     });
     return createSyncWorkspaceFileSearchFilterBackend();
@@ -101,7 +101,7 @@ export function createWorkerWorkspaceFileSearchFilterBackend(): WorkspaceFileSea
   worker.onerror = (event) => {
     // 运行期失败：让所有在途请求过期（null），后续 filter 仍会重试；
     // 持续失败由调用方通过空结果感知，不影响输入。
-    logger.warn("[workspace-file-search] Worker 运行失败，本轮过滤结果丢弃", {
+    logger.warn("[workspace-file-search] Worker execution failed, discarding this filter pass", {
       message: event.message,
     });
     for (const [, waiter] of pending) {

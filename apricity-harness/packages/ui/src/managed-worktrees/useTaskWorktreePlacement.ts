@@ -57,7 +57,7 @@ export function useTaskWorktreePlacement({
               setUnavailableRoot(available ? null : worktreeRoot);
           },
           // 查询失败（含设备离线）不判定为只读：只读只由确定的"不存在"触发。
-          (error: unknown) => logger.warn("[worktree] 读取 worktree 可用性失败", { error }),
+          (error: unknown) => logger.warn("[worktree] Failed to check worktree availability", { error }),
         );
     };
     // 修复原因：曾只在 worktreeRoot 变化时查询；删除 worktree 后 worktreeRoot 不变，已打开的任务

@@ -38,7 +38,7 @@ export function buildImportedClaudeTaskFile(
   taskIdOverride?: string,
 ): LegacyTaskSessionFile {
   if (source.messages.length === 0) {
-    throw new Error(`[claude-native] external session ${source.sessionId} 没有可导入的可见消息`);
+    throw new Error(`[claude-native] external session ${source.sessionId} has no importable visible messages`);
   }
 
   const taskId =

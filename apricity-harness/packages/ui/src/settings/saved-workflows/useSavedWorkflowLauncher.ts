@@ -142,7 +142,7 @@ export function useSavedWorkflowLauncher(params: {
           .sendCommand(createCommandEnvelope({ type: "deleteSession", payload: {}, sessionId }))
           .then((ack) => {
             if (ack.status !== "accepted" && ack.status !== "noop") {
-              logger.warn("[saved-workflow-launch] 回收空会话被拒", {
+              logger.warn("[saved-workflow-launch] Reclaiming empty session rejected", {
                 sessionId,
                 status: ack.status,
                 reasonCode: ack.reasonCode ?? null,
@@ -167,7 +167,7 @@ export function useSavedWorkflowLauncher(params: {
         );
         if (createAck.status !== "accepted" || createAck.result?.type !== "createSession") {
           // 会话没建成：不发 start、不留会话，通用错误。
-          logger.warn("[saved-workflow-launch] createSession 被拒", {
+          logger.warn("[saved-workflow-launch] createSession rejected", {
             workspaceId,
             status: createAck.status,
             reasonCode: createAck.reasonCode ?? null,

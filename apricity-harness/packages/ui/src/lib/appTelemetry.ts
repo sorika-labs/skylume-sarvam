@@ -174,7 +174,7 @@ export function useSetInterfaceModeWithTelemetry(
   eventRegion: "app.profile" | "app.setting" | "app.onboarding",
 ): (mode: InterfaceMode) => void {
   const store = useContext(StoreContext);
-  if (!store) throw new Error("useSetInterfaceModeWithTelemetry 必须在 StoreProvider 内使用");
+  if (!store) throw new Error("useSetInterfaceModeWithTelemetry must be used within StoreProvider");
   return useCallback(
     (mode: InterfaceMode) => {
       // 操作时读取唯一 owner，连续切换及广播更新后也不会用旧 render 的值归因。

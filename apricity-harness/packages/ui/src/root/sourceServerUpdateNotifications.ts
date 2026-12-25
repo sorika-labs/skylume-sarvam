@@ -320,7 +320,7 @@ export function useSourceServerUpdateNotifications(options: {
           confirmVariant: "destructive",
         }),
       onError: (error) =>
-        logger.warn("[sourceServerUpdateNotifications] 读取 Source 版本状态失败", {
+        logger.warn("[sourceServerUpdateNotifications] Failed to load Source version status", {
           error: error instanceof Error ? error.message : String(error),
         }),
     });

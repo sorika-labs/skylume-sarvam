@@ -155,7 +155,7 @@ function InlineImageContent({ preview }: { preview: ImageCodeViewerSource }) {
           setResult({ path: preview.path, reader: readMediaPreview, src: media?.dataBase64 });
       } catch (error) {
         if (cancelled) return;
-        logger.warn("[ToolCallBody] 内嵌图片读取失败", {
+        logger.warn("[ToolCallBody] Failed to load inline image", {
           path: preview.path,
           error: String(error),
         });

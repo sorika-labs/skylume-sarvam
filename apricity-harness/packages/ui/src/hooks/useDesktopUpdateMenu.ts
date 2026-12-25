@@ -26,7 +26,7 @@ export function useDesktopUpdateMenu(isDesktop: boolean) {
       (payload) => {
         if (active && !eventReceived) setState(payload);
       },
-      (error) => logger.warn("[HelpMenu] 同步自动更新状态失败", { error }),
+      (error) => logger.warn("[HelpMenu] Failed to sync auto-update status", { error }),
     );
     return () => {
       active = false;

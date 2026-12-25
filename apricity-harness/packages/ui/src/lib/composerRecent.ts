@@ -84,7 +84,7 @@ export function acceptComposerRecentReceipt(
     );
     return true;
   } catch (error) {
-    logger.warn("[ComposerRecent] 接纳配置交接失败，保留命令恢复线索", error);
+    logger.warn("[ComposerRecent] Failed to accept config handoff, keeping command recovery hint", error);
     return false;
   }
 }
@@ -152,7 +152,7 @@ export function captureComposerRecentSubmission(
     // 兜底（spec §5.1）：加速 Provider 是单轮执行身份，不在任何模型目录里，写进 Recent 会让
     // 新任务草稿种子解析为空。正常链路由 SessionPane 在加速轮传入 Composer 原始选择，这里
     // 只拦截直接拿覆盖后 payload 调用的路径；跳过不推进序号，保留上一次合法记录。
-    logger.warn("[ComposerRecent] 提交指向加速卡 Provider，跳过偏好记录", {
+    logger.warn("[ComposerRecent] Submission targets speed-card provider, skipping preference update", {
       workspacePath,
       workspaceIdentity,
     });
@@ -160,7 +160,7 @@ export function captureComposerRecentSubmission(
   }
   if (!mode.success || !modelSelection) {
     // Recent 是发送后的附带偏好；输入异常时只放弃记录，不能阻断权威 command。
-    logger.warn("[ComposerRecent] 最近提交配置格式无效，跳过偏好记录", {
+    logger.warn("[ComposerRecent] Invalid recent submission config format, skipping preference update", {
       workspacePath,
       workspaceIdentity,
     });
@@ -186,7 +186,7 @@ export function captureComposerRecentSubmission(
       storage.setItem(key, JSON.stringify(recent));
     } catch (error) {
       // 权威发送已经接纳，本地偏好写入失败不能把它报告成发送失败。
-      logger.warn("[ComposerRecent] 保存最近提交配置失败", {
+      logger.warn("[ComposerRecent] Failed to save recent submission config", {
         workspacePath,
         workspaceIdentity,
         error,
@@ -274,7 +274,7 @@ export function replaceComposerRecentModelSelection(
     );
     return true;
   } catch (error) {
-    logger.lifecycle.warn("[ComposerRecent] 草稿模型迁移改写 Recent 失败", error);
+    logger.lifecycle.warn("[ComposerRecent] Failed to rewrite Recent after draft model migration", error);
     return false;
   }
 }

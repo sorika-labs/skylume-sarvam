@@ -821,7 +821,7 @@ export function SettingsPage({
     sourceManagement,
     {
       onError: (error) =>
-        logger.warn("[SettingsPage] 读取 Source 状态失败", {
+        logger.warn("[SettingsPage] Failed to load Source status", {
           error: error instanceof Error ? error.message : String(error),
         }),
     },

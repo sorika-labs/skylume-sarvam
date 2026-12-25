@@ -42,7 +42,7 @@ export function createAccountProviderCredentialStore(
 
 function requireCredentialKey(value: string): string {
   const normalized = value.trim();
-  if (!normalized) throw new Error("Account Provider Credential Key 不能为空");
+  if (!normalized) throw new Error("Account Provider Credential Key cannot be empty");
   return normalized;
 }
 

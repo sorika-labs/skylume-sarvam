@@ -38,7 +38,7 @@ export async function collectArchivedTaskDeletion(workspaces: ArchivedTaskDeleti
         }));
         return { workspace, targets };
       } catch (error) {
-        logger.warn("[ArchivedTaskDeletion] 读取归档项目失败", {
+        logger.warn("[ArchivedTaskDeletion] Failed to load archived projects", {
           workspaceKey: buildTaskWorkspaceKey(workspace.workspacePath, workspace.workspaceIdentity),
           error,
         });
@@ -75,7 +75,7 @@ export async function deleteArchivedTaskSelection(
         });
       } catch (error) {
         failed += targets.length;
-        logger.warn("[ArchivedTaskDeletion] 工作区批次删除失败", {
+        logger.warn("[ArchivedTaskDeletion] Workspace batch delete failed", {
           workspacePath: workspace.workspacePath,
           workspaceIdentity: workspace.workspaceIdentity,
           error,

@@ -107,7 +107,7 @@ export function DirectoryBrowser({
         })
         .catch((err) => {
           if (disposed || !requestGuardRef.current.isCurrent(homeRequestId)) return;
-          logger.error("[DirectoryBrowser] 获取系统信息失败，回退到根目录:", err);
+          logger.error("[DirectoryBrowser] Failed to get system info, falling back to root:", err);
           void navigateTo("/");
         });
     }
@@ -148,7 +148,7 @@ export function DirectoryBrowser({
       }
       // 用户快速切换目录或隐藏目录时，较早 readdir 可能后返回；
       // 过期错误不能覆盖最新导航状态，否则 UI 会展示和当前按钮状态不一致的目录/错误。
-      logger.error("[DirectoryBrowser] readdir 失败:", err);
+      logger.error("[DirectoryBrowser] readdir failed:", err);
       setError(
         formatError?.(err) ?? intl.formatMessage({ id: "directoryBrowser.errorUnavailable" }),
       );

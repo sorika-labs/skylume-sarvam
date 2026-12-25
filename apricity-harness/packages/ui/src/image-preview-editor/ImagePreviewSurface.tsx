@@ -407,7 +407,7 @@ export function ImagePreviewSurface({
       onSaved();
     } catch (error) {
       if (!alive.current) return;
-      logger.warn("[ImagePreviewDialog] 标注图片保存失败", {
+      logger.warn("[ImagePreviewDialog] Failed to save annotated image", {
         error: error instanceof Error ? error.message : String(error),
       });
       toast(intl.formatMessage({ id: "imageEditor.saveFailed" }));

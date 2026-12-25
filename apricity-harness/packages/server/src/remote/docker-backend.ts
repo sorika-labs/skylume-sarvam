@@ -289,8 +289,8 @@ export class DockerBackend implements IRemoteBackend {
         throw Object.assign(
           new Error(
             detail
-              ? `当前系统未检测到可用的 Docker 环境：${detail}`
-              : "当前系统未检测到可用的 Docker 环境",
+              ? `No usable Docker environment detected on this system: ${detail}`
+              : "No usable Docker environment detected on this system",
           ),
           { code: "remote-connection-unknown" satisfies PublicApricityErrorCode },
         );
@@ -329,12 +329,12 @@ export class DockerBackend implements IRemoteBackend {
     );
 
     if (!matched) {
-      throw new Error(`未找到名为 ${this.options.container} 的 Docker 容器`);
+      throw new Error(`Docker container named ${this.options.container} was not found`);
     }
 
     if (matched.state.toLowerCase() !== "running") {
       throw new Error(
-        `Docker 容器 ${matched.name} 当前未运行（state=${matched.state || "unknown"}）`,
+        `Docker container ${matched.name} is not currently running (state=${matched.state || "unknown"})`,
       );
     }
 

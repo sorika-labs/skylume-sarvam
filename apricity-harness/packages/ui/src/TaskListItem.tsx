@@ -557,7 +557,7 @@ export const MemoTaskItem = memo(function TaskListItem({
             completed: { resultSource: "local_commit" },
             failureStage: "file_tree_open",
           }).catch((cause) => {
-            logger.error("[task-list] 查看文件失败", cause);
+            logger.error("[task-list] Failed to view file", cause);
             toast(String(cause));
           });
         }}

@@ -60,7 +60,7 @@ export function useBotBoundGroups(bot: BotConfig) {
     } catch (cause) {
       // 迟到的失败不能覆盖广播触发的新读取结果。
       if (!alive.current || requested !== revision.current) return;
-      logger.warn("读取已绑定群聊失败", { error: String(cause) });
+      logger.warn("Failed to load bound group chats", { error: String(cause) });
       setError("load");
       setLoading(false);
     }
@@ -93,7 +93,7 @@ export function useBotBoundGroups(bot: BotConfig) {
         if (actual?.enabled !== enabled) throw new Error("Group authorization was not updated");
       } catch (cause) {
         if (alive.current) {
-          logger.warn("保存群聊开关失败", { error: String(cause) });
+          logger.warn("Failed to save group chat toggle", { error: String(cause) });
           setError("save");
         }
       } finally {

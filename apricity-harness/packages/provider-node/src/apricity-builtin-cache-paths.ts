@@ -50,10 +50,10 @@ export function createApricityBuiltinEndpointKey(apricityEndpointOrigin: string)
 
 export function normalizeApricityBuiltinEndpointOrigin(value: string): string {
   const normalized = value.trim();
-  if (!normalized) throw new Error("Apricity Built-in Endpoint Origin 不能为空");
+  if (!normalized) throw new Error("Apricity Built-in Endpoint Origin cannot be empty");
   const url = new URL(normalized);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error("Apricity Built-in Endpoint Origin 只支持 HTTP(S)");
+    throw new Error("Apricity Built-in Endpoint Origin only supports HTTP(S)");
   }
   return url.origin;
 }
@@ -61,7 +61,7 @@ export function normalizeApricityBuiltinEndpointOrigin(value: string): string {
 function normalizeSegment(value: string, name: string): string {
   const normalized = value.trim();
   if (!normalized || normalized === "." || normalized === ".." || /[\\/]/u.test(normalized)) {
-    throw new Error(`Apricity Built-in ${name} 不是合法路径段`);
+    throw new Error(`Apricity Built-in ${name} is not a valid path segment`);
   }
   return normalized;
 }

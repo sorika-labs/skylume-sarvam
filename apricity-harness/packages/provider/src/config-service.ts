@@ -90,7 +90,7 @@ function writableProviderOverlay(
   if (provider) return provider;
   if (builtin.providers.has(providerId)) return new ProviderConfigValue({});
   // 已删除的自定义/模板实例没有继承 Provider 身份，迟到操作不能把它复活。
-  throw new Error(`Provider 不存在: ${providerId}`);
+  throw new Error(`Provider does not exist: ${providerId}`);
 }
 
 export class ProviderConfigService implements ProviderSource<ProviderConfigSnapshot> {
@@ -156,30 +156,30 @@ export class ProviderConfigService implements ProviderSource<ProviderConfigSnaps
       const currentEffectiveProviders = apricityBuiltin.providers.overlay(current.providers);
       // 账号总禁用已撤销；在公共写入边界拒绝新操作，避免隐藏 UI 后仍能写出无效状态。
       if (builtin?.access?.type === "apricity-account" && metadata?.enabled === false) {
-        throw new Error(`Account Provider 不允许禁用: ${providerId}`);
+        throw new Error(`Account Provider cannot be disabled: ${providerId}`);
       }
       if (builtin?.access?.type === "apricity-account" && config.access !== undefined) {
         // 通用保存入口只解析 ProviderConfig，曾绕过 Personal Source Schema，
         // 允许固定 Account Provider 的 access 被写盘，直到下次读取才整份拒绝。
         throw new Error(
-          `固定 Account Provider 的 Access 只能由 Apricity Built-in Config 声明: ${providerId}`,
+          `Access for fixed Account Provider can only be declared by Apricity Built-in Config: ${providerId}`,
         );
       }
       // 普通保存曾同时承担创建语义，删除后的迟到保存可以凭空复活 Overlay。
       // 创建已经是明确的领域操作，普通保存只更新现有配置，不存在即拒绝。
       if (!currentPersonal && !builtin) {
-        throw new Error(`Personal Provider 尚未创建: ${providerId}`);
+        throw new Error(`Personal Provider has not been created yet: ${providerId}`);
       }
       let normalized = config;
       if (builtin) {
         if (normalized.group != null && normalized.group !== builtin.group) {
-          throw new Error(`Personal Overlay 不能改写 Built-in Provider group: ${providerId}`);
+          throw new Error(`Personal Overlay cannot override Built-in Provider group: ${providerId}`);
         }
         normalized = normalized.withoutGroup();
       } else {
         const group = normalized.group ?? currentPersonal?.group;
         if (group !== "standard-personal") {
-          throw new Error(`Personal-only Provider 必须使用 standard-personal group: ${providerId}`);
+          throw new Error(`Personal-only Provider must use standard-personal group: ${providerId}`);
         }
         normalized = normalized.overlay(new ProviderConfigValue({ group }));
       }
@@ -226,12 +226,12 @@ export class ProviderConfigService implements ProviderSource<ProviderConfigSnaps
     const apricityBuiltin = await this.#apricityBuiltinSource.read();
     const templateId = input.templateId?.trim();
     const template = templateId ? apricityBuiltin.providerTemplates?.get(templateId) : undefined;
-    if (templateId && !template) throw new Error(`Provider Template 不存在: ${templateId}`);
+    if (templateId && !template) throw new Error(`Provider Template does not exist: ${templateId}`);
     if (input.initialConfig?.group !== undefined) {
-      throw new Error("initialConfig 不能包含 group");
+      throw new Error("initialConfig cannot contain group");
     }
     if (input.initialConfig?.builtinModelIds !== undefined) {
-      throw new Error("initialConfig 不能包含 builtinModelIds");
+      throw new Error("initialConfig cannot contain builtinModelIds");
     }
     let createdProviderId: ProviderId | undefined;
     await this.#updatePersonal((current) => {
@@ -269,7 +269,7 @@ export class ProviderConfigService implements ProviderSource<ProviderConfigSnaps
         ),
       };
     });
-    if (!createdProviderId) throw new Error("Personal Provider 创建失败");
+    if (!createdProviderId) throw new Error("Failed to create Personal Provider");
     return Object.freeze({ providerId: createdProviderId });
   }
 
@@ -336,11 +336,11 @@ export class ProviderConfigService implements ProviderSource<ProviderConfigSnaps
         membership?.inheritedModelIds ??
         resolveProviderBuiltinModelIds(apricityBuiltin, current.providers, normalizedProviderId);
       if (builtinModelIds.includes(normalizedModelId)) {
-        throw new Error(`Model 已存在: ${normalizedProviderId}/${normalizedModelId}`);
+        throw new Error(`Model already exists: ${normalizedProviderId}/${normalizedModelId}`);
       }
       const currentModelIds = provider.personalModelIds ?? [];
       if (currentModelIds.includes(normalizedModelId)) {
-        throw new Error(`Model 已存在: ${normalizedProviderId}/${normalizedModelId}`);
+        throw new Error(`Model already exists: ${normalizedProviderId}/${normalizedModelId}`);
       }
       return {
         providers: current.providers.set(
@@ -384,15 +384,15 @@ export class ProviderConfigService implements ProviderSource<ProviderConfigSnaps
         resolveProviderBuiltinModelIds(apricityBuiltin, current.providers, normalizedProviderId);
       // 继承归属保护适用于 Facade 和底层直接调用，不能只在有动态上下文时检查。
       if (builtinModelIds.includes(currentId))
-        throw new Error(`Built-in Model 不能重命名: ${normalizedProviderId}/${currentId}`);
+        throw new Error(`Built-in Model cannot be renamed: ${normalizedProviderId}/${currentId}`);
       if (!provider?.personalModelIds?.includes(currentId)) {
-        throw new Error(`Personal Model 不存在: ${normalizedProviderId}/${currentId}`);
+        throw new Error(`Personal Model does not exist: ${normalizedProviderId}/${currentId}`);
       }
       if (provider.personalModelIds.includes(nextId)) {
-        throw new Error(`Model 已存在: ${normalizedProviderId}/${nextId}`);
+        throw new Error(`Model already exists: ${normalizedProviderId}/${nextId}`);
       }
       if (builtinModelIds.includes(nextId)) {
-        throw new Error(`Model 已存在: ${normalizedProviderId}/${nextId}`);
+        throw new Error(`Model already exists: ${normalizedProviderId}/${nextId}`);
       }
       const modelIds = provider.personalModelIds.map((modelId) =>
         modelId === currentId ? nextId : modelId,
@@ -421,7 +421,7 @@ export class ProviderConfigService implements ProviderSource<ProviderConfigSnaps
   ): Promise<ProviderConfigLayerSnapshot> {
     const id = normalizeId("providerId", providerId);
     const model = normalizeId("modelId", modelId);
-    if (typeof enabled !== "boolean") throw new Error("Model enabled 必须是 boolean");
+    if (typeof enabled !== "boolean") throw new Error("Model enabled must be a boolean");
     const builtin = await this.#apricityBuiltinSource.read();
     return this.#updatePersonal((current) => {
       assertMembershipCurrent(membership, id, current);
@@ -430,7 +430,7 @@ export class ProviderConfigService implements ProviderSource<ProviderConfigSnaps
         membership?.inheritedModelIds ??
         resolveProviderBuiltinModelIds(builtin, current.providers, id);
       if (!inherited.includes(model) && !provider?.personalModelIds?.includes(model)) {
-        throw new Error(`Model 不存在: ${id}/${model}`);
+        throw new Error(`Model does not exist: ${id}/${model}`);
       }
       // 启停曾复用完整草稿保存，可能覆盖其他编辑或被固定配置完整性阻挡。
       // 在事务内只修改最新 enabled；不改变模式、成员和其他模型字段。
@@ -476,25 +476,25 @@ export class ProviderConfigService implements ProviderSource<ProviderConfigSnaps
         resolveProviderBuiltinModelIds(apricityBuiltin, current.providers, normalizedProviderId);
       const builtinSet = new Set(builtinModelIds);
       if (originalId !== nextId && builtinSet.has(originalId)) {
-        throw new Error(`Built-in Model 不能重命名: ${normalizedProviderId}/${originalId}`);
+        throw new Error(`Built-in Model cannot be renamed: ${normalizedProviderId}/${originalId}`);
       }
       if (originalId !== nextId && builtinSet.has(nextId)) {
-        throw new Error(`Model 已存在: ${normalizedProviderId}/${nextId}`);
+        throw new Error(`Model already exists: ${normalizedProviderId}/${nextId}`);
       }
       const personalModelIds = provider?.personalModelIds ?? [];
       const originalExists = builtinSet.has(originalId) || personalModelIds.includes(originalId);
       if (!originalExists) {
-        throw new Error(`Model 不存在: ${normalizedProviderId}/${originalId}`);
+        throw new Error(`Model does not exist: ${normalizedProviderId}/${originalId}`);
       }
       if (originalId !== nextId && (personalModelIds.includes(nextId) || builtinSet.has(nextId))) {
-        throw new Error(`Model 已存在: ${normalizedProviderId}/${nextId}`);
+        throw new Error(`Model already exists: ${normalizedProviderId}/${nextId}`);
       }
 
       let providers = current.providers;
       let models = current.models;
       if (originalId !== nextId) {
         if (!provider?.personalModelIds?.includes(originalId)) {
-          throw new Error(`Personal Model 不存在: ${normalizedProviderId}/${originalId}`);
+          throw new Error(`Personal Model does not exist: ${normalizedProviderId}/${originalId}`);
         }
         const modelIds = provider.personalModelIds.map((modelId) =>
           modelId === originalId ? nextId : modelId,
@@ -533,9 +533,9 @@ export class ProviderConfigService implements ProviderSource<ProviderConfigSnaps
         membership?.inheritedModelIds ??
         resolveProviderBuiltinModelIds(builtin, current.providers, normalizedProviderId);
       if (inherited.includes(normalizedModelId))
-        throw new Error(`Built-in Model 不能删除: ${normalizedProviderId}/${normalizedModelId}`);
+        throw new Error(`Built-in Model cannot be deleted: ${normalizedProviderId}/${normalizedModelId}`);
       if (!provider?.personalModelIds?.includes(normalizedModelId)) {
-        throw new Error(`Personal Model 不存在: ${normalizedProviderId}/${normalizedModelId}`);
+        throw new Error(`Personal Model does not exist: ${normalizedProviderId}/${normalizedModelId}`);
       }
       return {
         providers: current.providers.set(
@@ -582,7 +582,7 @@ export class ProviderConfigService implements ProviderSource<ProviderConfigSnaps
   }
 
   #assertNotDisposed(): void {
-    if (this.#disposed) throw new Error("ProviderConfigService 已 dispose");
+    if (this.#disposed) throw new Error("ProviderConfigService has been disposed");
   }
 }
 
@@ -607,7 +607,7 @@ function assertProviderLabelMutationIsUnique(
     const candidateId = candidate.providerId;
     if (candidateId === providerId) continue;
     if (candidate.providerName?.trim().toLocaleLowerCase() === nextKey) {
-      throw new Error(`Provider 名称已存在: ${nextLabel}`);
+      throw new Error(`Provider name already exists: ${nextLabel}`);
     }
   }
 }
@@ -633,12 +633,12 @@ function normalizePersonalProviderMembership(
 }
 
 function assertNonEmptyId(label: string, value: string): void {
-  if (!value.trim()) throw new Error(`${label} 不能为空`);
+  if (!value.trim()) throw new Error(`${label} cannot be empty`);
 }
 
 function normalizeId(label: string, value: string): string {
   const normalized = value.trim();
-  if (!normalized) throw new Error(`${label} 不能为空`);
+  if (!normalized) throw new Error(`${label} cannot be empty`);
   return normalized;
 }
 

@@ -115,7 +115,7 @@ export function useProjectUnreadSignals(
           .catch((error: unknown) => {
             foregroundPendingWritesRef.current.delete(key);
             if (!disposed) {
-              logger.warn("[project-sidebar] 前台完成补记未读写入失败", {
+              logger.warn("[project-sidebar] Failed to persist unread flag on foreground completion", {
                 ...entry.target,
                 error,
               });
@@ -158,7 +158,7 @@ export function useProjectUnreadSignals(
           .catch((error: unknown) => {
             foregroundPendingClearsRef.current.delete(key);
             if (!disposed) {
-              logger.warn("[project-sidebar] 前台完成自动已读失败", { ...entry.target, error });
+              logger.warn("[project-sidebar] Failed to auto-mark read on foreground completion", { ...entry.target, error });
               void latestRefresh.current();
             }
           });
@@ -218,7 +218,7 @@ export function useProjectUnreadSignals(
         })
         .catch((error) => {
           if (!disposed) {
-            logger.warn("[project-sidebar] 查看任务已读写入失败", { ...target, error });
+            logger.warn("[project-sidebar] Failed to persist read flag when viewing task", { ...target, error });
             void latestRefresh.current();
           }
         });
@@ -239,7 +239,7 @@ export function useProjectUnreadSignals(
           // 状态不可读时不猜测“已经看过”，也不让本地完成写永久等待；新有效查看仍会通过精确 CAS 收敛。
           statusReady = true;
           releaseStatus();
-          logger.warn("[project-sidebar] 查看状态初始读取失败", error);
+          logger.warn("[project-sidebar] Failed to load initial view state", error);
         });
     const isDesktopViewing = (target: ProjectTaskRef) => {
       const tabState = tabs.getState();
@@ -343,7 +343,7 @@ export function useProjectUnreadSignals(
         .catch((error: unknown) => {
           if (disposed) return;
           if (!committed && received.current.get(key) === signal) received.current.delete(key);
-          logger.warn("[project-sidebar] 后台完成未读写入失败", { ...target, error });
+          logger.warn("[project-sidebar] Failed to persist unread flag on background completion", { ...target, error });
           void latestRefresh.current();
         })
         .finally(() => pending.delete(operation));

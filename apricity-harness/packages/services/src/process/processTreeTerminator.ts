@@ -119,7 +119,7 @@ function killPid(
     return true;
   } catch (error) {
     if (!isMissingProcessError(error)) {
-      warn(options, `发送 runtime 进程终止信号失败 pid=${pid} signal=${signal}:`, error);
+      warn(options, `Failed to send termination signal to runtime process pid=${pid} signal=${signal}:`, error);
     }
     return false;
   }
@@ -135,7 +135,7 @@ function killPosixProcessGroup(
     return true;
   } catch (error) {
     if (!isMissingProcessError(error)) {
-      warn(options, `发送 runtime 进程组终止信号失败 pgid=${pid} signal=${signal}:`, error);
+      warn(options, `Failed to send termination signal to runtime process group pgid=${pid} signal=${signal}:`, error);
     }
     return false;
   }
@@ -149,14 +149,14 @@ async function runWindowsTaskkill(
   const timeoutMs = Math.max(options.windowsTaskkillTimeoutMs ?? WINDOWS_TASKKILL_TIMEOUT_MS, 1);
   const runner = options.windowsTaskkillRunner ?? defaultWindowsTaskkillRunner;
   const startedAt = Date.now();
-  debug(options, "Windows runtime 进程树 taskkill started", { force, pid, timeoutMs });
+  debug(options, "Windows runtime process tree taskkill started", { force, pid, timeoutMs });
   let result;
   try {
     result = await runner({ force, pid, timeoutMs });
   } catch (error) {
     result = { error };
   }
-  debug(options, "Windows runtime 进程树 taskkill completed", {
+  debug(options, "Windows runtime process tree taskkill completed", {
     durationMs: Date.now() - startedAt,
     force,
     pid,
@@ -165,7 +165,7 @@ async function runWindowsTaskkill(
   if (result.error && isPidAlive(pid)) {
     warn(
       options,
-      `${force ? "强制清理" : "请求"} runtime 进程树退出失败 pid=${pid} status=${String(
+      `${force ? "Failed to force-terminate" : "Failed to request exit for"} runtime process tree pid=${pid} status=${String(
         typeof result.error === "object" && result.error !== null && "code" in result.error
           ? ((result.error as { code?: unknown }).code ?? "unknown")
           : "unknown",
@@ -410,7 +410,7 @@ export function terminateProcessTree(
     try {
       child.kill(POSIX_TERMINATION_SIGNAL);
     } catch (error) {
-      warn(options, "发送 runtime 进程终止信号失败 pid=unknown:", error);
+      warn(options, "Failed to send termination signal to runtime process pid=unknown:", error);
     }
     return;
   }

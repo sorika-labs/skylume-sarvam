@@ -155,7 +155,7 @@ export function useRemoteWorkspaceTabLifecycle({
           // 无法释放该 session。这里使用记忆的 sessionId 补齐“断连后再关闭 tab”的清理路径。
           await platform.disposeRemoteSession(sessionId);
         } catch (error) {
-          logger.warn("[Root] 释放断连远程 session 失败:", {
+          logger.warn("[Root] Failed to release disconnected remote session:", {
             sessionId,
             error,
           });
@@ -240,7 +240,7 @@ export function useRemoteWorkspaceTabLifecycle({
       void (async () => {
         try {
           logger.info(
-            "[Root] remote workspace tab 已移除，主动释放远程 session",
+            "[Root] Remote workspace tab removed, releasing remote session",
             {
             workspacePath,
             workspaceIdentity: previousTab.workspaceIdentity,
@@ -249,7 +249,7 @@ export function useRemoteWorkspaceTabLifecycle({
           );
           await platform.disposeRemoteSession(sessionId);
         } catch (error) {
-          logger.warn("[Root] 释放远程 session 失败:", {
+          logger.warn("[Root] Failed to release remote session:", {
             sessionId,
             error,
           });

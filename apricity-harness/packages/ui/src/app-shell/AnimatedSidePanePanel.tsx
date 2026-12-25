@@ -166,9 +166,9 @@ function SuspendedBrowserSidePaneContent({
     // info 级打点：挂起换壳会先卸载 <webview>，若卸载瞬间
     // CDP 仍 attached 即打开主进程 UAF 窗口；这条日志把换壳时刻与 UnifiedBrowserView 的
     // 卸载打点对齐，用于归因 guest destroyed 的销毁者。
-    logger.info("[browser-use] tab 换挂起壳，suspend ready ack", { generation, tabId });
+    logger.info("[browser-use] Tab switched to suspended shell, suspend ready ack", { generation, tabId });
     void platform.browserViewSuspendReady?.({ tabId, generation }).catch((error) => {
-      logger.debug("[browser-use] suspend ready ack 失败", {
+      logger.debug("[browser-use] suspend ready ack failed", {
         error: error instanceof Error ? error.message : String(error),
         generation,
         tabId,

@@ -90,7 +90,7 @@ export function DeleteAllArchivedTasksButton({
       );
       await onRefresh?.();
     } catch (error) {
-      logger.error("[ArchivedTaskDeletion] 批量删除或刷新失败", error);
+      logger.error("[ArchivedTaskDeletion] Batch delete or refresh failed", error);
       setResultMessage((current) =>
         [current, intl.formatMessage({ id: "taskList.deleteAllArchivedError" })]
           .filter(Boolean)

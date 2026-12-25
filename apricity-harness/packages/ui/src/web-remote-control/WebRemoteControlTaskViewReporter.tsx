@@ -57,7 +57,7 @@ export function WebRemoteControlTaskViewReporter({
     if (!updateNavigation) return;
     // Bug 根因：草稿晋升上报原本只装在窄屏 Shell，宽屏会一直保留旧 task 导航位置。
     void updateNavigation(workspaceKey, activeTaskId ?? undefined).catch((error: unknown) => {
-      logger.warn("[WebRemoteControlTaskViewReporter] 同步导航位置失败", {
+      logger.warn("[WebRemoteControlTaskViewReporter] Failed to sync navigation location", {
         workspaceKey,
         activeTaskId,
         error,
@@ -77,7 +77,7 @@ export function WebRemoteControlTaskViewReporter({
       lastReported = key;
       void (committed.current.updateView ?? initialReporter)(view).catch((error: unknown) => {
         if (lastReported === key) lastReported = undefined;
-        logger.warn("[WebRemoteControlTaskViewReporter] 同步查看状态失败", { view, error });
+        logger.warn("[WebRemoteControlTaskViewReporter] Failed to sync view state", { view, error });
       });
     };
     const sync = () =>

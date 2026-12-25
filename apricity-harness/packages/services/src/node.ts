@@ -1540,12 +1540,12 @@ export function createLocalServices(options: {
         const sessionDbPath = await resolveAgentSessionDbPath();
         if (sessionDbPath === null) {
           onboardingEvidenceLogger.debug(
-            "onboarding 会话证据源跳过：会话库路径不可镜像（相对路径或 project 级覆盖）",
+            "Skipping onboarding session evidence source: session DB path is not mirrorable (relative path or project-level override)",
           );
           return false;
         }
         const hasRow = await hasAnyAgentSessionRow(sessionDbPath);
-        onboardingEvidenceLogger.debug("onboarding 会话证据源已查询", { hasRow });
+        onboardingEvidenceLogger.debug("Queried onboarding session evidence source", { hasRow });
         return hasRow;
       },
       resolveLegacyTaskSessionsDir: () => join(resolveAppConfigDir(), "sessions"),
@@ -1674,8 +1674,8 @@ export function createLocalServices(options: {
       resolveEndpointOrigin: resolveCurrentApricityEndpointOrigin,
       onRefreshResult: (event) => {
         if (event.result === "updated")
-          providerConfigLog.info(undefined, "Apricity Built-in CDN 配置已更新", event);
-        else providerConfigLog.debug(undefined, "Apricity Built-in 刷新检查", event);
+          providerConfigLog.info(undefined, "Updated Apricity Built-in CDN config", event);
+        else providerConfigLog.debug(undefined, "Apricity Built-in refresh check", event);
       },
       fetchRelease: (endpointOrigin, signal, { reuseUrl }) =>
         fetchApricityBuiltinRemoteRelease({
@@ -1689,12 +1689,12 @@ export function createLocalServices(options: {
         }),
     },
     onApricityBuiltinRefreshError: (error) => {
-      providerConfigLog.warn(undefined, "Apricity Built-in Config 远端刷新失败", { error });
+      providerConfigLog.warn(undefined, "Failed to refresh Apricity Built-in Config from remote", { error });
     },
     onPersonalConfigRecovery: (event) => {
       providerConfigLog.warn(
         undefined,
-        "Personal Provider Config 加载失败，已保留磁盘状态并以内存空配置降级",
+        "Failed to load Personal Provider Config; preserving disk state and degrading to empty in-memory config",
         {
           error: event.error,
         },
@@ -1702,7 +1702,7 @@ export function createLocalServices(options: {
     },
     onPersonalConfigPollingError: (error) => {
       // 轮询错误只在进入失败状态时回调一次；下一轮仍会自行重试，避免持续故障刷盘。
-      providerConfigLog.warn(undefined, "Personal Provider Config 轮询暂时失败，将继续重试", {
+      providerConfigLog.warn(undefined, "Personal Provider Config polling failed temporarily; will keep retrying", {
         error,
       });
     },
@@ -1785,7 +1785,7 @@ export function createLocalServices(options: {
     testConnectivity: createProviderSettingsConnectivityTester({
       testModelConnectivity: async (input) => {
         if (!providerConnectivityAgentService) {
-          throw new Error("Agent Service 尚未完成模型连通性测试装配");
+          throw new Error("Agent Service has not wired model connectivity testing yet");
         }
         return providerConnectivityAgentService.testModelConnectivity(input);
       },
@@ -3404,13 +3404,13 @@ export function createLocalServices(options: {
   void providerRuntime.start().then(
     () => {
       const snapshot = providerRuntime.registryService.getSnapshot()!;
-      log.info("Provider Registry 已就绪", {
+      log.info("Provider Registry ready", {
         configRevision: snapshot.sourceRevisions.config,
         providerCount: snapshot.registry.providers.length,
       });
     },
     (error: unknown) => {
-      log.error("Provider 配置事实初始化失败", error);
+      log.error("Failed to initialize Provider configuration facts", error);
     },
   );
 
@@ -3651,7 +3651,7 @@ export async function createServerHostServices(options: {
   await ensureTelemetryDeviceMid().catch((error: unknown) => {
     createServiceLogger("server-host").warn(
       undefined,
-      "deviceMid 初始化失败，Apricity endpoint 请求将不带 X-Device-Mid:",
+      "Failed to initialize deviceMid; Apricity endpoint requests will omit X-Device-Mid:",
       error instanceof Error ? error.message : String(error),
     );
   });

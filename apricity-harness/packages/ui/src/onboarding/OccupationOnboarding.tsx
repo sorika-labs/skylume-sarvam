@@ -104,7 +104,7 @@ export function OccupationOnboarding({
     setRequested(false);
     if (onboardingRecord) {
       void onboardingRecord.dismissOnboarding(platform.getDeviceId()).catch((cause: unknown) => {
-        logger.warn("[occupation-onboarding] 写入关闭决策失败", { error: String(cause) });
+        logger.warn("[occupation-onboarding] Failed to persist dismiss decision", { error: String(cause) });
       });
     }
   }, [captureEnd, intl, onboardingRecord, platform, setRequested]);
@@ -173,7 +173,7 @@ export function OccupationOnboarding({
         if (!cancelled) setLatestEntry(entry);
       },
       (cause) => {
-        logger.warn("[occupation-onboarding] 读取预填作答失败", { error: String(cause) });
+        logger.warn("[occupation-onboarding] Failed to load prefilled answers", { error: String(cause) });
       },
     );
     return () => {
@@ -227,7 +227,7 @@ export function OccupationOnboarding({
     try {
       // 卡片是草稿；实际应用才报切换，后续偏好保存失败重试也不重报同值。
       if (mode) applyInterfaceMode(mode);
-      logger.info("[occupation-onboarding] 保存偏好", { interfaceMode: mode });
+      logger.info("[occupation-onboarding] Saving preferences", { interfaceMode: mode });
       await update({
         // settings 侧保持既有语义：跳过落保守默认值（职业 other / 偏好关），
         // "跳过也算答案"的区分度只体现在 onboarding-record.json 里。
@@ -241,7 +241,7 @@ export function OccupationOnboarding({
       setDismissed(true);
       setRequested(false);
       if (!skip && migration) requestOnboardingDialog();
-      logger.info("[occupation-onboarding] 偏好保存完成", { interfaceMode: mode });
+      logger.info("[occupation-onboarding] Preferences saved", { interfaceMode: mode });
       if (onboardingRecord) {
         try {
           // 追加本地引导记录（userId 由 host 按登录态补全），后续上传服务器。
@@ -258,11 +258,11 @@ export function OccupationOnboarding({
           markOnboarded();
         } catch (cause) {
           // 偏好已保存成功，记录写失败只留 warn 日志，不打断用户；下次启动按记录会再次触发引导。
-          logger.warn("[occupation-onboarding] 写入引导记录失败", { error: String(cause) });
+          logger.warn("[occupation-onboarding] Failed to write onboarding record", { error: String(cause) });
         }
       }
     } catch (cause) {
-      logger.warn("[occupation-onboarding] 保存偏好失败", { error: String(cause) });
+      logger.warn("[occupation-onboarding] Failed to save preferences", { error: String(cause) });
       setError(true);
     } finally {
       savingRef.current = false;

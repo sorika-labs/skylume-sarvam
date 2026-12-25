@@ -202,7 +202,7 @@ export function useTabPersistence({
           );
           const activeIndex = settings.lastActiveTabIndex ?? 0;
           if (tabs.length > 0) {
-            logger.info("[useTabPersistence] 恢复标签页:", tabs);
+            logger.info("[useTabPersistence] Restoring tabs:", tabs);
             store.getState().restoreTabs(tabs, activeIndex);
           }
         }
@@ -227,7 +227,7 @@ export function useTabPersistence({
               try {
                 deferredRestore();
               } catch (error) {
-                logger.error("[useTabPersistence] 补齐 inactive workspace 失败:", error);
+                logger.error("[useTabPersistence] Failed to backfill inactive workspace:", error);
               } finally {
                 if (!cancelled) {
                   setRestoreLifecycle({
@@ -246,7 +246,7 @@ export function useTabPersistence({
         }
       })
       .catch((err) => {
-        logger.error("[useTabPersistence] 恢复标签页失败:", err);
+        logger.error("[useTabPersistence] Failed to restore tabs:", err);
         if (!cancelled) {
           // 恢复失败时必须 fail-closed；当前 renderer 的 tabs 不是磁盘快照的完整替代品。
           // 只停止 loading，不允许后续远程断连/关闭事件覆盖 setting.json。
@@ -306,7 +306,7 @@ export function useTabPersistence({
             ),
           )
           .catch((err) => {
-            logger.error("[useTabPersistence] 持久化失败:", err);
+            logger.error("[useTabPersistence] Failed to persist tabs:", err);
           });
       }, DEBOUNCE_MS);
     });

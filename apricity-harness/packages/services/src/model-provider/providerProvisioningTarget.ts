@@ -130,14 +130,14 @@ export function createProviderProvisioningTarget(
               expected: before.credentials,
             }))
           ) {
-            throw new Error("OAuth 会话在同步期间被其它操作修改");
+            throw new Error("OAuth session was modified by another operation during sync");
           }
 
           applied.personalConfig = true;
           await options.personalRepository.update((current) => {
             // 其他域写入期间 Personal 可能已被编辑；检查与替换必须在同一个文件锁内。
             if (!samePersonalConfig(current, before.personal)) {
-              throw new Error("Personal Provider Config 在同步期间被其它操作修改");
+              throw new Error("Personal Provider Config was modified by another operation during sync");
             }
             return personalUpdate;
           });
@@ -170,7 +170,7 @@ export function createProviderProvisioningTarget(
               status: "rollback_failed",
               personalProviderCount: before.personal.providers.keys().length,
               credentialCount: oauthCredentials.length,
-              errorMessage: `${formatError(error)}；回滚失败：${formatError(rollbackError)}`,
+              errorMessage: `${formatError(error)}; rollback failed: ${formatError(rollbackError)}`,
               errorCode,
               rolledBack: false,
             } satisfies ProviderProvisioningResult;
@@ -244,7 +244,7 @@ async function rollback(
       await options.personalRepository.update((current) => {
         if (samePersonalConfig(current, before.personal)) return current;
         if (!samePersonalConfig(current, applied.personalConfigExpected)) {
-          throw new Error("Personal Provider Config 在同步期间被其它操作修改，跳过回滚");
+          throw new Error("Personal Provider Config was modified by another operation during sync; skipping rollback");
         }
         // 默认选择与 Provider/Model 共用一份 CAS；不能分别回滚制造混合状态或覆盖新选择。
         return before.personal;
@@ -264,7 +264,7 @@ async function rollback(
             { expected: applied.credentials },
           ))
         ) {
-          throw new Error("OAuth 会话在同步期间被其它操作修改，跳过整组回滚");
+          throw new Error("OAuth session was modified by another operation during sync; skipping group rollback");
         }
       }
     } catch (error) {
@@ -281,7 +281,7 @@ async function rollback(
         !sameAccountSettings(current, applied.settingsExpected) ||
         (current.providerFamilyDomainUpdatedAt ?? 0) !== applied.settingsVersion
       ) {
-        errors.push(new Error("Account Settings 在同步期间被其它操作修改，跳过回滚"));
+        errors.push(new Error("Account Settings was modified by another operation during sync; skipping rollback"));
       } else {
         await options.settingService.update(
           {
@@ -352,12 +352,12 @@ function validateCredentialEntries(envelope: ProviderProvisioningEnvelope): void
       ? OAUTH_CREDENTIAL_KEYS
       : new Set<string>(PROVIDER_PROVISIONING_LEGACY_OAUTH_CREDENTIAL_KEYS);
   for (const entry of envelope.credentials) {
-    if (seen.has(entry.key)) throw new Error(`重复 Provisioning Credential key: ${entry.key}`);
+    if (seen.has(entry.key)) throw new Error(`Duplicate Provisioning Credential key: ${entry.key}`);
     seen.add(entry.key);
     const allowed =
       (entry.scope === "oauth-session" && oauthKeys.has(entry.key)) ||
       (entry.scope === "account-provider" && isProviderProvisioningAccountCredentialKey(entry.key));
-    if (!allowed) throw new Error(`不允许同步的 Credential key: ${entry.key}`);
+    if (!allowed) throw new Error(`Credential key is not allowed to sync: ${entry.key}`);
   }
 }
 

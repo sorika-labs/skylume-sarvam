@@ -139,7 +139,7 @@ export function ConversationDraftEmptyState({
       // Bugfix：侧栏收窄时，RO → RAF → React state 会先画出旧字号的两行标题，
       // 把输入框推下再弹回。字号只属于 DOM 投影，必须在本次绘制前直接适配。
       container.style.setProperty("--v4-draft-greeting-font-size", nextFontSize);
-      logger.debug("[v4-draft-greeting] 标题自身可用宽度变化，更新字号", {
+      logger.debug("[v4-draft-greeting] Greeting available width changed, updating font size", {
         availableWidthPx: Math.round(availableWidthPx),
         naturalTextWidthPx: Math.round(naturalTextWidthPx),
         nextFontSizePx,

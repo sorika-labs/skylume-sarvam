@@ -161,7 +161,7 @@ export function FeedbackSubmitForm({
     // 新建问题上报不再猜测“最后一个活动 job”，避免旧上传状态锁住新表单。
     const selectedJob = getFeedbackSubmissionJob(submissionJobId);
     if (!selectedJob) return;
-    logger.debug("[FeedbackSubmitForm] 恢复后台反馈任务", {
+    logger.debug("[FeedbackSubmitForm] Resuming background feedback job", {
       jobId: selectedJob.id,
       hasFormDraft: Boolean(selectedJob.formDraft),
       screenshotCount: selectedJob.formDraft.screenshots?.length ?? 0,

@@ -38,7 +38,7 @@ export function useProviderModelDraft({
   resolveRef.current = resolve;
   const resolveRecommended = useCallback(
     (id: string) => {
-      if (!resolveRef.current) throw new Error("Model Config Resolution 未配置");
+      if (!resolveRef.current) throw new Error("Model Config Resolution is not configured");
       // 公共草稿持有个人意图；只向 Host 取推荐基线，不用半有效表单拼装第二份 Overlay。
       return resolveRef.current(id, {});
     },
@@ -99,7 +99,7 @@ export function useProviderModelDraft({
     const resolution = requiresResolution
       ? (config.resolution ?? (await config.flush()))
       : config.resolution;
-    if (requiresResolution && !resolution) throw new Error("Model Config Resolution 尚未就绪");
+    if (requiresResolution && !resolution) throw new Error("Model Config Resolution is not ready");
     const resolvedModel = modelWithResolution(resolution);
     return resolveProviderModelDraftCommit({
       currentModel: resolvedModel,

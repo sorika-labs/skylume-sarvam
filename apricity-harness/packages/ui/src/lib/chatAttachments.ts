@@ -507,6 +507,6 @@ export function isMediaChatComposerAttachment(attachment: ChatComposerAttachment
 async function readAttachmentText(file: File): Promise<string> {
   const text = await file.text();
   return text.length > INLINE_TEXT_ATTACHMENT_MAX_CHARS
-    ? `${text.slice(0, INLINE_TEXT_ATTACHMENT_MAX_CHARS)}\n\n[内容过长，已截断]`
+    ? `${text.slice(0, INLINE_TEXT_ATTACHMENT_MAX_CHARS)}\n\n[Content too long, truncated]`
     : text;
 }

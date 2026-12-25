@@ -76,7 +76,7 @@ export function useWorktreeOpenActions(device: SettingsScopeDevice): WorktreeOpe
         if (!disposed) setInstalled(editors);
       })
       .catch((error: unknown) => {
-        logger.warn("[managed-worktree] 获取已安装编辑器失败", {
+        logger.warn("[managed-worktree] Failed to list installed editors", {
           error: error instanceof Error ? error.message : String(error),
         });
       });
@@ -307,7 +307,7 @@ export function WorktreeInventoryRow({
       ...(openActions.remoteTarget ? { remoteTarget: openActions.remoteTarget } : {}),
     });
     if (result.success) return;
-    logger.warn("[managed-worktree] 在编辑器中打开 worktree 失败", {
+    logger.warn("[managed-worktree] Failed to open worktree in editor", {
       path: entry.path,
       editor: editor.id,
       error: result.error ?? "unknown-error",
@@ -320,10 +320,10 @@ export function WorktreeInventoryRow({
     setPruneError(null);
     try {
       await onPrune();
-      logger.info("[managed-worktree] 已清理缺失 worktree 记录", { sourceRoot: entry.sourceRoot });
+      logger.info("[managed-worktree] Removed stale missing worktree record", { sourceRoot: entry.sourceRoot });
     } catch (cause) {
       const detail = cause instanceof Error ? cause.message : String(cause);
-      logger.warn("[managed-worktree] 清理 worktree 记录失败", {
+      logger.warn("[managed-worktree] Failed to remove worktree record", {
         sourceRoot: entry.sourceRoot,
         error: detail,
       });

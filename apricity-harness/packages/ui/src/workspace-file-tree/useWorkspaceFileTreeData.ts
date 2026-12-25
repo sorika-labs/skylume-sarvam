@@ -251,7 +251,7 @@ export function useWorkspaceFileTreeData({
             })
             .catch((error) => {
               const nextError = toError(error);
-              logger.warn("[WorkspaceFileTree] 读取 Git ignored 状态失败", {
+              logger.warn("[WorkspaceFileTree] Failed to load Git ignored state", {
                 workspacePath,
                 path: directoryPath,
                 error: nextError.message,
@@ -288,7 +288,7 @@ export function useWorkspaceFileTreeData({
           return "stale";
         }
         const nextError = toError(error);
-        logger.warn("[WorkspaceFileTree] 读取目录失败", {
+        logger.warn("[WorkspaceFileTree] Failed to read directory", {
           path: directoryPath,
           error: nextError.message,
         });
@@ -348,7 +348,7 @@ export function useWorkspaceFileTreeData({
           return;
         }
         const nextError = toError(error);
-        logger.warn("[WorkspaceFileTree] 读取 Git 状态失败", {
+        logger.warn("[WorkspaceFileTree] Failed to load Git status", {
           workspacePath,
           error: nextError.message,
         });
@@ -419,7 +419,7 @@ export function useWorkspaceFileTreeData({
         }
         invalidateDirectoryRequest(directoryPath);
         const nextError = toError(error);
-        logger.warn("[WorkspaceFileTree] 手动刷新目录超时或失败", {
+        logger.warn("[WorkspaceFileTree] Manual directory refresh timed out or failed", {
           path: directoryPath,
           error: nextError.message,
         });
@@ -503,7 +503,7 @@ export function useWorkspaceFileTreeData({
           ) {
             gitStatusRequestVersionRef.current += 1;
             const nextError = toError(error);
-            logger.warn("[WorkspaceFileTree] 手动刷新 Git 状态超时或失败", {
+            logger.warn("[WorkspaceFileTree] Manual Git status refresh timed out or failed", {
               workspacePath,
               error: nextError.message,
             });

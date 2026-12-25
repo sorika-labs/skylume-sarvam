@@ -67,14 +67,14 @@ export function createAccountProjectTokenClient(
       log.warn(
         undefined,
         event.code === "project_token_request_retry"
-          ? "项目 Token 签发临时失败，准备重试"
+          ? "Project token issuance failed temporarily; preparing retry"
           : event.code === "project_token_refresh_deferred"
-            ? "项目 Token 提前刷新暂缓"
+            ? "Deferring early project token refresh"
             : event.code === "project_token_location_unreadable"
-              ? "项目定位缓存无法解密，准备局部恢复"
+              ? "Project location cache cannot be decrypted; preparing partial recovery"
               : event.code === "project_token_location_recovery"
-                ? "项目定位缓存复核完成"
-                : "项目 Token 获取失败",
+                ? "Project location cache verification completed"
+                : "Failed to acquire project token",
         event,
       ),
   });

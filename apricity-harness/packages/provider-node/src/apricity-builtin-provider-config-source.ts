@@ -33,7 +33,7 @@ export class NodeApricityBuiltinProviderConfigSource implements ProviderSource<P
 
   constructor(options: NodeApricityBuiltinProviderConfigSourceOptions) {
     const bundledFilePath = options.bundledFilePath.trim();
-    if (!bundledFilePath) throw new Error("Apricity Built-in bundledFilePath 不能为空");
+    if (!bundledFilePath) throw new Error("Apricity Built-in bundledFilePath cannot be empty");
     this.#bundledFilePath = bundledFilePath;
     this.#activeFilePath = options.activeFilePath?.trim() || bundledFilePath;
     // 旧标识只有发布序号，不同 Endpoint 同序号会让 Registry 误复用上一来源。
@@ -76,7 +76,7 @@ export class NodeApricityBuiltinProviderConfigSource implements ProviderSource<P
         if (serializeApricityBuiltinRelease(release) === serializeApricityBuiltinRelease(current)) {
           return "unchanged" as const;
         }
-        throw new Error(`Apricity Built-in 相同 revision ${release.revision} 对应不同内容`);
+        throw new Error(`Apricity Built-in revision ${release.revision} maps to different content`);
       }
       await this.#writeActiveLocked(release);
       this.#observedSignature = signatureOf(release);
@@ -156,7 +156,7 @@ export class NodeApricityBuiltinProviderConfigSource implements ProviderSource<P
   }
 
   #assertNotDisposed(): void {
-    if (this.#disposed) throw new Error("NodeApricityBuiltinProviderConfigSource 已 dispose");
+    if (this.#disposed) throw new Error("NodeApricityBuiltinProviderConfigSource has been disposed");
   }
 }
 
@@ -225,7 +225,7 @@ function selectReleaseCandidate(
   if (valid.length === 0) {
     throw new AggregateError(
       [bundled?.error, active?.error].filter((error) => error !== undefined),
-      "Bundled 与 Active Apricity Built-in Release 均不可用",
+      "Both Bundled and Active Apricity Built-in Releases are unavailable",
     );
   }
   return valid.reduce((newest, candidate) =>

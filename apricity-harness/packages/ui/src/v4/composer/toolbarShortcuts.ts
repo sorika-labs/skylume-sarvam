@@ -216,7 +216,7 @@ export function useToolbarShortcutBindings(params: {
           matchesShortcutBinding(event, binding),
         );
         if (openModelMenuBound) {
-          logger.debug("[V4ComposerToolbar] 模型菜单热键未打开模型菜单", {
+          logger.debug("[V4ComposerToolbar] Model menu shortcut did not open model menu", {
             hasModelOption: Boolean(modelOption),
             shortcutKey: getChatToolbarShortcutKey(modelOption?.category),
             modelMenuDisabled,
@@ -227,7 +227,7 @@ export function useToolbarShortcutBindings(params: {
 
       event.preventDefault();
       if (action === "openModelMenu") {
-        logger.debug("[V4ComposerToolbar] Ctrl+M 打开模型菜单");
+        logger.debug("[V4ComposerToolbar] Ctrl+M opened model menu");
         onOpenModelMenu();
         return;
       }

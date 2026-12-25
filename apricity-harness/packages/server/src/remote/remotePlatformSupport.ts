@@ -2,7 +2,7 @@ import type { PublicApricityErrorCode } from "@apricity/shared";
 import type { RemoteEnvironment } from "@apricity/server/remote/backend.js";
 
 export const WINDOWS_NATIVE_REMOTE_UNSUPPORTED_MESSAGE =
-  "当前 remote 模式仅支持 POSIX shell 环境，暂不支持 Windows 原生远程主机";
+  "Remote mode currently only supports POSIX shell environments; native Windows remote hosts are not supported yet";
 
 /**
  * 远端平台不在支持范围时的错误；带公开码，让 UI 显示专用原因，

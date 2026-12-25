@@ -120,7 +120,7 @@ export class ClaudeNativeSessionImportRepo {
     const marker = `${sep}projects${sep}`;
     const markerIndex = sourcePath.lastIndexOf(marker);
     if (markerIndex < 0) {
-      throw new Error(`[claude-native] Claude 原生 session 路径非法: ${sourcePath}`);
+      throw new Error(`[claude-native] Invalid native Claude session path: ${sourcePath}`);
     }
     return sourcePath.slice(markerIndex + marker.length);
   }
@@ -188,7 +188,7 @@ export class ClaudeNativeSessionImportRepo {
           ...(headInfo.previewTitle ? { previewTitle: headInfo.previewTitle } : {}),
         });
       } catch (error) {
-        logger.warn(undefined, `扫描 Claude 原生 session 失败 path=${filePath}`, error);
+        logger.warn(undefined, `Failed to scan native Claude session path=${filePath}`, error);
       }
     }
 
@@ -200,7 +200,7 @@ export class ClaudeNativeSessionImportRepo {
 
     logger.info(
       undefined,
-      `Claude 原生 session 扫描完成 workspaceFilter=${params.workspacePath ?? "all"} fileCount=${sessionFiles.length} candidateCount=${limited.length}`,
+      `Native Claude session scan completed workspaceFilter=${params.workspacePath ?? "all"} fileCount=${sessionFiles.length} candidateCount=${limited.length}`,
     );
 
     return limited;
@@ -253,7 +253,7 @@ export class ClaudeNativeSessionImportRepo {
       } catch (error) {
         logger.warn(
           undefined,
-          `查找 Claude 原生 session 失败 sessionId=${params.sessionId}`,
+          `Failed to find native Claude session sessionId=${params.sessionId}`,
           error,
         );
       }

@@ -43,7 +43,7 @@ export function useAutomationProjectOptions(): AutomationProjectOption[] {
       } catch (error) {
         if (request !== generation) return;
         setProjects([]);
-        logger.error("[automation-projects] 读取项目选项失败", error);
+        logger.error("[automation-projects] Failed to load project options", error);
       }
     };
     void refresh();

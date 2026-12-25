@@ -41,7 +41,7 @@ function resolveArgs(argv) {
       options.mirror = arg.slice("--mirror=".length);
       continue;
     }
-    throw new Error(`不支持参数: ${arg}`);
+    throw new Error(`Unsupported argument: ${arg}`);
   }
   return options;
 }
@@ -65,8 +65,8 @@ function assertToolchain(manifest, rootUrl) {
   );
   if (mismatched.length > 0) {
     throw new Error(
-      `镜像清单与已安装工具链不一致，先审查并更新清单: ${mismatched
-        .map(([key, version]) => `${key} 清单=${manifest.toolchain[key]} 实际=${version}`)
+      `Mirror manifest does not match installed toolchain; review and update the manifest first: ${mismatched
+        .map(([key, version]) => `${key} manifest=${manifest.toolchain[key]} actual=${version}`)
         .join("; ")}`,
     );
   }
@@ -80,7 +80,7 @@ export function selectHostAssets(manifest, hostArch) {
   const normalizedArch = hostArch === "x64" ? "x86_64" : hostArch;
   const assets = manifest.hostAssets[`darwin-${normalizedArch}`];
   if (!assets || assets.length === 0) {
-    throw new Error(`清单缺少 darwin-${normalizedArch} 的工具资产`);
+    throw new Error(`Manifest is missing tool assets for darwin-${normalizedArch}`);
   }
   return assets;
 }
@@ -99,7 +99,7 @@ async function downloadAsset(url, timeoutMs = ASSET_REQUEST_TIMEOUT_MS) {
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    throw new Error(`镜像资产请求失败（含超时）: ${url} ${error.message}`, { cause: error });
+    throw new Error(`Mirror asset request failed (or timed out): ${url} ${error.message}`, { cause: error });
   }
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} ${url}`);
@@ -114,7 +114,7 @@ async function downloadAsset(url, timeoutMs = ASSET_REQUEST_TIMEOUT_MS) {
       chunks.push(chunk);
     }
   } catch (error) {
-    throw new Error(`镜像资产响应体读取失败（含停滞超时）: ${url} ${error.message}`, {
+    throw new Error(`Mirror asset response body read failed (or stalled): ${url} ${error.message}`, {
       cause: error,
     });
   }
@@ -129,10 +129,10 @@ async function verifyAsset(mirror, asset, timeoutMs) {
   const url = buildAssetUrl(mirror, asset);
   const downloaded = await downloadAsset(url, timeoutMs);
   if (downloaded.size !== asset.size) {
-    throw new Error(`size mismatch: ${url} 期望=${asset.size} 实际=${downloaded.size}`);
+    throw new Error(`size mismatch: ${url} expected=${asset.size} actual=${downloaded.size}`);
   }
   if (downloaded.sha256 !== asset.sha256) {
-    throw new Error(`sha256 mismatch: ${url} 期望=${asset.sha256} 实际=${downloaded.sha256}`);
+    throw new Error(`sha256 mismatch: ${url} expected=${asset.sha256} actual=${downloaded.sha256}`);
   }
   return { url, size: downloaded.size, sha256: downloaded.sha256 };
 }
@@ -163,7 +163,7 @@ export async function verifyElectronBuilderBinariesMirror({
     manifest ?? require(require.resolve("./electron-builder-binaries-macos.json", import.meta.url));
   const resolvedMirror = (mirror ?? resolveVerifyMirror()).trim();
   if (!resolvedMirror) {
-    throw new Error("缺少 Builder 工具镜像地址（--mirror 或 ELECTRON_BUILDER_BINARIES_MIRROR）");
+    throw new Error("Missing Builder binaries mirror URL (--mirror or ELECTRON_BUILDER_BINARIES_MIRROR)");
   }
   const resolvedToolchain = toolchain ?? assertToolchain(resolvedManifest, workspaceRoot);
   const assets = selectHostAssets(resolvedManifest, hostArch);
@@ -176,12 +176,12 @@ export async function verifyElectronBuilderBinariesMirror({
 
 async function main() {
   if (process.argv.includes("-h") || process.argv.includes("--help")) {
-    console.log(`electron-builder 工具镜像只读预检
+    console.log(`Read-only preflight check for electron-builder binaries mirror
 
-用法:
+Usage:
   node scripts/verify-electron-builder-binaries-mirror.mjs [--host-arch <arm64|x86_64>] [--mirror <url>]
 
-默认读取 ELECTRON_BUILDER_BINARIES_MIRROR 与当前构建宿主架构。`);
+Defaults to ELECTRON_BUILDER_BINARIES_MIRROR and the current host architecture.`);
     process.exit(0);
   }
 

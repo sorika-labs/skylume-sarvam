@@ -282,7 +282,7 @@ export function GitPane({
           // 这里记录每次展开拿到的 diff 规模，便于从日志快速定位是否命中 fallback 条件。
           // 文件变更查找会批量预加载 diff；这类逐文件规模日志只适合开发排查。
           // 走 debug 可避免生产桌面日志被搜索行为刷大，同时保留定位大 diff 卡顿的线索。
-          logger.debug("[GitPane] diff 已加载", {
+          logger.debug("[GitPane] Diff loaded", {
             workspacePath,
             sourceId,
             path: change.path,
@@ -305,7 +305,7 @@ export function GitPane({
           }
 
           const message = getErrorMessage(error);
-          logger.warn("[GitPane] 读取文件 diff 失败", {
+          logger.warn("[GitPane] Failed to load file diff", {
             workspacePath,
             sourceId,
             path: change.path,
@@ -439,14 +439,14 @@ export function GitPane({
   ]);
 
   const handleSelectSource = (nextSourceId: string) => {
-    logger.info(`[GitPane] 切换来源 workspace=${workspacePath} source=${nextSourceId}`);
+    logger.info(`[GitPane] Switching source workspace=${workspacePath} source=${nextSourceId}`);
     onSelectSource(nextSourceId as GitChangeSourceId);
     setExpandedPaths(EMPTY_EXPANDED_PATHS);
   };
 
   const handleExpandChange = (change: GitPaneFileChange, nextOpen: boolean) => {
     logger.info(
-      `[GitPane] 切换文件展开 workspace=${workspacePath} source=${currentSourceOption.id} path=${change.path} expanded=${nextOpen}`,
+      `[GitPane] Toggling file expansion workspace=${workspacePath} source=${currentSourceOption.id} path=${change.path} expanded=${nextOpen}`,
     );
     setExpandedPaths((current) => {
       const next = new Set(current);
@@ -755,7 +755,7 @@ function SessionReviewContent({
       (error: unknown) => {
         if (disposed) return;
         const stale = shouldResyncForStaleAuthority(error);
-        logger.warn("[GitPane] 读取轮次变更失败", { sessionId, rowId, error });
+        logger.warn("[GitPane] Failed to load turn changes", { sessionId, rowId, error });
         setLoaded({
           key,
           error: getErrorMessage(error),

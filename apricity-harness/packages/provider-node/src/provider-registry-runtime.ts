@@ -69,7 +69,7 @@ export class NodeProviderRegistryRuntime {
   }
 
   #assertNotDisposed(): void {
-    if (this.#disposed) throw new Error("NodeProviderRegistryRuntime 已 dispose");
+    if (this.#disposed) throw new Error("NodeProviderRegistryRuntime has been disposed");
   }
 }
 

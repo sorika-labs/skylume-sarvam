@@ -155,7 +155,7 @@ export async function downloadRipgrepBinary({
   console.log(`    target:   ${plan.outputDir}`);
 
   if (existsSync(binaryPath)) {
-    console.log("    [skip] 已存在，跳过");
+    console.log("    [skip] already exists, skipping");
     return;
   }
 

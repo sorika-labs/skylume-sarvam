@@ -99,7 +99,7 @@ export function useTaskSessionFilePath(
         }
 
         const message = getErrorMessage(error);
-        logger.warn("[useTaskSessionFilePath] 读取 task 快照路径失败", {
+        logger.warn("[useTaskSessionFilePath] Failed to load task snapshot path", {
           workspacePath,
           taskId,
           workspaceIdentity,

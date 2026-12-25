@@ -326,7 +326,7 @@ export function createAccountProviderConnectionResolver(
       startPlanMaterialsUnchanged.some((unchanged) => !unchanged) ||
       !isDeepStrictEqual(settings, latestSettings)
     ) {
-      throw new Error("账号查询期间连接或身份发生变化，丢弃过期结果");
+      throw new Error("Connection or identity changed during account query; discarding stale result");
     }
     previousScopes = scopes;
     return Object.freeze(connections);

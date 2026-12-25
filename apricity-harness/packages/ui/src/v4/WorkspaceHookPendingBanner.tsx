@@ -118,7 +118,7 @@ export const WorkspaceHookPendingIndicator = memo(function WorkspaceHookPendingI
         payload,
       ).catch((error) => {
         // 命令发送失败不阻断导航（容错）——用户已到达设置页，可手动操作。
-        logger.warn("[workspace-hook-pending] requestWorkspaceHookReview 发送失败", {
+        logger.warn("[workspace-hook-pending] Failed to send requestWorkspaceHookReview", {
           sessionId,
           bundleDigest: admission.bundleDigest,
           error,

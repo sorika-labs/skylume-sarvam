@@ -27,7 +27,7 @@ function isFileMap(files) {
 
 /** 独立公开历史没有源仓库对象；固定内容与模式仍须同时匹配暂存区和工作区。 */
 export async function readUpstreamSnapshot(cwd, snapshotPath) {
-  if (!isSnapshotPath(snapshotPath)) throw new Error("acceptedUpstreamSnapshot 路径无效");
+  if (!isSnapshotPath(snapshotPath)) throw new Error("Invalid acceptedUpstreamSnapshot path");
   const snapshot = JSON.parse(await readFile(resolve(cwd, snapshotPath), "utf8"));
   if (
     snapshot.version !== 1 ||
@@ -36,7 +36,7 @@ export async function readUpstreamSnapshot(cwd, snapshotPath) {
     !Array.isArray(snapshot.introduced) ||
     !snapshot.introduced.every(isSnapshotPath)
   ) {
-    throw new Error("acceptedUpstreamSnapshot 清单无效");
+    throw new Error("Invalid acceptedUpstreamSnapshot manifest");
   }
   const [index, dirty] = await Promise.all([
     gitFileNames(cwd, ["ls-files", "--stage", "-z"]),

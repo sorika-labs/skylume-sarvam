@@ -53,7 +53,7 @@ function WorkspaceFileSaveAsMenuItem(props: Props) {
       const messageId = fileSaveSuccessMessageId(result, platform.canOpenLocalFiles);
       if (messageId) toast(intl.formatMessage({ id: messageId }));
     } catch (error) {
-      logger.warn("[FileSaveAs] 保存文件副本失败", { path: props.path, error: String(error) });
+      logger.warn("[FileSaveAs] Failed to save file copy", { path: props.path, error: String(error) });
       const code = error instanceof Error ? error.message : "";
       toast(
         intl.formatMessage({

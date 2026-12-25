@@ -190,7 +190,7 @@ export class SSHBackend implements IRemoteBackend {
 
   private assertNotDisposed(): void {
     if (this.disposed) {
-      throw new Error("SSH backend 已释放，无法重新建立连接");
+      throw new Error("SSH backend has been disposed; cannot reconnect");
     }
   }
 
@@ -690,7 +690,7 @@ export class SSHBackend implements IRemoteBackend {
     this.disposed = true;
     // 在途连接先失败并摘掉 ready 监听：迟到的 ready 不会再用已取消连接的旧凭据标记 connected，
     // 也不必等 socket 关闭（TCP 未建立时可能要等系统连接超时）。
-    this.failPendingConnect?.(new Error("SSH backend 已释放，无法重新建立连接"));
+    this.failPendingConnect?.(new Error("SSH backend has been disposed; cannot reconnect"));
     // 首次握手失败后，ssh2 可能在 socket end/close 之后继续发出 error。
     // dispose 后保留 onClientError 作为 no-op sink，不能按 end/close 事件时序提前移除，
     // 否则迟到事件会逃逸为 uncaughtException，让共享 Window Host 连带退出其它 workspace。

@@ -124,7 +124,7 @@ export function useTaskNativeSessionLogFile(
         }
 
         const message = getErrorMessage(error);
-        logger.warn("[useTaskNativeSessionLogFile] 读取 task 原生日志路径失败", {
+        logger.warn("[useTaskNativeSessionLogFile] Failed to load native task log path", {
           workspacePath,
           taskId,
           providerHint,

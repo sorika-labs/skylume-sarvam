@@ -42,7 +42,7 @@ export function HomeOnlyWorkspaceRows({
         await reload();
       }
     } catch (cause) {
-      logger.warn("[project-sidebar] home-only 工作区操作失败", {
+      logger.warn("[project-sidebar] Home-only workspace action failed", {
         workspaceKey,
         error: getErrorMessage(cause),
       });

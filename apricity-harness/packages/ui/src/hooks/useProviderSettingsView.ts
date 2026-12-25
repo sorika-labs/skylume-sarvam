@@ -28,7 +28,7 @@ export function useProviderSettingsView(): ProviderSettingsRead {
     state,
     reload: useCallback(() => {
       void reloadProviderSettingsSnapshot().catch((error) => {
-        logger.warn("[ProviderSettings] 重试加载根 Environment 失败", { error });
+        logger.warn("[ProviderSettings] Retry loading root Environment failed", { error });
       });
     }, []),
   };
@@ -99,7 +99,7 @@ export function useProviderSettingsServiceView(
     void service.getView().then(commit, (cause) => {
       if (generation !== generationRef.current) return;
       const error = cause instanceof Error ? cause : new Error(String(cause));
-      logger.warn("[ProviderSettings] 加载目标 Environment 失败", { error });
+      logger.warn("[ProviderSettings] Failed to load target Environment", { error });
       if (!hasReadyView) setOwned({ service, state: { status: "error", error } });
     });
     return () => {

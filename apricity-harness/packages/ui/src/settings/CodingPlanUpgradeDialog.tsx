@@ -110,7 +110,7 @@ export function CodingPlanUpgradeDialog({
         }),
       onRefreshError: (error) => {
         // 刷新失败不阻塞关闭：用户已付款成功，套餐会在下次自然刷新时更新。
-        logger.warn("[CodingPlanUpgradeDialog] 购买完成后刷新状态失败", {
+        logger.warn("[CodingPlanUpgradeDialog] Failed to refresh status after purchase", {
           providerId,
           productsProviderId,
           error,

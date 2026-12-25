@@ -401,9 +401,9 @@ export async function collectConversationShareWorkflowSnapshot(options: {
       ...(payload.run?.phases?.map((phase) => phase.name) ?? []),
       ...(payload.run?.actors.map((actor) => actor.name ?? actor.siteId) ?? []),
       ...payload.artifacts.map(
-        (artifact) => `${artifact.title}${artifact.unavailable ? " (未包含 / not included)" : ""}`,
+        (artifact) => `${artifact.title}${artifact.unavailable ? " (not included)" : ""}`,
       ),
-      ...(payload.unavailable ? ["Workflow snapshot unavailable / 工作流快照不可用"] : []),
+      ...(payload.unavailable ? ["Workflow snapshot unavailable"] : []),
     ].join("\n\n");
     const tail = tails.get(productTurnId) ?? [];
     tail.push({

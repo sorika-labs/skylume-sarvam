@@ -251,7 +251,7 @@ export class ProviderConfigResolver {
         providerIssues.push({
           code: "missing-template",
           path: [...providerPath, "templateId"],
-          message: `Provider Template 不存在: ${templateId}`,
+          message: `Provider Template does not exist: ${templateId}`,
         });
       }
       issues.push(...providerIssues);
@@ -339,7 +339,7 @@ export class ProviderConfigResolver {
             modelId,
           ]);
           if (!result.ok)
-            throw new Error(`Registry Model 完整性结果不一致: ${providerId}/${modelId}`);
+            throw new Error(`Inconsistent Registry Model integrity result: ${providerId}/${modelId}`);
           return Object.freeze({ modelId, config: result.config });
         });
       if (validModels.length === 0) continue;

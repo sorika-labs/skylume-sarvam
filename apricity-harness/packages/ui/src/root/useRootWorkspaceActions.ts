@@ -359,7 +359,7 @@ export function useRootWorkspaceActions({
                   project.id === projectId && project.hostId === "local" && !project.deleted,
               )
             ) {
-              logger.debug("[Root] 新任务不继承已删除的本地项目", { projectId });
+              logger.debug("[Root] New task will not inherit deleted local project", { projectId });
               projectId = undefined;
             }
           }
@@ -422,7 +422,7 @@ export function useRootWorkspaceActions({
         });
       } catch (error) {
         if (!isCurrent()) return;
-        logger.error("[Root] 准备新任务失败", error);
+        logger.error("[Root] Failed to prepare new task", error);
         if (typeof request === "object" && request.onError) request.onError(error);
         else {
           // 原因：原错误状态无人展示，目录移走后顶部新建和快捷键只会静默失败。
@@ -479,7 +479,7 @@ export function useRootWorkspaceActions({
           ? sessionActivity.runningAgentSessionCount
           : null;
     } catch (error) {
-      logger.warn("[Root] 查询桌面运行中会话数量失败，使用保守退出登录文案", { error });
+      logger.warn("[Root] Failed to query active desktop sessions, using conservative sign-out copy", { error });
     }
 
     const confirmed = await requestConfirmation({
@@ -602,7 +602,7 @@ export function useRootWorkspaceActions({
             cancelLabel: intl.formatMessage({ id: "workspace.wslUncPrompt.continuePath" }),
           });
           if (shouldOpenWslConnection) {
-            logger.info("[Root] 用户选择通过 WSL 远程连接打开 UNC 工作区", {
+            logger.info("[Root] User chose to open UNC workspace via WSL remote connection", {
               distro: wslUncWorkspace.distro,
               path,
             });
@@ -631,7 +631,7 @@ export function useRootWorkspaceActions({
           : { activated: false };
         if (!isCurrent()) return;
         if (result.activated) {
-          logger.info("[Root] 目录已在其他窗口打开，已激活该窗口对应 tab，跳过重复打开");
+          logger.info("[Root] Directory already open in another window, activated existing tab instead");
           return;
         }
 
@@ -641,7 +641,7 @@ export function useRootWorkspaceActions({
         // 即使命中已存在 tab，也必须清掉该 workspace 的 activeTaskId 并回到单 pane 草稿。
         startDraftInWorkspace(path, undefined, projectId ? { projectId } : undefined);
         setWorkspaceActionError(null);
-        logger.info("[Root] 已打开目录", { path, projectId });
+        logger.info("[Root] Opened directory", { path, projectId });
       } catch (err) {
         if (!isCurrent()) return;
         logger.error("[Root] handleSelectProject error:", err);
@@ -667,7 +667,7 @@ export function useRootWorkspaceActions({
       // 之前这里继续放开“打开工作区”，用户会被带进打开工作区中间页，
       // 但后续的新工作区/新会话链路并没有在 Web 远程控制模式里补齐，看起来就像页面一直卡住。
       // 这里直接拦掉入口，避免把用户带进半支持状态。
-      logger.info("[Root] 当前模式不支持打开其他工作区，已忽略请求");
+      logger.info("[Root] Opening another workspace is not supported in this mode, ignoring request");
       return;
     }
     setWorkspaceActionError(null);
@@ -689,7 +689,7 @@ export function useRootWorkspaceActions({
     // 不再进入中间页面；不支持系统目录选择的壳层由启动兜底负责创建默认 workspace。
     if (!supportsSettings) {
       void handleEnsureConversationWorkspace().catch((error) => {
-        logger.error("[Root] 创建对话 workspace 失败", { error });
+        logger.error("[Root] Failed to create conversation workspace", { error });
       });
       return;
     }
@@ -712,7 +712,7 @@ export function useRootWorkspaceActions({
 
   const handleOpenFolderFromWorkspaceMenu = useCallback(() => {
     if (!allowOpenWorkspace) {
-      logger.info("[Root] 当前模式不支持从空态菜单打开文件夹，已忽略请求");
+      logger.info("[Root] Opening a folder from the empty state is not supported in this mode, ignoring request");
       return;
     }
 
@@ -732,7 +732,7 @@ export function useRootWorkspaceActions({
 
     if (!supportsSettings) {
       void handleEnsureConversationWorkspace().catch((error) => {
-        logger.error("[Root] 从空态菜单创建对话 workspace 失败", { error });
+        logger.error("[Root] Failed to create conversation workspace from empty state", { error });
       });
       return;
     }

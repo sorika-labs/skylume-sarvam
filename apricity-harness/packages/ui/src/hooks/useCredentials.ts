@@ -100,7 +100,7 @@ export function useAuthToken() {
     async (token: string) => {
       const activeProvider = await oauthService.getActiveProvider();
       if (!activeProvider) {
-        throw new Error("当前没有 active provider，无法写入 auth token");
+        throw new Error("No active provider available to save auth token");
       }
       await credentialService.save(`oauth:${activeProvider}:access_token`, token);
     },

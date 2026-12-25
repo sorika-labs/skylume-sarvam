@@ -16,7 +16,7 @@ export async function refreshRootProviderState(
       "root-provider-state-refresh",
     );
   } catch (error) {
-    logger.error("[Root] 刷新 Provider Runtime 失败:", error);
+    logger.error("[Root] Failed to refresh Provider Runtime:", error);
   }
 }
 

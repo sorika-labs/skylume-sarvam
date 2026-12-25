@@ -87,7 +87,7 @@ function ResponsiveDocxEditorViewer({
       }
       // 调试说明：拖动 Preview Pane 时会按帧触发 ResizeObserver；高频尺寸轨迹只走 debug，
       // 生产构建不落盘，避免响应式布局把日志量放大到和 resize 事件同数量级。
-      logger.debug("[PreviewPane] DOCX 预览宽度已同步", {
+      logger.debug("[PreviewPane] DOCX preview width synced", {
         path: sourcePath,
         availableWidth: viewport.clientWidth,
         naturalWidth: content.offsetWidth,
@@ -173,7 +173,7 @@ export function PreviewPaneOfficeLegacyDocContent({
     if (!error) {
       return;
     }
-    logger.error("[PreviewPane] DOCX 文件解析失败", {
+    logger.error("[PreviewPane] DOCX file parse failed", {
       path: sourcePath,
       error: error.message,
     });

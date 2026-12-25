@@ -217,7 +217,7 @@ export function OpenSplitButton({
       setEditorsLoaded(true);
     } catch (error) {
       if (request !== editorRequest.current) return;
-      logger.warn("[OpenSplitButton] 获取第三方打开方式失败", {
+      logger.warn("[OpenSplitButton] Failed to list external open handlers", {
         path: target.path,
         error: error instanceof Error ? error.message : String(error),
       });
@@ -312,7 +312,7 @@ export function OpenSplitButton({
         if (!result.success) throw new Error(result.error ?? "unknown-error");
       })
       .catch((error: unknown) => {
-        logger.warn("[OpenSplitButton] 第三方 App 打开文件失败", {
+        logger.warn("[OpenSplitButton] Failed to open file in external app", {
           editorId: editor.id,
           path: target.path,
           error: error instanceof Error ? error.message : String(error),
@@ -329,7 +329,7 @@ export function OpenSplitButton({
 
     const localPath = target.localPath;
     const reportFailure = (error: unknown) => {
-      logger.warn("[OpenSplitButton] 浏览器打开本地文件失败", {
+      logger.warn("[OpenSplitButton] Failed to open local file in browser", {
         path: localPath,
         error: error instanceof Error ? error.message : String(error),
       });

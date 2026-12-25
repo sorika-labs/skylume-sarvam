@@ -52,7 +52,7 @@ export function HumanBrowserView(props: HumanBrowserViewProps): React.JSX.Elemen
     void updateRef
       .current({ embeddedBrowserViewportPreference: clonePreference(preference) })
       .catch((error) => {
-        logger.warn("[browser] 保存人类浏览器显示偏好失败", {
+        logger.warn("[browser] Failed to save human browser display preference", {
           error: error instanceof Error ? error.message : String(error),
         });
       });

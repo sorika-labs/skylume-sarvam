@@ -203,7 +203,7 @@ export class PendingCommandRegistry {
           this.commit();
         })
         .catch((error) => {
-          logger.warn("[v4-interaction] 未能确定项目归属，跳过权限偏好记录", {
+          logger.warn("[v4-interaction] Unable to determine project scope, skipping permission preference record", {
             commandId: envelope.commandId,
             error,
           });

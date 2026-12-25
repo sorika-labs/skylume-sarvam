@@ -58,13 +58,13 @@ export function useOAuth() {
         if (!isCurrent()) return;
         // 账号读取失败不代表渠道不可用；保留已取得的元数据，只清空本地账号投影。
         // 不在 UI 清理或重建凭据，避免把整库损坏、IO 故障当作可恢复的单条密文。
-        logger.warn("[useOAuth] 加载 active provider 失败，保留登录渠道:", err);
+        logger.warn("[useOAuth] Failed to load active provider, keeping sign-in channel:", err);
         setActiveProvider(null);
         setActiveProviderReadFailed(true);
       }
     } catch (err) {
       if (!isCurrent()) return;
-      logger.error("[useOAuth] 加载 provider 列表失败:", err);
+      logger.error("[useOAuth] Failed to load provider list:", err);
       setProviders([]);
       setActiveProvider(null);
       // 渠道列表失败时 activeProvider 也没读到，同样不是「确认未登录」。
@@ -120,7 +120,7 @@ export function useOAuth() {
           "useOAuth",
         );
 
-        logger.info("[useOAuth] OAuth 流程已启动，等待浏览器回调", {
+        logger.info("[useOAuth] OAuth flow started, awaiting browser callback", {
           provider: startedProvider,
           purpose: options.purpose ?? "app-login",
         });
@@ -129,7 +129,7 @@ export function useOAuth() {
         if (loginAttemptRef.current !== loginAttempt) {
           return;
         }
-        logger.error("[useOAuth] 启动 OAuth 失败:", err);
+        logger.error("[useOAuth] Failed to start OAuth:", err);
         reportOAuthLoginResult(platform, { result: "failed", reason: "start_failed" }, "useOAuth");
         setOAuthPollingActive(false);
         setStatus("error");

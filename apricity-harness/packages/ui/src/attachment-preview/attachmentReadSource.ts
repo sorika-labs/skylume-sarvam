@@ -270,7 +270,7 @@ export function withAttachmentReadErrors(
         return result;
       } catch (error) {
         if (options.signal.aborted) throw error;
-        logger.warn("[attachment-preview] 读取附件失败", {
+        logger.warn("[attachment-preview] Failed to read attachment", {
           ...options.logContext,
           operation,
           error: error instanceof Error ? error.message : String(error),

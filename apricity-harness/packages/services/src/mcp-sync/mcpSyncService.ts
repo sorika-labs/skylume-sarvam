@@ -439,7 +439,7 @@ async function readServerMapWithLegacyMigration(
     const next = writeServerMapToJson(parsed, configKeyName, migration.servers);
     await writeTextAtomic(filePath, `${JSON.stringify(next, null, 2)}\n`);
   } catch (error) {
-    logger.warn(undefined, "历史 enable 迁移写回失败，继续使用内存结果", {
+    logger.warn(undefined, "Failed to write back legacy enable migration; continuing with in-memory result", {
       filePath,
       error: formatErrorMessage(error),
     });
@@ -648,7 +648,7 @@ async function readJsonObject(filePath: string): Promise<Record<string, unknown>
     if (isErrnoException(error) && error.code === "ENOENT") {
       return null;
     }
-    throw new Error(`无法读取 MCP 配置文件 ${filePath}: ${formatErrorMessage(error)}`);
+    throw new Error(`Failed to read MCP config file ${filePath}: ${formatErrorMessage(error)}`);
   }
 
   let parsed: unknown;
@@ -657,10 +657,10 @@ async function readJsonObject(filePath: string): Promise<Record<string, unknown>
   } catch (error) {
     // 远端 MCP 导入必须先确认现有 config.json 可读可合并；
     // JSON 损坏时如果当作空对象继续写，会静默覆盖 provider、MCP 和 secret 配置。
-    throw new Error(`无法解析 MCP 配置文件 ${filePath}: ${formatErrorMessage(error)}`);
+    throw new Error(`Failed to parse MCP config file ${filePath}: ${formatErrorMessage(error)}`);
   }
   if (!isRecord(parsed)) {
-    throw new Error(`MCP 配置文件 ${filePath} 必须是 JSON 对象`);
+    throw new Error(`MCP config file ${filePath} must be a JSON object`);
   }
   return parsed;
 }

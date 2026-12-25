@@ -102,7 +102,7 @@ export async function testModelConnectivity(
       }
     },
   );
-  if (!finished) throw new Error("模型连通性测试流在 finish 事件前结束");
+  if (!finished) throw new Error("Model connectivity test stream ended before finish event");
 }
 
 export async function generateWorkspaceText(
@@ -278,5 +278,5 @@ async function generateWorkspaceTextImpl(
 function assertWorkspaceModelInput(input: WorkspaceGenerateTextInput): void {
   if (input.messages && input.messages.length > 0) return;
   if (input.prompt?.trim()) return;
-  throw new Error("模型文本生成 prompt 或 messages 不能为空");
+  throw new Error("Model text generation prompt or messages must not be empty");
 }

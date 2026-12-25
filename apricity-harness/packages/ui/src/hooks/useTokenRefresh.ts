@@ -15,10 +15,10 @@ export function useTokenRefresh() {
   const tryRefresh = useCallback(async (): Promise<boolean> => {
     try {
       await oauthService.refreshToken();
-      logger.info("[useTokenRefresh] token 刷新成功");
+      logger.info("[useTokenRefresh] Token refreshed successfully");
       return true;
     } catch (err) {
-      logger.error("[useTokenRefresh] token 刷新失败:", err);
+      logger.error("[useTokenRefresh] Token refresh failed:", err);
       return false;
     }
   }, [oauthService]);

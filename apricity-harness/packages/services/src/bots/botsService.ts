@@ -447,7 +447,7 @@ function normalizeText(value: string): string {
 }
 
 function getReplyGranularityOptions(locale: Locale | undefined, provider?: BotProvider) {
-  const messageLocale = locale === "en-US" ? "en-US" : "zh-CN";
+  const messageLocale = locale === "zh-CN" ? "zh-CN" : "en-US";
   const supportedIds = provider ? new Set(getSupportedBotReplyGranularities(provider)) : null;
   return BOT_REPLY_GRANULARITY_OPTIONS.filter(
     (option) => !supportedIds || supportedIds.has(option.id),
@@ -2026,7 +2026,7 @@ export function createBotsService(
       if (!resolved) {
         if (isGroup) throw new Error("attachment download failed");
         fileLines.push(
-          `附件：${rawAttachment.filename} (${rawAttachment.mimeType}, ${formatAttachmentSize(rawAttachment.sizeBytes)})，未能下载。`,
+          `Attachment: ${rawAttachment.filename} (${rawAttachment.mimeType}, ${formatAttachmentSize(rawAttachment.sizeBytes)}) could not be downloaded.`,
         );
         continue;
       }
@@ -2064,12 +2064,12 @@ export function createBotsService(
         // 下游 agent 可能把内部临时 URL 再 curl 到 /tmp，导致重复下载、额外权限请求和模型安全拦截。
         // 因此同时把本地缓存路径写进 prompt，明确后续工具操作只能围绕本地文件进行。
         fileLines.push(
-          `附件：${cached.filename} (${cached.mimeType}, ${formatAttachmentSize(cached.sizeBytes)})，已作为${cached.kind === "image" ? "图片" : "音频"}输入提供，并保存到：${cached.localPath}。如需读取附件，请直接使用这个本地路径，不要下载或访问临时/远程 URL。`,
+          `Attachment: ${cached.filename} (${cached.mimeType}, ${formatAttachmentSize(cached.sizeBytes)}), provided as ${cached.kind === "image" ? "image" : "audio"} input and saved to: ${cached.localPath}. Use this local path directly when reading the attachment; do not download or access temporary/remote URLs.`,
         );
         continue;
       }
       fileLines.push(
-        `附件：${cached.filename} (${cached.mimeType}, ${formatAttachmentSize(cached.sizeBytes)})，已保存到：${cached.localPath}`,
+        `Attachment: ${cached.filename} (${cached.mimeType}, ${formatAttachmentSize(cached.sizeBytes)}), saved to: ${cached.localPath}`,
       );
     }
     const trimmed = message.text.trim();
@@ -2148,7 +2148,7 @@ export function createBotsService(
     // 否则 /root 这类远端路径会在 macOS/Windows 本地 host 创建任务，模型和文件系统都错位。
     throw new BotAdminRequiredError(
       "remote",
-      `当前远端项目 ${context.workspacePath} runtime 不可用，请发送 **/重连** 后重试。`,
+      `The runtime for remote project ${context.workspacePath} is unavailable. Send **/reconnect** and try again.`,
     );
   }
 
@@ -2164,7 +2164,7 @@ export function createBotsService(
     if (service) return service;
     throw new BotAdminRequiredError(
       "remote",
-      `当前远端项目 ${context.workspacePath} runtime 不可用，请发送 **/重连** 后重试。`,
+      `The runtime for remote project ${context.workspacePath} is unavailable. Send **/reconnect** and try again.`,
     );
   }
 
@@ -7798,7 +7798,7 @@ export function createBotsService(
         !submissionModelSelection ||
         (draftOptions.modelSelection && selectionView?.selectionIssue)
       ) {
-        throw new BotAdminRequiredError("model", "Bot 无法从目标 Host 解析 Submission 模型");
+        throw new BotAdminRequiredError("model", "Bot could not resolve the Submission model from the target Host");
       }
       const submissionDraftOptions: BotDraftOptions = {
         ...draftOptions,
@@ -8861,7 +8861,7 @@ export function createBotsService(
                 workspaceIdentity: workspace.workspaceIdentity,
               }))
             ) {
-              return [createOutbound(actor, "原话题任务仍在执行，请结束后重新接入话题。")];
+              return [createOutbound(actor, "The original topic task is still running. Please reconnect to the topic after it finishes.")];
             }
           }
         }

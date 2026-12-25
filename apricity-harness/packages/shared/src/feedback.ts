@@ -200,10 +200,10 @@ export const FEEDBACK_TICKET_MODULES: FeedbackTicketModule[] = [
 ];
 
 export const FEEDBACK_TICKET_TYPES: { value: FeedbackTicketType; label: string }[] = [
-  { value: "bug", label: "Bug 反馈" },
-  { value: "usage", label: "使用问题" },
-  { value: "feature", label: "功能建议" },
-  { value: "performance", label: "性能问题" },
+  { value: "bug", label: "Bug Report" },
+  { value: "usage", label: "Usage Question" },
+  { value: "feature", label: "Feature Request" },
+  { value: "performance", label: "Performance Issue" },
 ];
 
 export const FEEDBACK_TICKET_SEVERITIES: FeedbackTicketSeverity[] = ["P1-高", "P2-中", "P3-低"];
@@ -219,4 +219,4 @@ export const FEEDBACK_TICKET_FRAMEWORK_OPTIONS: {
 export const FEEDBACK_TICKET_FRAMEWORKS: {
   value: FeedbackTicketFrameworkSelectValue;
   label: string;
-}[] = [{ value: FEEDBACK_FRAMEWORK_NONE, label: "未指定" }, ...FEEDBACK_TICKET_FRAMEWORK_OPTIONS];
+}[] = [{ value: FEEDBACK_FRAMEWORK_NONE, label: "Unspecified" }, ...FEEDBACK_TICKET_FRAMEWORK_OPTIONS];

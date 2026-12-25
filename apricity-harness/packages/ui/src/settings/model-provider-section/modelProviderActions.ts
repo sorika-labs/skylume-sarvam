@@ -18,7 +18,7 @@ export async function confirmAndDeleteModelProvider({
     return;
   }
 
-  logger.info("[ModelProviderSection] 请求删除自定义模型供应商", {
+  logger.info("[ModelProviderSection] Requested deletion of custom model provider", {
     providerId: provider.providerId,
     providerName: getProviderFormLabel(provider),
   });
@@ -38,7 +38,7 @@ export async function confirmAndDeleteModelProvider({
     cancelLabel: intl.formatMessage({ id: "common.cancel" }),
   });
   if (!confirmed) {
-    logger.info("[ModelProviderSection] 用户取消删除自定义模型供应商", {
+    logger.info("[ModelProviderSection] User canceled deletion of custom model provider", {
       providerId: provider.providerId,
       providerName: getProviderFormLabel(provider),
     });
@@ -48,7 +48,7 @@ export async function confirmAndDeleteModelProvider({
   try {
     await deleteProvider(provider.providerId);
   } catch (error) {
-    logger.error("[ModelProviderSection] 删除模型供应商失败", error);
+    logger.error("[ModelProviderSection] Failed to delete model provider", error);
   }
 }
 

@@ -106,7 +106,7 @@ export function useIndexedTaskMeta({
         if (!disposed && request === serial) setIndexed({ service, targetKey, meta });
       } catch (error) {
         if (!disposed && request === serial)
-          logger.warn("[active-task-meta] 读取 Host 任务元数据失败", { ...target, error });
+          logger.warn("[active-task-meta] Failed to read host task metadata", { ...target, error });
       }
     };
     // 先订阅再查询，避免读取与订阅之间漏掉重命名/归档；同目标的迟到结果也不能覆盖新结果。

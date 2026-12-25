@@ -59,7 +59,7 @@ export function parseModelPickerValue(value: string): ModelSelection {
   const normalized = value.trim();
   const providerSeparatorIndex = normalized.indexOf("/");
   if (providerSeparatorIndex <= 0) {
-    throw new Error(`模型选择缺少 Provider: ${normalized}`);
+    throw new Error(`Model selection is missing Provider: ${normalized}`);
   }
   const providerId = normalized.slice(0, providerSeparatorIndex);
   const rawModelId = normalized.slice(providerSeparatorIndex + 1);

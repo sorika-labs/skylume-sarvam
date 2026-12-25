@@ -94,13 +94,13 @@ for (const r of installed.values()) r.bucket = classify(r.license);
 
 // ---------- 构建工具许可标识复核（不是二进制发行义务豁免） ----------
 const WEAK_ALLOW = [
-  [/^lightningcss/, "当前仅构建依赖；进入生产图时需重新核对 MPL 源码提供义务"],
+  [/^lightningcss/, "Build-only dependency; re-verify MPL source obligations before entering production graph"],
   // react-scan 开发依赖链。license 字段为 SEE LICENSE IN LICENSE，包内实际为 Modified MIT：
   // 在 MIT 基础上附加“禁止用作 ML 训练数据”“禁止转卖为付费托管服务”两条用途限制。
   // 当前仅在本地/CI 作为开发态诊断工具运行，不随产品分发、不落入受限用途；进入生产图时需重新评审。
   [
     /react-doctor$/,
-    "仅开发态 react-scan 诊断工具；Modified MIT 的用途限制不影响内部使用，不随产品分发",
+    "Dev-only react-scan diagnostic tool; Modified MIT usage restrictions do not affect internal use and it is not distributed",
   ],
 ];
 // ---------- 生产依赖的逐项复核结论：按包名登记并绑定许可类别，许可变化后重新阻断 ----------
@@ -108,12 +108,12 @@ const PROD_REVIEWED = [
   [
     /^@img\/sharp-(libvips-|win32-)/,
     "yellow-lgpl",
-    "libvips 以独立、可替换的共享库随 sharp 分发，仅真实 Computer Use 截图使用；声明附 LGPL-3.0 原文",
+    "libvips is distributed with sharp as a separate, replaceable shared library for real Computer Use screenshots; LGPL-3.0 text included in notices",
   ],
   [
     /^elkjs$/,
     "yellow-weak",
-    "仅内部开发文档站 apps/dev-docs 使用，不随产品分发、不部署；按 EPL-2.0 使用",
+    "Internal dev docs site apps/dev-docs only; not distributed or deployed; used under EPL-2.0",
   ],
 ];
 function weakAllowReason(r) {
@@ -137,11 +137,11 @@ if (command === "check") {
     bad.push(r);
   }
   if (bad.length) {
-    console.error(`✗ license 检查失败：${bad.length} 个包超出 allowlist：`);
+    console.error(`✗ License check failed: ${bad.length} package(s) outside allowlist:`);
     for (const r of bad.sort((a, b) => a.name.localeCompare(b.name)))
       console.error(`  [${r.bucket}] ${r.name}@${r.version} → ${r.license}`);
     console.error(
-      "\n处置：替换依赖，或在 scripts/licenses.mjs 的 WEAK_ALLOW（构建依赖）/ PROD_REVIEWED（生产依赖）登记人工复核结论。",
+      "\nAction: replace the dependency, or record a manual review in WEAK_ALLOW (build deps) / PROD_REVIEWED (prod deps) in scripts/licenses.mjs.",
     );
     process.exit(1);
   }
@@ -151,13 +151,13 @@ if (command === "check") {
       .reviewRequired ?? [];
   if (reviewRequired.length)
     console.warn(
-      `待补齐/核验材料 ${reviewRequired.length} 项；发布前运行 node scripts/licenses.mjs check --strict，不得将基础检查通过视为合规完成。`,
+      `${reviewRequired.length} item(s) pending notice/verification materials; run node scripts/licenses.mjs check --strict before release — passing the basic check is not compliance completion.`,
     );
   const n = installed.size;
   console.log(
-    `✓ 许可标识与声明新鲜度检查通过：${n} 个实装包（构建依赖复核 ${[...installed.values()].filter((r) => r.bucket.startsWith("yellow")).length} 项）；材料限制见 third-party/README.md`,
+    `✓ License identifiers and notice freshness check passed: ${n} installed package(s) (${[...installed.values()].filter((r) => r.bucket.startsWith("yellow")).length} build-dep review item(s)); see third-party/README.md for limitations`,
   );
 } else {
-  console.error("用法: node scripts/licenses.mjs [notices|check]");
+  console.error("Usage: node scripts/licenses.mjs [notices|check]");
   process.exit(2);
 }

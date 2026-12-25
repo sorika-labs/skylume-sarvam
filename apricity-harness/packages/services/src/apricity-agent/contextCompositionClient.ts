@@ -106,7 +106,7 @@ export function createContextCompositionClient(
         const parsed = v4ConversationContextCompositionChangedSchema.safeParse(message.params);
         if (parsed.success) emitterFor(changedEmitters, workspace).fire(parsed.data);
         // 每次变更一条，按消息流同数量级，只记 debug。
-        else deps.logger.debug(undefined, "丢弃无效 context 组成变更通知");
+        else deps.logger.debug(undefined, "Dropping invalid context composition change notification");
         return true;
       }
       if (message.method === V4_NOTIFICATIONS.modelRequestMetrics) {
@@ -114,7 +114,7 @@ export function createContextCompositionClient(
         if (parsed.success) {
           deps.onModelRequestMetrics?.(workspace, parsed.data);
           emitterFor(metricsEmitters, workspace).fire(parsed.data);
-        } else deps.logger.debug(undefined, "丢弃无效模型请求指标");
+        } else deps.logger.debug(undefined, "Dropping invalid model request metric");
         return true;
       }
       return false;

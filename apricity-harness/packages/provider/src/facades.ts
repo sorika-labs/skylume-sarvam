@@ -436,7 +436,7 @@ export class ProviderSettingsFacade {
     const provider = snapshot.resolution.resolvedProviders.find(
       (item) => item.providerId === providerId,
     );
-    if (!provider) throw new Error(`Provider 不存在: ${providerId}`);
+    if (!provider) throw new Error(`Provider does not exist: ${providerId}`);
     // 配置成员与可执行模型不是同一名单：禁用、无权益和不完整模型仍可编辑。
     // Account 的空/替换名单也必须原样使用，不能再与静态 Built-in 取并集。
     return Object.freeze({
@@ -456,7 +456,7 @@ export class ProviderSettingsFacade {
     reason: string,
     operation: (target: ProviderSettingsMutationTarget) => Promise<unknown>,
   ): Promise<ProviderSettingsView> {
-    if (!this.#mutations) throw new Error("ProviderSettingsFacade 未配置写入目标");
+    if (!this.#mutations) throw new Error("ProviderSettingsFacade has no write target configured");
     await operation(this.#mutations);
     await this.#mutations.refresh(`settings:${reason}`);
     return this.getView();
@@ -488,7 +488,7 @@ export class ProviderSettingsFacade {
     reason: string,
     operation: (target: ProviderSettingsMutationTarget) => Promise<TResult>,
   ): Promise<{ readonly result: TResult; readonly view: ProviderSettingsView }> {
-    if (!this.#mutations) throw new Error("ProviderSettingsFacade 未配置写入目标");
+    if (!this.#mutations) throw new Error("ProviderSettingsFacade has no write target configured");
     const result = await operation(this.#mutations);
     await this.#mutations.refresh(`settings:${reason}`);
     return { result, view: this.getView() };
@@ -589,7 +589,7 @@ export function projectModelSelectionProviderView(
 
 function requireSnapshot(source: ProviderRegistryFacadeSource): ProviderRegistryServiceSnapshot {
   const snapshot = source.getSnapshot();
-  if (!snapshot) throw new Error("ProviderRegistryService 尚未 start()");
+  if (!snapshot) throw new Error("ProviderRegistryService has not been started with start()");
   return snapshot;
 }
 
@@ -598,7 +598,7 @@ function requireEffectiveProvider(
   providerId: ProviderId,
 ): ProviderConfigRule {
   const provider = snapshot.resolution.effectiveProviders.getRule(providerId);
-  if (!provider) throw new Error(`Provider 不存在: ${providerId}`);
+  if (!provider) throw new Error(`Provider does not exist: ${providerId}`);
   return provider;
 }
 

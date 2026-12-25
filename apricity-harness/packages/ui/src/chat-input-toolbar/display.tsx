@@ -419,7 +419,7 @@ export function ConfigSelect({
       onValueChange={(value) => {
         // 见 isConfigSelectValueInOptions：值域外的回调来自 Radix 内部竞争，不是用户选择。
         if (!isConfigSelectValueInOptions(option, value)) {
-          logger.warn("[ConfigSelect] 忽略值域外的选择回调", {
+          logger.warn("[ConfigSelect] Ignoring out-of-range selection callback", {
             category: option.category,
             value,
           });

@@ -88,7 +88,7 @@ export const useWorkflowRunSavedStore = create<WorkflowRunSavedStoreState>((set,
         if (get().generation !== issuedAt) return;
         const unsupported = extractErrorCode(error) === METHOD_NOT_FOUND;
         if (!unsupported) {
-          logger.warn("[workflowRunSavedStore] 查询这次 run 的已保存工作流失败", {
+          logger.warn("[workflowRunSavedStore] Failed to query saved workflows for this run", {
             error: error instanceof Error ? error.message : String(error),
           });
         }

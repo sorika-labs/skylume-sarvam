@@ -62,7 +62,7 @@ export function useCodingPlanEntryPlanList(): CodingPlanEntryInventory {
               return { identity: null, products: null };
             return { identity, products: result.productList };
           } catch (error) {
-            logger.warn("[purchaseTelemetry] 读取团队套餐失败", { family, error });
+            logger.warn("[purchaseTelemetry] Failed to load team plans", { family, error });
             return { identity, products: null };
           }
         }),
@@ -126,7 +126,7 @@ export function useCodingPlanEntryPlanList(): CodingPlanEntryInventory {
   const status =
     state.status === "error" ? "error" : pending ? "loading" : failed ? "error" : "ready";
   useEffect(() => {
-    logger.debug("[purchaseTelemetry] 套餐入口查询状态", {
+    logger.debug("[purchaseTelemetry] Plan entry query state", {
       status,
       configuredSources: required.length,
       generation,

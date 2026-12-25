@@ -834,7 +834,7 @@ export function SessionPane({
         next.snapshot?.control.phase === "completedSuccess";
       previous = next;
       if (completed) {
-        logger.debug("[v4-pane] 整轮成功完成，刷新 Git", { sessionId, workspacePath });
+        logger.debug("[v4-pane] Turn completed successfully, refreshing Git", { sessionId, workspacePath });
         onRefreshGit();
       }
     });
@@ -1228,7 +1228,7 @@ export function SessionPane({
         // Bug 根因：手机 Plan 回执 ACK 与 replayable 清场分属两条异步路径；清场帧
         // 丢失时旧 interaction 会永久驻留。只在 grace 后仍读到权威 pending 时复用
         // 既有 same-sub recovery，不本地隐藏弹窗，也不影响 desktop continuous。
-        logger.warn("[v4-pane] 手机 Plan ACK 后 pending 未收口，触发权威恢复", {
+        logger.warn("[v4-pane] Pending state did not settle after mobile Plan ACK, triggering authoritative recovery", {
           interactionId,
           sessionId,
           workspaceKey: workspaceIdentity?.trim() || workspacePath,
@@ -1337,7 +1337,7 @@ export function SessionPane({
         })
         .catch((error) => {
           releaseHighspeedCardInvalidation(failureKey);
-          logger.warn("[highspeed] 作废失败的加速卡失败", {
+          logger.warn("[highspeed] Failed to invalidate unsuccessful speed card", {
             cardId,
             error: error instanceof Error ? error.message : String(error),
             sessionId,
@@ -1426,7 +1426,7 @@ export function SessionPane({
       .catch((error) => {
         if (disposed) return;
         setActiveHighspeedCard(null);
-        logger.warn("[highspeed] 读取卡片状态失败，输入框按普通状态展示", {
+        logger.warn("[highspeed] Failed to load speed card status, falling back to normal composer state", {
           error: error instanceof Error ? error.message : String(error),
           sessionId,
         });
@@ -1529,13 +1529,13 @@ export function SessionPane({
       const header = findTurnHeaderBySourceCommandId(partition, record.sourceCommandId);
       // 诊断（debug，随 snapshot 高频触发）：完成态统计迟迟收不了口时，日志直接点名卡在哪。
       if (!header) {
-        logger.debug("[highspeed] turn 统计未完成：rows.window 中缺少 turnHeader", {
+        logger.debug("[highspeed] Turn stats incomplete: turnHeader missing from rows.window", {
           sourceCommandId: record.sourceCommandId,
         });
         continue;
       }
       if (!terminalStates.has(header.state) || header.outputTokens === undefined) {
-        logger.debug("[highspeed] turn 统计未完成：turnHeader 非终态或无 outputTokens", {
+        logger.debug("[highspeed] Turn stats incomplete: turnHeader not terminal or missing outputTokens", {
           sourceCommandId: record.sourceCommandId,
           state: header.state,
           hasOutputTokens: header.outputTokens !== undefined,
@@ -1566,7 +1566,7 @@ export function SessionPane({
       const attempt = claimHighspeedHealthyAttempt(card.cardId, card.allTurnsCompleted);
       if (!attempt) {
         // 诊断（debug）：每卡到期一次 + 完成后补查一次，机会用尽仍无 TPS 时分享链路必然停摆。
-        logger.debug("[highspeed] 卡级 healthy 查询机会已用尽，仍无有效 TPS", {
+        logger.debug("[highspeed] Exhausted card-level healthy check attempts with no valid TPS", {
           cardId: card.cardId,
           allTurnsCompleted: card.allTurnsCompleted,
         });
@@ -1580,7 +1580,7 @@ export function SessionPane({
             return;
           }
           if (usage.completionTokens <= 0 || usage.durationSeconds <= 0) {
-            logger.warn("[highspeed] 卡级 healthy 未返回有效 TPS，本轮完成后再补查", {
+            logger.warn("[highspeed] Card-level healthy check returned no valid TPS, will recheck after this turn", {
               cardId: card.cardId,
               completionTokens: usage.completionTokens,
               durationSeconds: usage.durationSeconds,
@@ -1590,7 +1590,7 @@ export function SessionPane({
           setHighspeedCardTps(card.cardId, usage.completionTokens / usage.durationSeconds);
         })
         .catch((error) => {
-          logger.warn("[highspeed] 卡级 healthy 查询失败，本轮完成后再补查", {
+          logger.warn("[highspeed] Card-level healthy check failed, will recheck after this turn", {
             cardId: card.cardId,
             error: error instanceof Error ? error.message : String(error),
           });
@@ -1608,7 +1608,7 @@ export function SessionPane({
         const highspeedTps = getHighspeedCardTps(record.card.cardId);
         // 诊断（debug）：持久化前置条件缺失会让该轮永远停在等待队列里，静默跳过无法定位。
         if (!userRow || !userRow.entityId || !regularTps || !highspeedTps) {
-          logger.debug("[highspeed] 完成态持久化前置缺失，本轮暂不派发", {
+          logger.debug("[highspeed] Completion persistence prerequisite missing, deferring dispatch this turn", {
             sourceCommandId: record.sourceCommandId,
             userRowInWindow: userRow !== undefined && userRow !== null,
             hasEntityId: Boolean(userRow?.entityId),
@@ -1649,7 +1649,7 @@ export function SessionPane({
         )
           .then((ack) => {
             if (ack.status !== "accepted" && ack.status !== "duplicate") {
-              logger.warn("[highspeed] 完成态统计持久化被拒绝", {
+              logger.warn("[highspeed] Completion stats persistence rejected", {
                 reasonCode: ack.reasonCode,
                 sourceCommandId: record.sourceCommandId,
                 status: ack.status,
@@ -1660,7 +1660,7 @@ export function SessionPane({
             metricsPersisted = true;
           })
           .catch((error) => {
-            logger.warn("[highspeed] 完成态统计持久化失败", {
+            logger.warn("[highspeed] Completion stats persistence failed", {
               error: error instanceof Error ? error.message : String(error),
               sourceCommandId: record.sourceCommandId,
             });
@@ -1693,7 +1693,7 @@ export function SessionPane({
     for (const cardId of listHighspeedCardsAwaitingAutoShare(sessionId, autoShareNow)) {
       const blockers = collectHighspeedCardShareBlockers(cardId);
       if (blockers.length > 0) {
-        logger.debug("[highspeed] 卡已到期但未进入自动分享，阻塞原因", {
+        logger.debug("[highspeed] Card expired without auto-sharing, blocked reason", {
           cardId,
           blockers,
         });
@@ -2239,7 +2239,7 @@ export function SessionPane({
                   cancelGroupReveal?.();
                   // 会话已创建；组织失败不能向发送层抛错，否则会诱导用户再发一次。
                   // 重试闭包只持有这次创建的地址和 placement，绝不调用 createSession。
-                  logger.error("[task-groups] 新任务归属提交失败", cause);
+                  logger.error("[task-groups] Failed to commit new task group assignment", cause);
                   toast(intl.formatMessage({ id: "taskGroup.failed" }), {
                     durationMs: 0,
                     actionLabel: intl.formatMessage({ id: "taskGroup.retryPlacement" }),
@@ -3032,7 +3032,7 @@ export function SessionPane({
             (ack.status !== "accepted" && ack.status !== "duplicate") ||
             ack.result?.type !== "createSelectionSideSession"
           ) {
-            throw new Error(ack.reasonCode ?? "createSelectionSideSession 被拒绝");
+            throw new Error(ack.reasonCode ?? "createSelectionSideSession rejected");
           }
           return ack.result.sessionId;
         });
@@ -3052,7 +3052,7 @@ export function SessionPane({
           });
         }
       } catch (error) {
-        logger.warn("[v4-pane] 创建框选副屏会话失败", {
+        logger.warn("[v4-pane] Failed to create selection side-pane session", {
           error: error instanceof Error ? error.message : String(error),
           parentSessionId: sessionId,
           workspaceKey,
@@ -3101,7 +3101,7 @@ export function SessionPane({
           (ack.status !== "accepted" && ack.status !== "duplicate") ||
           ack.result?.type !== "createSelectionSideSession"
         ) {
-          throw new Error(ack.reasonCode ?? "createSelectionSideSession 被拒绝");
+          throw new Error(ack.reasonCode ?? "createSelectionSideSession rejected");
         }
         return ack.result.sessionId;
       });
@@ -3260,7 +3260,7 @@ export function SessionPane({
       void dispatchCommand("cancelBackgroundWork", { workId }, sessionId).then((ack) => {
         if (ack.status !== "accepted" && ack.status !== "noop") {
           logger.warn(
-            `[v4-pane] cancelBackgroundWork 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`,
+            `[v4-pane] cancelBackgroundWork rejected: ${ack.status} ${ack.reasonCode ?? ""}`,
           );
         }
       });
@@ -3313,7 +3313,7 @@ export function SessionPane({
           pendingSubagentStopsRef.current = next;
           setPendingSubagentStops(next);
         }
-        logger.warn("[v4-pane] stopSubagent 失败", { ...control, sessionId, reason });
+        logger.warn("[v4-pane] stopSubagent failed", { ...control, sessionId, reason });
         if (sessionIdRef.current === sessionId) {
           toast(intl.formatMessage({ id: "chat.summaryPanel.stopSubagentFailed" }));
         }
@@ -3344,7 +3344,7 @@ export function SessionPane({
         sessionId,
       ).then((ack) => {
         if (ack.status !== "accepted" && ack.status !== "noop") {
-          logger.warn(`[v4-pane] resumeWorkflowRun 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+          logger.warn(`[v4-pane] resumeWorkflowRun rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
         }
       });
     },
@@ -3699,7 +3699,7 @@ export function SessionPane({
         workspaceIdentity?.trim() || workspacePath,
       )
       .catch((error) => {
-        logger.warn("[v4-composer] 首发结果恢复查询失败，保留草稿身份", error);
+        logger.warn("[v4-composer] First-send recovery lookup failed, keeping draft identity", error);
       });
     return () => {
       current = false;
@@ -3813,7 +3813,7 @@ export function SessionPane({
   // 预热会话订阅失败（CLI 重启内存会话消失等）→ 丢弃旧 binding，下一次发送由 owner 重试。
   useEffect(() => {
     if (sessionId === null && prewarmBinding && state.status === "error") {
-      logger.warn("[v4-draft-prewarm] 预热会话订阅失败，丢弃旧 binding", {
+      logger.warn("[v4-draft-prewarm] Failed to subscribe to prewarmed session, discarding stale binding", {
         prewarmSessionId: prewarmBinding.sessionId,
         lastError: state.lastError ?? null,
       });
@@ -3885,16 +3885,16 @@ export function SessionPane({
           withBaseRevision = true;
           break;
         case "emptyGoal":
-          logger.warn("[v4-pane] /goal 需要目标文本");
+          logger.warn("[v4-pane] /goal requires goal text");
           return true;
         case "unsupportedGoal":
-          logger.warn(`[v4-pane] 暂不支持 /goal ${command.action}`);
+          logger.warn(`[v4-pane] /goal ${command.action} is not supported yet`);
           return true;
         default:
           return false;
       }
       if (withBaseRevision && baseRevision === undefined) {
-        logger.warn(`[v4-pane] slash ${command.kind} 缺少 baseRevision`);
+        logger.warn(`[v4-pane] slash ${command.kind} missing baseRevision`);
         return true;
       }
       const ack = await dispatchCommand(
@@ -3909,7 +3909,7 @@ export function SessionPane({
       }
       if (ack.status !== "accepted" && ack.status !== "noop") {
         logger.warn(
-          `[v4-pane] slash ${command.kind} 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`,
+          `[v4-pane] slash ${command.kind} rejected: ${ack.status} ${ack.reasonCode ?? ""}`,
         );
         if (command.kind === "compact" && ack.reasonCode === "compactOperationLock") {
           toast(intl.formatMessage({ id: "chat.compact.duplicateBlocked" }));
@@ -4003,14 +4003,14 @@ export function SessionPane({
               },
               elapsedMs: Date.now() - sendStartedAt,
               onError: (error) =>
-                logger.warn("[highspeed] 读取普通 Decode TPS 失败，本轮不展示节省时间", {
+                logger.warn("[highspeed] Failed to read regular decode TPS, hiding time saved this turn", {
                   error: error instanceof Error ? error.message : String(error),
                   provider,
                   taskId,
                 }),
               onTimeout: (budgetMs) =>
                 logger.info(
-                  "[highspeed] 普通 Decode TPS 未在发送预算内返回，本轮不附加 regularTps",
+                  "[highspeed] Regular decode TPS did not return within send budget, omitting regularTps this turn",
                   {
                     budgetMs,
                     provider,
@@ -4055,7 +4055,7 @@ export function SessionPane({
           }
           return result;
         } catch (error) {
-          logger.warn("[highspeed] 抽卡失败，本轮按普通模型发送", {
+          logger.warn("[highspeed] Speed card draw failed, sending with regular model this turn", {
             error: error instanceof Error ? error.message : String(error),
             taskId,
           });
@@ -4166,7 +4166,7 @@ export function SessionPane({
         return "blocked" as const;
       }
       if (!submission) {
-        logger.warn("[v4-pane] Submission 缺少完整模型或模式配置");
+        logger.warn("[v4-pane] Submission is missing complete model or mode configuration");
         return "blocked" as const;
       }
       const currentRoutingMode = snapshotRef.current?.inputRouting.mode;
@@ -4270,7 +4270,7 @@ export function SessionPane({
       const draftBinding = sessionId === null ? await waitForDraftSession() : null;
       if (draftBinding) {
         await ensureDraftPrewarmConfigBeforeSendRef.current(draftBinding.sessionId);
-        if (!draftBinding.beginPromotion()) throw new Error("草稿会话已切换，请重新发送");
+        if (!draftBinding.beginPromotion()) throw new Error("Draft session changed, please send again");
       }
       const targetSessionId = sessionId ?? draftBinding!.sessionId;
       if (draftBinding && draftSlashCommand) {
@@ -4369,7 +4369,7 @@ export function SessionPane({
           );
           return "blocked" as const;
         }
-        throw new Error(ack.reasonCode ?? "sendText 被拒绝");
+        throw new Error(ack.reasonCode ?? "sendText rejected");
       }
       if (draftBinding) {
         // 合并后普通首发漏传 commandId；只在 accepted 边界统计，避免预热空创建重复计数。
@@ -4538,7 +4538,7 @@ export function SessionPane({
         (ack) => {
           if (ack.status !== "accepted" && ack.status !== "duplicate") {
             // 失败 ACK 也是正常 RPC 返回；只写开发日志会让生产端看起来点击无反应。
-            logger.lifecycle.warn("[v4-pane] fork 被拒绝", {
+            logger.lifecycle.warn("[v4-pane] fork rejected", {
               sessionId,
               status: ack.status,
               reasonCode: ack.reasonCode,
@@ -4552,7 +4552,7 @@ export function SessionPane({
           }
         },
         (error: unknown) => {
-          logger.lifecycle.warn("[v4-pane] fork 请求失败", { sessionId, error });
+          logger.lifecycle.warn("[v4-pane] fork request failed", { sessionId, error });
           toast(intl.formatMessage({ id: "chat.message.fork.failed" }));
         },
       );
@@ -4589,7 +4589,7 @@ export function SessionPane({
             viewWorktreeCreation(workspacePath, result.creationId, workspaceIdentity);
           },
           (error: unknown) => {
-            logger.warn("[v4-pane] fork 到 worktree 失败", { error });
+            logger.warn("[v4-pane] Failed to fork to worktree", { error });
             toast(formatManagedWorktreeError(intl, error));
           },
         );
@@ -4624,7 +4624,7 @@ export function SessionPane({
         (!attachments || attachments.length === 0) &&
         !conversationQuotes?.length
       ) {
-        logger.warn("[v4-pane] edit 跳过：编辑内容为空且无附件");
+        logger.warn("[v4-pane] Skipping edit: content is empty with no attachments");
         return false;
       }
       const intent = resolveConversationSubmission(newText, attachments, {
@@ -4684,7 +4684,7 @@ export function SessionPane({
           : [];
       const latest = snapshotRef.current;
       if (!latest || latest.sessionId !== sessionId) {
-        logger.warn("[v4-pane] edit 跳过：Highspeed prepare 后 session 已切换");
+        logger.warn("[v4-pane] Skipping edit: session changed after Highspeed prepare");
         return false;
       }
       // 必须在 dispatch 前取：ACK 时被编辑的轮次已从行窗口截掉。
@@ -4756,7 +4756,7 @@ export function SessionPane({
       }
       if (ack.status !== "accepted" && ack.status !== "duplicate") {
         revokeEditIntent?.();
-        logger.warn(`[v4-pane] edit 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+        logger.warn(`[v4-pane] edit rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
         return false;
       }
       // fork ACK 只做旧协议解码兼容；新 edit 永不导航 child。blocked 由行内冲突弹窗处理。
@@ -4920,7 +4920,7 @@ export function SessionPane({
         if (submission) promptApplyEditConfigToQueue(submission, editSession.target.queueItemId);
         return "sent";
       }
-      logger.warn(`[v4-pane] editQueueItem 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+      logger.warn(`[v4-pane] editQueueItem rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
       // noop / lockLost 由投影驱动状态条进入失效态；其余失败提示重试，编辑内容都保留。
       if (ack.status !== "noop" && ack.reasonCode !== "guard.queueEditLockLost") {
         toast(intl.formatMessage({ id: "chat.composerEdit.saveFailed" }));
@@ -4998,7 +4998,7 @@ export function SessionPane({
     async (target: ConversationRowTarget): Promise<CommandAck> => {
       const current = snapshotRef.current;
       if (!sessionId || current === null) {
-        throw new Error("retryTurn 缺少当前 session 投影");
+        throw new Error("retryTurn is missing the current session projection");
       }
       // retryTurn 是 CAS 命令：baseRevision 取当前投影 revision。
       return dispatchCommand(
@@ -5017,11 +5017,11 @@ export function SessionPane({
       void dispatchRetryTurn(target)
         .then((ack) => {
           if (ack.status !== "accepted") {
-            logger.warn(`[v4-pane] retry 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+            logger.warn(`[v4-pane] retry rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
           }
         })
         .catch((error: unknown) => {
-          logger.warn("[v4-pane] retry 提交失败", {
+          logger.warn("[v4-pane] retry submission failed", {
             error: error instanceof Error ? error.message : String(error),
           });
         });
@@ -5045,7 +5045,7 @@ export function SessionPane({
       );
       const accepted = ack.status === "accepted" || ack.status === "duplicate";
       if (!accepted) {
-        logger.warn(`[v4-pane] assistant 反馈被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+        logger.warn(`[v4-pane] Assistant feedback rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
       }
       return accepted;
     },
@@ -5062,7 +5062,7 @@ export function SessionPane({
       void dispatchCommand("deleteQueueItem", { queueItemId }, sessionId, current.revision).then(
         (ack) => {
           if (ack.status !== "accepted" && ack.status !== "noop") {
-            logger.warn(`[v4-pane] deleteQueueItem 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+            logger.warn(`[v4-pane] deleteQueueItem rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
             return;
           }
           if (sourceCommandId) pendingCommandRegistry.settle(sessionId, sourceCommandId);
@@ -5100,7 +5100,7 @@ export function SessionPane({
           (item) => item.queueItemId === queueItemId,
         );
         if (!latest || latest.sessionId !== sessionId || !latestQueueItem) {
-          logger.warn("[v4-pane] sendQueuedNow 跳过：Highspeed prepare 后队列状态已变化", {
+          logger.warn("[v4-pane] Skipping sendQueuedNow: queue state changed after Highspeed prepare", {
             queueItemId,
           });
           return null;
@@ -5122,7 +5122,7 @@ export function SessionPane({
       })().then((ack) => {
         if (!ack) return;
         if (ack.status !== "accepted" && ack.status !== "noop") {
-          logger.warn(`[v4-pane] sendQueuedNow 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+          logger.warn(`[v4-pane] sendQueuedNow rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
         }
       });
     },
@@ -5147,7 +5147,7 @@ export function SessionPane({
         current.revision,
       ).then((ack) => {
         if (ack.status !== "accepted" && ack.status !== "noop") {
-          logger.warn(`[v4-pane] reorderQueueItem 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+          logger.warn(`[v4-pane] reorderQueueItem rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
         }
       });
     },
@@ -5166,7 +5166,7 @@ export function SessionPane({
       current.revision,
     );
     if (ack.status !== "accepted" && ack.status !== "noop") {
-      logger.warn(`[v4-pane] 恢复暂停队列被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+      logger.warn(`[v4-pane] Resume paused queue rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
     }
   }, [dispatchCommand, sessionId]);
 
@@ -5209,11 +5209,11 @@ export function SessionPane({
             continue;
           }
           if (ack.status !== "accepted" && ack.status !== "noop") {
-            logger.warn(`[v4-pane] ${type} 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+            logger.warn(`[v4-pane] ${type} rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
           }
           return ack;
         }
-        logger.warn(`[v4-pane] ${type} 连续 stale，放弃重试`);
+        logger.warn(`[v4-pane] ${type} hit repeated stale responses, giving up retries`);
         return lastAck;
       } catch (error) {
         if (isProviderNotReadyError(error)) {
@@ -5228,7 +5228,7 @@ export function SessionPane({
           reasonCode: String(error),
           at: Date.now(),
         });
-        logger.warn(`[v4-pane] ${type} 失败: ${String(error)}`);
+        logger.warn(`[v4-pane] ${type} failed: ${String(error)}`);
         return null;
       }
     },
@@ -5254,7 +5254,7 @@ export function SessionPane({
           return;
         }
         throw new Error(
-          `${type} 未在首发前收敛: ${ack?.status ?? "missing-ack"} ${ack?.reasonCode ?? ""}`,
+          `${type} did not settle before first send: ${ack?.status ?? "missing-ack"} ${ack?.reasonCode ?? ""}`,
         );
       };
 
@@ -5370,7 +5370,7 @@ export function SessionPane({
         );
         if (ack?.status !== "accepted" && ack?.status !== "noop" && ack?.status !== "duplicate")
           throw new Error(`switchModelConfig: ${ack?.status ?? "missing-ack"}`);
-        logger.debug("[v4-pane] 会话模型配置回执", {
+        logger.debug("[v4-pane] Session model config receipt", {
           targetSessionId,
           status: ack.status,
           currentOwner: modelSelectionOwnerRef.current.key === modelSelectionOwnerKey,
@@ -5388,7 +5388,7 @@ export function SessionPane({
           model: selection.modelId,
         });
       } catch (error) {
-        logger.warn("[v4-pane] 会话模型切换失败，保留旧选择", {
+        logger.warn("[v4-pane] Session model switch failed, keeping previous selection", {
           targetSessionId,
           error: String(error),
         });
@@ -5443,7 +5443,7 @@ export function SessionPane({
             (candidate) => candidate.providerId === decoded.providerId,
           )?.models[0]?.modelId ?? (modelSelectionView ? null : undefined);
         if (!fallbackModel) {
-          logger.warn("[v4-pane] custom provider 恢复跳过：provider 没有可用模型", {
+          logger.warn("[v4-pane] Skipping custom provider restore: no available models", {
             customProviderId: decoded.providerId,
             workspacePath,
           });
@@ -5556,7 +5556,7 @@ export function SessionPane({
     (source: "button" | "escape") => {
       const current = snapshotRef.current;
       if (!sessionId || !current?.control.canStop) {
-        logger.lifecycle.info("[v4-pane] stop 命令被跳过（无可停执行）", {
+        logger.lifecycle.info("[v4-pane] stop command skipped (nothing running to stop)", {
           source,
           sessionId: sessionId ?? "",
         });
@@ -5565,7 +5565,7 @@ export function SessionPane({
       const foregroundExecutionId = current.control.activeWorks.find(
         (work) => work.foregroundExecutionId,
       )?.foregroundExecutionId;
-      logger.lifecycle.info("[v4-pane] stop 命令发出", {
+      logger.lifecycle.info("[v4-pane] stop command sent", {
         source,
         sessionId,
         foregroundExecutionId: foregroundExecutionId ?? "",
@@ -5584,7 +5584,7 @@ export function SessionPane({
       ).then((ack) => {
         if (ack.status !== "accepted" && ack.status !== "duplicate") revokeIntent?.();
       }, (error) => {
-        logger.lifecycle.warn(`[v4-pane] stop 失败: ${String(error)}`);
+        logger.lifecycle.warn(`[v4-pane] stop failed: ${String(error)}`);
       });
     },
     [conversationTelemetry, dispatchCommand, sessionId],
@@ -5595,7 +5595,7 @@ export function SessionPane({
     if (!sessionId || !current?.availability.pauseGoal.allowed) return;
     void dispatchCommand("pauseGoal", {}, sessionId, current.revision).then((ack) => {
       if (ack.status !== "accepted" && ack.status !== "noop") {
-        logger.warn(`[v4-pane] pauseGoal 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+        logger.warn(`[v4-pane] pauseGoal rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
       }
     });
   }, [dispatchCommand, sessionId]);
@@ -5605,7 +5605,7 @@ export function SessionPane({
     if (!sessionId || !current?.availability.resumeGoal.allowed) return;
     void dispatchCommand("resumeGoal", {}, sessionId, current.revision).then((ack) => {
       if (ack.status !== "accepted" && ack.status !== "noop") {
-        logger.warn(`[v4-pane] resumeGoal 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+        logger.warn(`[v4-pane] resumeGoal rejected: ${ack.status} ${ack.reasonCode ?? ""}`);
       }
     });
   }, [dispatchCommand, sessionId]);
@@ -5670,7 +5670,7 @@ export function SessionPane({
         });
         await lease?.store.retry();
       } catch (error) {
-        logger.warn("[session-lifecycle] 工作区恢复失败", { workspacePath, error });
+        logger.warn("[session-lifecycle] Workspace restore failed", { workspacePath, error });
         toast(intl.formatMessage({ id: "taskList.restartFailed" }));
       }
     })();
@@ -5706,7 +5706,7 @@ export function SessionPane({
     shareHydratedSessionRef.current = key;
     void handleLoadAllOlder().catch((error) => {
       shareHydratedSessionRef.current = null;
-      logger.warn("[conversation-share] 补齐分享目录失败", { error });
+      logger.warn("[conversation-share] Failed to populate share catalog", { error });
     });
   }, [handleLoadAllOlder, sessionId, shareActive, snapshot]);
 
@@ -5728,7 +5728,7 @@ export function SessionPane({
     // 留在窗口外。旧 UI 只在 scroll 事件到达顶边时 loadOlder；内容不足一屏或 scrollTop
     // 已经为 0 时不会再产生事件，于是只渲染 assistant，必须先下滚再上滚。检测到首 turn
     // 缺 header 后立即逐窗补齐；cursor 去重避免空 range 或失败时 effect 自旋。
-    logger.debug("[v4-pane] 冷快照首 turn 不完整，自动补拉更早行", {
+    logger.debug("[v4-pane] Cold snapshot first turn incomplete, backfilling earlier rows", {
       firstRowId,
       sessionId,
       turnId: snapshot?.rows.window[0]?.turnId,
@@ -5848,7 +5848,7 @@ export function SessionPane({
       .catch((error: unknown) => {
         if (disposed) return;
         // 只读块是增强，读不到就不渲染，不打断会话。
-        logger.warn("[conversation-share] 读取导入的分享对话失败", { error });
+        logger.warn("[conversation-share] Failed to read imported shared conversation", { error });
         setImportedShare(null);
       });
     return () => {
@@ -6085,7 +6085,7 @@ export function SessionPane({
       "preserve",
       row.conversationQuotes,
     ).catch((error: unknown) => {
-      logger.warn("[v4-pane] 配置读取失败后重试原消息失败", { error });
+      logger.warn("[v4-pane] Retry of original message after config read failure failed", { error });
     });
   }, [handleEdit, retryActionsEnabled]);
   useEffect(() => {
@@ -6274,7 +6274,7 @@ export function SessionPane({
                   : { retryAfterSeconds: Math.ceil(details.retryAfterMs / 1000) }),
               },
       });
-      logger.warn("[conversation-share] 会话发布失败", {
+      logger.warn("[conversation-share] Failed to publish shared conversation", {
         sessionId,
         operationId,
         phase: activePhase,
@@ -6486,7 +6486,7 @@ export function SessionPane({
             originWorkspace?.workspaceIdentity?.trim() || originWorkspace?.workspacePath;
           if (originWorkspaceKey && originWorkspaceKey !== workspaceKey) {
             // 防御 stale UI/旧闭包直接触发跨 workspace replay；正常入口已在 hook 过滤。
-            logger.error("[v4-pending-command] 拒绝跨 workspace 提交 createSession 恢复结果", {
+            logger.error("[v4-pending-command] Refusing cross-workspace commit of createSession recovery result", {
               originWorkspaceKey,
               workspaceKey,
             });
@@ -6502,7 +6502,7 @@ export function SessionPane({
       })
       .catch((error) => {
         // 新 command 已先写入 registry；本次 transport 失败仍可在下次连接继续对账。
-        logger.warn("[v4-pending-command] 用户确认重发失败", error);
+        logger.warn("[v4-pending-command] User-confirmed resend failed", error);
       });
   }, [dispatchCommand, handleDraftSessionCreated, recoverableCommand, workspaceKey]);
 

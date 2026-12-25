@@ -34,9 +34,9 @@ export function validateConfigSchema(
             : "invalid-config",
       path: issuePath,
       message: missing
-        ? `缺少必填配置 ${issuePath.join(".")}`
+        ? `Missing required config ${issuePath.join(".")}`
         : invalidUrl
-          ? `配置 ${issuePath.join(".")} 必须是有效 URL`
+          ? `Config ${issuePath.join(".")} must be a valid URL`
           : issue.message,
     };
   });

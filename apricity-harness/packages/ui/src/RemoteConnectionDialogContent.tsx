@@ -91,7 +91,7 @@ export function useRemoteBoundaryAcknowledgement() {
         });
       } catch (cause) {
         // 说明的读取/保存失败不能伪装成远程连接失败；保持未读，下一次主动使用重试。
-        logger.warn("[RemoteBoundaryAcknowledgement] 读取或保存远程介绍状态失败", cause);
+        logger.warn("[RemoteBoundaryAcknowledgement] Failed to load or save remote notice state", cause);
         return isCurrent();
       }
     },

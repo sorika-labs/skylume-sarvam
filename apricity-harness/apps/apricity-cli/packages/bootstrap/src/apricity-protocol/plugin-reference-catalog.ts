@@ -104,7 +104,7 @@ export async function resolveSuggestedPluginReference(
   ) {
     return unavailable(
       "plugin_suggested_reference_untrusted_source",
-      "推荐插件不是受信任的官方 apricity-plugins-official 来源",
+      "Suggested plugin is not from the trusted official apricity-plugins-official source",
     );
   }
 
@@ -153,7 +153,7 @@ export async function resolveSuggestedPluginReference(
           ? [
               diagnostic(
                 "plugin_suggested_reference_conflict",
-                "推荐插件存在同名冲突，不能自动安装或引用",
+                "Suggested plugin has a name conflict and cannot be auto-installed or referenced",
               ),
             ]
           : [],
@@ -187,14 +187,14 @@ export async function resolveSuggestedPluginReference(
       // 刷新超时必须中止底层网络/进程；仅结束协议等待会让旧 operation 继续改写目录快照。
       refreshTimeout = setTimeout(() => {
         refreshTimedOut = true;
-        const timeoutError = new Error("刷新 apricity-plugins-official 超时（10000 ms）");
+        const timeoutError = new Error("Timed out refreshing apricity-plugins-official (10000 ms)");
         timeoutError.name = "TimeoutError";
         refreshController.abort(timeoutError);
         reject(timeoutError);
       }, SUGGESTED_PLUGIN_MARKETPLACE_REFRESH_TIMEOUT_MS);
     });
     const refreshed = await Promise.race([refreshRequest, refreshTimeoutRequest]);
-    if (signal?.aborted) return unavailable("plugin_operation_cancelled", "插件操作已取消");
+    if (signal?.aborted) return unavailable("plugin_operation_cancelled", "Plugin operation cancelled");
     const failure = refreshed.diagnostics.find(
       (item) => item.pluginId === SUGGESTED_PLUGIN_MARKETPLACE,
     );
@@ -207,7 +207,7 @@ export async function resolveSuggestedPluginReference(
       );
     }
     if (signal?.aborted) {
-      return unavailable("plugin_operation_cancelled", "插件操作已取消");
+      return unavailable("plugin_operation_cancelled", "Plugin operation cancelled");
     }
     return unavailable(
       "marketplace_refresh_failed",
@@ -234,7 +234,7 @@ export async function resolveSuggestedPluginReference(
     candidate.name !== pluginName ||
     candidate.marketplace !== SUGGESTED_PLUGIN_MARKETPLACE
   ) {
-    return unavailable("plugin_suggested_reference_not_listed", "刷新后的官方目录中未找到该插件");
+    return unavailable("plugin_suggested_reference_not_listed", "Plugin not found in the refreshed official catalog");
   }
   const icon = candidate.listing?.icon?.trim();
   return {

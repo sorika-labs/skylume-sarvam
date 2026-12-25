@@ -134,7 +134,7 @@ export async function extractPrebuiltBinary({
     try {
       rmSync(tempDir, { force: true, recursive: true, maxRetries: 10, retryDelay: 500 });
     } catch (error) {
-      console.warn(`[warn] 清理临时目录失败（可忽略）: ${tempDir}`);
+      console.warn(`[warn] failed to clean up temp directory (ignorable): ${tempDir}`);
       console.warn(`[warn] ${String(error)}`);
     }
   }

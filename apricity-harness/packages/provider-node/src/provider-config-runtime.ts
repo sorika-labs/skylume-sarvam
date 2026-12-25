@@ -106,7 +106,7 @@ export class NodeProviderConfigRuntime {
   }
 
   start(): Promise<void> {
-    if (this.#disposed) throw new Error("NodeProviderConfigRuntime 已 dispose");
+    if (this.#disposed) throw new Error("NodeProviderConfigRuntime has been disposed");
     if (this.#startPromise) return this.#startPromise;
     const startPromise = this.configService.read().then(() => {
       if (this.#disposed) return;

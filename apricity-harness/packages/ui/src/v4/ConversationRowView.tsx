@@ -1422,7 +1422,7 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
       const previousFeedback = localFeedback;
       const resolvedFeedback = previousFeedback === nextFeedback ? null : nextFeedback;
       setLocalFeedback(resolvedFeedback);
-      logger.info("[ConversationRowView] 用户反馈 assistant 消息", {
+      logger.info("[ConversationRowView] User submitted feedback on assistant message", {
         messageId: entityId ?? null,
         reaction: resolvedFeedback ?? "none",
       });
@@ -1435,7 +1435,7 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
             setLocalFeedback(previousFeedback);
             // V4 初版只改 renderer local state，command 失败后会显示并不存在的反馈。
             // 失败必须回滚到点击前投影值，等待后续权威 row 再校正。
-            logger.warn("[ConversationRowView] 持久化 assistant 反馈失败", {
+            logger.warn("[ConversationRowView] Failed to persist assistant feedback", {
               error: error instanceof Error ? error.message : String(error),
               messageId: entityId,
             });

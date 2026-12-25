@@ -176,7 +176,7 @@ export function useGlobalTaskList(params: {
       } catch (error) {
         if (requestSerialRef.current === requestSerial) {
           // Controller 查询失败时保留最后可信列表，避免单 source 异常清空其他 workspace。
-          logger.error(`[useGlobalTaskList] Controller 加载 ${params.kind} 列表失败`, error);
+          logger.error(`[useGlobalTaskList] Controller failed to load ${params.kind} list`, error);
         }
       } finally {
         if (requestSerialRef.current === requestSerial) {

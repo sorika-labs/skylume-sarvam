@@ -91,7 +91,7 @@ function ActiveWorkspaceFileSearchEditor({
       if (loadVersionRef.current !== version) {
         return;
       }
-      logger.warn("[WorkspaceFileSearchSection] 读取 .apricityignore 失败", {
+      logger.warn("[WorkspaceFileSearchSection] Failed to read .apricityignore", {
         error: error instanceof Error ? error.message : String(error),
       });
       toast(intl.formatMessage({ id: "settings.workspaceFileSearch.loadFailed" }));
@@ -125,7 +125,7 @@ function ActiveWorkspaceFileSearchEditor({
         if (loadVersionRef.current !== version) {
           return;
         }
-        logger.warn("[WorkspaceFileSearchSection] 应用 .apricityignore 分区操作失败", {
+        logger.warn("[WorkspaceFileSearchSection] Failed to apply .apricityignore section action", {
           transform,
           error: error instanceof Error ? error.message : String(error),
         });
@@ -160,7 +160,7 @@ function ActiveWorkspaceFileSearchEditor({
       setLoaded({ content: draft, source: "file" });
       toast(intl.formatMessage({ id: "settings.workspaceFileSearch.saved" }));
     } catch (error) {
-      logger.warn("[WorkspaceFileSearchSection] 保存 .apricityignore 失败", {
+      logger.warn("[WorkspaceFileSearchSection] Failed to save .apricityignore", {
         error: error instanceof Error ? error.message : String(error),
       });
       toast(intl.formatMessage({ id: "settings.workspaceFileSearch.saveFailed" }));

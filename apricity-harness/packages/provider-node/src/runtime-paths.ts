@@ -25,7 +25,7 @@ export function resolveNodeProviderRuntimePaths(
   const personalFilePath = env[APRICITY_PERSONAL_PROVIDER_CONFIG_FILE_ENV]?.trim();
   if (!apricityBuiltinFilePath && !personalFilePath) return null;
   if (!apricityBuiltinFilePath || !personalFilePath) {
-    throw new Error("Apricity Built-in 与 Personal Provider Config 路径必须同时提供");
+    throw new Error("Apricity Built-in and Personal Provider Config paths must both be provided");
   }
   return Object.freeze({ apricityBuiltinFilePath, personalFilePath });
 }

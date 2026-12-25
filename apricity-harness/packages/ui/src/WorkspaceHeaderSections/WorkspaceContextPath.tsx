@@ -123,7 +123,7 @@ export function useWorkspaceGitDirectories({
               summaries.flatMap((result, index) => {
                 // 单目录失败不能清空其他仓库；错误保留目录归属，成功仓库仍按 repoRoot 去重。
                 if (result.status === "rejected") {
-                  logger.warn("[WorkspaceGitContext] 读取目录 Git 状态失败", {
+                  logger.warn("[WorkspaceGitContext] Failed to load directory Git status", {
                     path: paths[index],
                     error: result.reason,
                   });
@@ -139,7 +139,7 @@ export function useWorkspaceGitDirectories({
           setState({ key, service: projectService, paths, failures, projectId: binding.projectId });
       } catch (error) {
         if (!disposed) {
-          logger.warn("[WorkspaceGitContext] 读取目录绑定失败", { workspacePath, taskId, error });
+          logger.warn("[WorkspaceGitContext] Failed to load directory binding", { workspacePath, taskId, error });
           setState({
             key,
             service: projectService,
@@ -196,7 +196,7 @@ function useDirectoryGit(path: string, revision: number) {
             comparison = await gitService.getBranchComparison({ workspacePath: summary.repoRoot });
           } catch (error) {
             comparisonError = true;
-            logger.warn("[WorkspaceGitContext] 读取上游差异失败", { path, error });
+            logger.warn("[WorkspaceGitContext] Failed to load upstream divergence", { path, error });
           }
         }
         const dirty =
@@ -222,7 +222,7 @@ function useDirectoryGit(path: string, revision: number) {
           });
       } catch (error) {
         if (!disposed) {
-          logger.warn("[WorkspaceGitContext] 读取 Git 状态失败", { path, error });
+          logger.warn("[WorkspaceGitContext] Failed to load Git status", { path, error });
           setState({ path, service: gitService, error: String(error) });
         }
       }

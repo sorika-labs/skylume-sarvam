@@ -542,7 +542,7 @@ export function useRemoteConnectionFlow(options: RemoteConnectionFlowOptions) {
       try {
         await onCancelSession(sessionId);
       } catch (sessionError) {
-        logger.warn("[SSHDialog] 释放未确认的远程 session 失败:", {
+        logger.warn("[SSHDialog] Failed to release unconfirmed remote session:", {
           sessionId,
           error: sessionError,
         });
@@ -1155,7 +1155,7 @@ export function useRemoteConnectionFlow(options: RemoteConnectionFlowOptions) {
       setErrorCode(undefined);
       setRawError(getErrorMessage(cause));
       setError(getErrorMessage(cause));
-      logger.warn("[SSHDialog] 读取或核验升级目标失败", cause);
+      logger.warn("[SSHDialog] Failed to read or verify upgrade target", cause);
     }
   };
 
@@ -1213,7 +1213,7 @@ export function useRemoteConnectionFlow(options: RemoteConnectionFlowOptions) {
   };
 
   const handleConfirmInstall = useCallback(() => {
-    logger.lifecycle.info("[remote-connection] 用户确认安装", {
+    logger.lifecycle.info("[remote-connection] User confirmed install", {
       hasTarget: Boolean(pendingInstallConfirmation),
       activeRequestId: activeRequestIdRef.current,
       loading,
@@ -1247,7 +1247,7 @@ export function useRemoteConnectionFlow(options: RemoteConnectionFlowOptions) {
     try {
       return (await sourceManagement.cancelSourceUpdate(updateProfileId)).canceled;
     } catch (error) {
-      logger.warn("[remote-connection] 取消远端服务更新失败", error);
+      logger.warn("[remote-connection] Failed to cancel remote server update", error);
       return false;
     }
   }, [sourceManagement, updateProfileId]);

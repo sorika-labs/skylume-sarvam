@@ -125,9 +125,9 @@ export function useTaskListItemContextActions({
 
       try {
         await navigator.clipboard.writeText(value);
-        logger.info(`[TaskListItem] ${label} 已复制: ${value}`);
+        logger.info(`[TaskListItem] Copied ${label}: ${value}`);
       } catch (error) {
-        logger.warn("[TaskListItem] 复制文本失败", {
+        logger.warn("[TaskListItem] Failed to copy text", {
           label,
           value,
           error: error instanceof Error ? error.message : String(error),
@@ -147,7 +147,7 @@ export function useTaskListItemContextActions({
       if (workspaceOpenTarget.remoteTarget?.kind !== "wsl") {
         // 远程项目路径不是宿主机路径。无法精确解析为 WSL 时必须失败关闭，
         // 避免 SSH/Docker 的 Linux 路径误落到原生 Windows、macOS 或 Linux 文件管理器。
-        logger.warn("[TaskListItem] 远程 workspace 不支持本机文件管理器", {
+        logger.warn("[TaskListItem] Local file manager is not supported for remote workspace", {
           taskId,
           path: workspacePath,
           remoteKind: workspaceOpenTarget.remoteTarget?.kind ?? "unresolved",
@@ -161,7 +161,7 @@ export function useTaskListItemContextActions({
         workspaceIdentity,
       });
       if (!result.success) {
-        logger.warn("[TaskListItem] 打开 WSL workspace 路径失败", {
+        logger.warn("[TaskListItem] Failed to open WSL workspace path", {
           taskId,
           path: workspacePath,
           error: result.error ?? "unknown-error",
@@ -186,7 +186,7 @@ export function useTaskListItemContextActions({
       // 之前这里误绑到了 task session 文件路径，菜单可用性也跟着 task 快照文件走，
       // 一旦 session 文件还没解析出来，用户会看到 Finder 入口莫名不可用。
       // 这里统一改成始终打开 workspacePath，让行为和“Copy path=项目路径”保持一致。
-      logger.warn("[TaskListItem] 打开 workspace 路径失败", {
+      logger.warn("[TaskListItem] Failed to open workspace path", {
         taskId,
         path: workspacePath,
         error: result.error ?? "unknown-error",
@@ -236,7 +236,7 @@ export function useTaskListItemContextActions({
 
       const result = await platform.openInFileManager(openTargetPath);
       if (!result.success) {
-        logger.warn("[TaskListItem] 打开 provider 配置失败", {
+        logger.warn("[TaskListItem] Failed to open provider config", {
           taskId,
           provider: taskProvider,
           path: providerConfigFile.path,
@@ -245,7 +245,7 @@ export function useTaskListItemContextActions({
         });
       }
     } catch (error) {
-      logger.warn("[TaskListItem] 打开 provider 配置失败", {
+      logger.warn("[TaskListItem] Failed to open provider config", {
         taskId,
         provider: taskProvider,
         path: providerConfigFile.path,

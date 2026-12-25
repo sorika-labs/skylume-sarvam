@@ -88,7 +88,7 @@ export function usePptxFileWatch({
           if (!shouldReloadPptxPreviewForWatchEvent(event, filePath)) {
             return;
           }
-          logger.debug("[PptxFileWatch] 源文件发生变化，刷新已打开预览", {
+          logger.debug("[PptxFileWatch] Source file changed, refreshing open preview", {
             path: filePath,
             changedPath: event.changedPath,
           });
@@ -115,7 +115,7 @@ export function usePptxFileWatch({
           return;
         }
         // 文件监听只负责自动刷新；注册失败时仍允许首次读取和手动重新打开文件。
-        logger.warn("[PptxFileWatch] 监听 PPTX 所在目录失败", {
+        logger.warn("[PptxFileWatch] Failed to watch PPTX directory", {
           path: filePath,
           directoryPath,
           error: error instanceof Error ? error.message : String(error),
@@ -135,7 +135,7 @@ export function usePptxFileWatch({
         void fileWatcherService
           .unwatch({ id: watcherId })
           .catch((error: unknown) => {
-            logger.warn("[PptxFileWatch] 停止监听 PPTX 所在目录失败", {
+            logger.warn("[PptxFileWatch] Failed to stop watching PPTX directory", {
               path: filePath,
               error: error instanceof Error ? error.message : String(error),
             });

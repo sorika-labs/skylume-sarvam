@@ -62,7 +62,7 @@ export async function resolveDiffBase(
     env.ARCHITECTURE_BASE?.trim();
   if (explicitRef) {
     const chosen = await pick(explicitRef, `explicit ${explicitRef}`, true);
-    if (!chosen) throw new Error(`显式 base 不存在或不是 commit: ${explicitRef}`);
+    if (!chosen) throw new Error(`Explicit base does not exist or is not a commit: ${explicitRef}`);
     return chosen;
   }
   for (const key of [
@@ -112,7 +112,7 @@ export async function resolveDiffBase(
   });
   const viaDefault = ref && (await pick(ref, ref, true));
   if (viaDefault) return viaDefault;
-  return { base: "HEAD", label: "HEAD (仅工作树差异；未找到远端基线)" };
+  return { base: "HEAD", label: "HEAD (working tree diff only; no remote baseline found)" };
 }
 
 export async function changedFilesFromGit(cwd = process.cwd(), { base = "HEAD" } = {}) {

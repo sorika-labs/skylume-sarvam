@@ -99,7 +99,7 @@ export function useWorkspaceTaskNavigation({
         // 若此时切到其他 task，会并发触发 resumeTask 与重建流程，容易把切换失败误判成任务恢复失败。
         // 这里在 task 切换入口统一拦截，等重建完成后再允许切换，避免 UI 进入 notReady/error 的假失败态。
         logger.info(
-          `[App] 模型运行时重建中，忽略 task 切换 workspace=${targetWorkspacePath} taskId=${taskId} stage=${targetWorkspaceState.modelSwitchStage}`,
+          `[App] Ignoring task switch while model runtime is rebuilding workspace=${targetWorkspacePath} taskId=${taskId} stage=${targetWorkspaceState.modelSwitchStage}`,
         );
         toast(intl.formatMessage({ id: "taskList.switchBlockedByModelRestart" }));
         return;
@@ -185,7 +185,7 @@ export function useWorkspaceTaskNavigation({
           // 其他 remote session 或本地 base services，否则会把另一个工作区的未读状态清掉。
           rollbackTaskQueryCacheUnread(targetTask, previousUnreadAt);
           logger.warn(
-            `[App] 选择 task 时跳过未读持久化，远程 workspace 未连接 workspace=${targetWorkspacePath} taskId=${taskId}`,
+            `[App] Skipping unread persistence on task selection: remote workspace disconnected workspace=${targetWorkspacePath} taskId=${taskId}`,
           );
         } else {
           void targetServices.apricityTaskService
@@ -203,7 +203,7 @@ export function useWorkspaceTaskNavigation({
               markTaskQueryCacheScopesStale([targetTask]);
               bumpTaskListMembershipVersion();
               logger.warn(
-                `[App] 选择 task 时清除未读状态失败 workspace=${targetWorkspacePath} taskId=${taskId}:`,
+                `[App] Failed to clear unread state on task selection workspace=${targetWorkspacePath} taskId=${taskId}:`,
                 error instanceof Error ? error.message : String(error),
               );
             });
@@ -383,7 +383,7 @@ export function useWorkspaceTaskNavigation({
         }
       } catch (error) {
         if (!isCurrent()) return;
-        logger.warn("[task-navigation] 历史目标查询或打开失败，保留当前选择和历史", {
+        logger.warn("[task-navigation] Failed to query or open history target, keeping current selection and history", {
           direction,
           error,
         });

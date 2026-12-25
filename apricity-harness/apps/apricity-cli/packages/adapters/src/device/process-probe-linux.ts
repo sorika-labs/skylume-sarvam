@@ -80,7 +80,7 @@ async function readLinuxProcessRelations(
   try {
     entries = await readers.listProcDirectory();
   } catch (error) {
-    throw new ProcessProbeFailure(`/proc 不可读: ${String(error)}`);
+    throw new ProcessProbeFailure(`/proc is unreadable: ${String(error)}`);
   }
   const pids = entries.map(Number).filter(isSamplablePid);
   const relations = await readProcInBatches(readers, pids, async (pid) => {
@@ -120,7 +120,7 @@ async function readProcInBatches<T>(
 ): Promise<readonly T[]> {
   const collected: T[] = [];
   for (let offset = 0; offset < pids.length; offset += PROC_READ_BATCH_SIZE) {
-    if (readers.isExpired?.()) throw new ProcessProbeFailure("/proc 扫描超时");
+    if (readers.isExpired?.()) throw new ProcessProbeFailure("/proc scan timed out");
     const batch = await Promise.all(pids.slice(offset, offset + PROC_READ_BATCH_SIZE).map(read));
     for (const item of batch) {
       if (item !== undefined) collected.push(item);

@@ -161,7 +161,7 @@ export function useWorkspaceProviderConfigFile(
     });
 
     logger.info(
-      `[useWorkspaceProviderConfigFile] 开始读取 provider 配置路径 workspace=${workspacePath} provider=${provider} scope=${apricityServiceScope} session=${remoteSessionId ?? "none"}`,
+      `[useWorkspaceProviderConfigFile] Reading provider config path workspace=${workspacePath} provider=${provider} scope=${apricityServiceScope} session=${remoteSessionId ?? "none"}`,
     );
 
     void apricityTaskService
@@ -176,7 +176,7 @@ export function useWorkspaceProviderConfigFile(
         }
 
         logger.info(
-          `[useWorkspaceProviderConfigFile] 读取 provider 配置路径成功 workspace=${workspacePath} provider=${provider} scope=${apricityServiceScope} session=${remoteSessionId ?? "none"} exists=${result.exists} path=${result.path}`,
+          `[useWorkspaceProviderConfigFile] Read provider config path workspace=${workspacePath} provider=${provider} scope=${apricityServiceScope} session=${remoteSessionId ?? "none"} exists=${result.exists} path=${result.path}`,
         );
 
         setState({
@@ -192,7 +192,7 @@ export function useWorkspaceProviderConfigFile(
         }
 
         const message = getErrorMessage(error);
-        logger.warn("[useWorkspaceProviderConfigFile] 读取 provider 配置路径失败", {
+        logger.warn("[useWorkspaceProviderConfigFile] Failed to read provider config path", {
           workspacePath,
           provider,
           scope: apricityServiceScope,

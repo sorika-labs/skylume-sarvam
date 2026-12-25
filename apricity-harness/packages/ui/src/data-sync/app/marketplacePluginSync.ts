@@ -190,7 +190,7 @@ async function inspectMirrorBlocked(
         });
         for (const name of Object.keys(inspection.blocked)) blocked.add(`${name}@${marketplaceId}`);
       } catch (error) {
-        logger.warn("[DataSync] marketplace 镜像预检失败", {
+        logger.warn("[DataSync] Marketplace mirror preflight failed", {
           marketplace: marketplaceId,
           error: errorMessage(error),
         });
@@ -315,9 +315,9 @@ export function createMarketplacePluginDataSyncService(
           stop = () => reject(new DataSyncStoppedError());
         });
         control.setStoppable(key, () => {
-          logger.info("[DataSync] 停止 marketplace 插件推送", { key, operationId });
+          logger.info("[DataSync] Stopping marketplace plugin push", { key, operationId });
           void management.cancelPluginOperation({ operationId }).catch((error: unknown) =>
-            logger.warn("[DataSync] 取消插件操作失败", {
+            logger.warn("[DataSync] Failed to cancel plugin operation", {
               operationId,
               error: errorMessage(error),
             }),

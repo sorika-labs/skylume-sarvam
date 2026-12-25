@@ -24,7 +24,7 @@ export function useManagedWorktreeCreations(): readonly ManagedWorktreeCreation[
       (initial) => {
         if (!disposed && !pushed) setCreations(initial);
       },
-      (error: unknown) => logger.warn("[worktree] 读取创建记录失败", { error }),
+      (error: unknown) => logger.warn("[worktree] Failed to load creation records", { error }),
     );
     return () => {
       disposed = true;

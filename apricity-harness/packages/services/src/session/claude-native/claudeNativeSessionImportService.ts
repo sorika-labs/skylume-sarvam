@@ -58,7 +58,7 @@ export async function importClaudeNativeSessions(params: {
 
   logger.info(
     undefined,
-    `开始导入 Claude 原生 session workspaceFilter=${params.workspacePath ?? "all"} count=${normalizedSessionIds.length}`,
+    `Starting native Claude session import workspaceFilter=${params.workspacePath ?? "all"} count=${normalizedSessionIds.length}`,
   );
 
   for (const sessionId of normalizedSessionIds) {
@@ -151,7 +151,7 @@ export async function importClaudeNativeSessions(params: {
     } catch (error) {
       await cleanupCreatedArtifacts(createdOutputPaths);
       const reason = error instanceof Error ? error.message : String(error);
-      logger.warn(undefined, `导入 Claude 原生 session 失败 session=${sessionId}`, error);
+      logger.warn(undefined, `Failed to import native Claude session session=${sessionId}`, error);
       result.failed.push({
         provider: "claude",
         sessionId,
@@ -163,7 +163,7 @@ export async function importClaudeNativeSessions(params: {
 
   logger.info(
     undefined,
-    `Claude 原生 session 导入完成 imported=${result.imported.length} skipped=${result.skipped.length} failed=${result.failed.length}`,
+    `Native Claude session import completed imported=${result.imported.length} skipped=${result.skipped.length} failed=${result.failed.length}`,
   );
   return result;
 }

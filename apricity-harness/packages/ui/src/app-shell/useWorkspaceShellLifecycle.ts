@@ -67,7 +67,7 @@ export function useWorkspaceShellLifecycle({
 
       const provider = currentWorkspaceState.selectedProvider;
       logger.info(
-        `[App] 回退 workspace 预热状态 workspace=${workspaceAbsPath} provider=${provider}`,
+        `[App] Rolling back workspace prewarm state workspace=${workspaceAbsPath} provider=${provider}`,
       );
       useApricitySessionStore
         .getState()
@@ -84,7 +84,7 @@ export function useWorkspaceShellLifecycle({
         })
         .catch((error: unknown) => {
           logger.error(
-            `[App] 释放 workspace 预热态失败 workspace=${workspaceAbsPath} provider=${provider}:`,
+            `[App] Failed to release workspace prewarm state workspace=${workspaceAbsPath} provider=${provider}:`,
             error,
           );
         });

@@ -145,49 +145,49 @@ const REVIEW_GROUPS = [
   {
     caseIds: COMPACT_PROTOCOL_CASE_IDS,
     key: "compact",
-    label: "P0-1 Compact 故障",
+    label: "P0-1 Compact Faults",
     rank: 1,
     worksheetKey: "compact",
   },
   {
     caseIds: buildNumberedIds("N", 1, 9),
     key: "modelApi",
-    label: "P0-2 模型/API 请求故障",
+    label: "P0-2 Model/API Request Faults",
     rank: 2,
     worksheetKey: "networkSse",
   },
   {
     caseIds: buildNumberedIds("S", 1, 7),
     key: "sse",
-    label: "P0-3 SSE 流式故障",
+    label: "P0-3 SSE Streaming Faults",
     rank: 3,
     worksheetKey: "networkSse",
   },
   {
     caseIds: buildNumberedIds("D", 1, 5),
     key: "filesystem",
-    label: "P1-1 文件系统/存储故障",
+    label: "P1-1 Filesystem/Storage Faults",
     rank: 4,
     worksheetKey: "recoveryIsolation",
   },
   {
     caseIds: buildNumberedIds("L", 1, 8),
     key: "lifecycle",
-    label: "P1-2 App 生命周期/进程故障",
+    label: "P1-2 App Lifecycle/Process Faults",
     rank: 5,
     worksheetKey: "recoveryIsolation",
   },
   {
     caseIds: buildNumberedIds("W", 1, 5),
     key: "workspaceTool",
-    label: "P2-1 Workspace / Tool 外部变化",
+    label: "P2-1 Workspace / Tool External Changes",
     rank: 6,
     worksheetKey: "recoveryIsolation",
   },
   {
     caseIds: buildNumberedIds("X", 1, 3),
     key: "crossSession",
-    label: "P2-2 跨 Session 故障隔离",
+    label: "P2-2 Cross-Session Fault Isolation",
     rank: 7,
     worksheetKey: "recoveryIsolation",
   },
@@ -573,36 +573,36 @@ function getDecisionWorkflowNextAction(item) {
   if (["missing", "placeholder-only", "partial"].includes(item.answerStatus)) {
     // 缺口 case 可能不在 decision protocol 中，missingQuestions 为空时不要生成带尾空格的聚合 key。
     return item.pendingQuestions.length > 0
-      ? `填写 ${item.pendingQuestions.join(", ")}`
+      ? `Fill in ${item.pendingQuestions.join(", ")}`
       : item.missingQuestions.length > 0
-        ? `补齐 ${item.missingQuestions.join(", ")}`
-        : "补齐";
+        ? `Complete ${item.missingQuestions.join(", ")}`
+        : "Complete";
   }
   if (
     item.answerStatus === "ready-to-backfill" &&
     item.worksheetStatus !== "ready"
   ) {
-    return "回写 decision worksheet";
+    return "Backfill decision worksheet";
   }
   if (
     item.worksheetStatus === "ready" &&
     ["undefined", "decision-needed"].includes(item.sourceStatus)
   ) {
-    return "回写 catalog / coverage matrix";
+    return "Backfill catalog / coverage matrix";
   }
   if (
     item.sourceStatus === "missing" &&
     item.roadmapStatus === "ready-to-write"
   ) {
-    return `写 E2E：${item.specPath}`;
+    return `Write E2E: ${item.specPath}`;
   }
   if (["failing", "partial"].includes(item.sourceStatus)) {
-    return "修实现或补强断言";
+    return "Fix implementation or strengthen assertions";
   }
   if (["ignored", "invalid"].includes(item.sourceStatus)) {
-    return "确认剪枝状态已同步";
+    return "Confirm pruned status is synced";
   }
-  return "检查状态同步";
+  return "Check status sync";
 }
 
 function buildDecisionWorkflowBoard(
@@ -676,20 +676,20 @@ function getDecisionBackfillSourceAction(caseId, sourceStatus) {
   if (["undefined", "decision-needed"].includes(sourceStatus)) {
     const aliasId = COMPACT_FAULT_ALIAS_BY_CASE_ID[caseId];
     const source = aliasId
-      ? `main catalog / coverage matrix 的 ${caseId} 与 fault alias ${aliasId}`
-      : `environment fault catalog / fault coverage matrix 的 ${caseId}`;
-    return `把 ${source} 从 ${sourceStatus} 回写为 accepted + missing，进入可写 E2E 状态`;
+      ? `${caseId} and fault alias ${aliasId} in main catalog / coverage matrix`
+      : `${caseId} in environment fault catalog / fault coverage matrix`;
+    return `Backfill ${source} from ${sourceStatus} to accepted + missing to unblock E2E authoring`;
   }
   if (sourceStatus === "missing") {
-    return "source 已经是 missing，直接写 E2E";
+    return "source is already missing; write E2E directly";
   }
   if (["ignored", "invalid"].includes(sourceStatus)) {
-    return `source 已是 ${sourceStatus}，确认剪枝理由已同步`;
+    return `source is already ${sourceStatus}; confirm pruning rationale is synced`;
   }
   if (["failing", "partial"].includes(sourceStatus)) {
-    return `source 已是 ${sourceStatus}，优先修实现或补强断言`;
+    return `source is already ${sourceStatus}; prioritize fixing implementation or strengthening assertions`;
   }
-  return `检查 source coverage 状态：${sourceStatus}`;
+  return `Check source coverage status: ${sourceStatus}`;
 }
 
 function getDecisionBackfillRoadmapAction(roadmapStatus, sourceStatus) {
@@ -697,12 +697,12 @@ function getDecisionBackfillRoadmapAction(roadmapStatus, sourceStatus) {
     roadmapStatus === "blocked-by-product-decision" &&
     ["undefined", "decision-needed"].includes(sourceStatus)
   ) {
-    return "产品结论回写到 source 后，把 roadmap 状态改为 ready-to-write";
+    return "After backfilling product decisions to source, set roadmap status to ready-to-write";
   }
   if (roadmapStatus === "ready-to-write") {
-    return "roadmap 已 ready-to-write";
+    return "roadmap is ready-to-write";
   }
-  return `检查 roadmap 状态：${roadmapStatus}`;
+  return `Check roadmap status: ${roadmapStatus}`;
 }
 
 function buildDecisionWorksheetTargets(item, answersByQuestionId) {
@@ -1005,7 +1005,7 @@ function buildDecisionBackfillPlan(summary, targetRows) {
       return {
         actions: [
           {
-            action: `将 ${item.unansweredQuestions.join(", ")} 的 Status 改为 answered，并把本 case 产品结论写入 产品结论 列`,
+            action: `Set Status to answered for ${item.unansweredQuestions.join(", ")} and record the case decision in the decision column`,
             step: 1,
             target: "decision worksheet",
             targets: worksheetTargets,
@@ -1026,7 +1026,7 @@ function buildDecisionBackfillPlan(summary, targetRows) {
             targets: roadmapTarget ? [roadmapTarget] : [],
           },
           {
-            action: specPath ? `写入或更新 ${specPath}` : "补充建议 spec 路径",
+            action: specPath ? `Write or update ${specPath}` : "Add suggested spec path",
             step: 4,
             target: "E2E spec",
             targets: e2eTarget ? [e2eTarget] : [],
@@ -1061,8 +1061,8 @@ function buildDecisionBackfillPlan(summary, targetRows) {
       missingQuestionIds: item.missingQuestionIds,
       nextAction:
         item.pendingQuestionIds.length > 0
-          ? `填写 ${item.pendingQuestionIds.join(", ")}`
-          : `补充 ${item.missingQuestionIds.join(", ")}`,
+          ? `Fill in ${item.pendingQuestionIds.join(", ")}`
+          : `Complete ${item.missingQuestionIds.join(", ")}`,
       pending: item.pendingQuestionIds.length,
       pendingQuestionIds: item.pendingQuestionIds,
       questionCount: item.questionCount,
@@ -1107,7 +1107,7 @@ function formatDecisionBackfillTargetMutation(target) {
   if (target.action) {
     return target.action;
   }
-  return "检查 target";
+  return "Check target";
 }
 
 function formatDecisionBackfillTargetCurrent(target) {
@@ -1191,7 +1191,7 @@ function getReviewGroup(caseId) {
     REVIEW_GROUPS.find((group) => group.caseIds.includes(caseId)) ?? {
       caseIds: [],
       key: "unknown",
-      label: "未分组",
+      label: "Ungrouped",
       rank: Number.MAX_SAFE_INTEGER,
       worksheetKey: "unknown",
     }
@@ -1310,7 +1310,7 @@ function getDecisionReviewQueueScope(summary, errors) {
     }
     return {
       command: `node scripts/audit-conversation-session-case-coverage.mjs --check --review-queue-md --review-case ${reviewCaseIds.join(",")}`,
-      description: `指定 case：${reviewCaseIds.join(", ")}`,
+      description: `Selected cases: ${reviewCaseIds.join(", ")}`,
       items: reviewCaseIds
         .map((caseId) => knownItems.get(caseId))
         .filter(Boolean),
@@ -1322,7 +1322,7 @@ function getDecisionReviewQueueScope(summary, errors) {
     return {
       command:
         "node scripts/audit-conversation-session-case-coverage.mjs --check --review-next-md",
-      description: `下一批 review：${summary.decisionReviewQueue.nextCaseIds.join(", ") || "none"}`,
+      description: `Next review batch: ${summary.decisionReviewQueue.nextCaseIds.join(", ") || "none"}`,
       items: summary.decisionReviewQueue.nextCases,
       title: "Conversation Session Next Decision Review",
     };
@@ -1331,7 +1331,7 @@ function getDecisionReviewQueueScope(summary, errors) {
   if (reviewLimit !== null) {
     return {
       command: `node scripts/audit-conversation-session-case-coverage.mjs --check --review-queue-md --review-limit ${reviewLimit}`,
-      description: `按队列顺序前 ${reviewLimit} 个 case`,
+      description: `First ${reviewLimit} cases in queue order`,
       items: summary.decisionReviewQueue.cases.slice(0, reviewLimit),
       title: "Conversation Session Limited Decision Review",
     };
@@ -1340,7 +1340,7 @@ function getDecisionReviewQueueScope(summary, errors) {
   return {
     command:
       "node scripts/audit-conversation-session-case-coverage.mjs --check --review-queue-md",
-    description: "全部待产品决策 case",
+    description: "All cases awaiting product decision",
     items: summary.decisionReviewQueue.cases,
     title: "Conversation Session Decision Review Queue",
   };
@@ -1350,7 +1350,7 @@ function getFullDecisionReviewQueueScope(summary) {
   return {
     command:
       "node scripts/audit-conversation-session-case-coverage.mjs --check --review-queue-md",
-    description: "全部待产品决策 case",
+    description: "All cases awaiting product decision",
     items: summary.decisionReviewQueue.cases,
     title: "Conversation Session Decision Review Queue",
   };
@@ -1360,7 +1360,7 @@ function getNextDecisionReviewQueueScope(summary) {
   return {
     command:
       "node scripts/audit-conversation-session-case-coverage.mjs --check --review-next-md",
-    description: `下一批 review：${summary.decisionReviewQueue.nextCaseIds.join(", ") || "none"}`,
+    description: `Next review batch: ${summary.decisionReviewQueue.nextCaseIds.join(", ") || "none"}`,
     items: summary.decisionReviewQueue.nextCases,
     title: "Conversation Session Next Decision Review",
   };
@@ -1370,7 +1370,7 @@ function getDefaultDecisionAnswerTemplateScope(summary) {
   return {
     command:
       "node scripts/audit-conversation-session-case-coverage.mjs --check --answer-template-md",
-    description: `下一批 review：${summary.decisionReviewQueue.nextCaseIds.join(", ") || "none"}`,
+    description: `Next review batch: ${summary.decisionReviewQueue.nextCaseIds.join(", ") || "none"}`,
     items: summary.decisionReviewQueue.nextCases,
     title: "Conversation Session Decision Answer Template",
   };
@@ -1398,36 +1398,36 @@ function renderDecisionReviewQueueMarkdown(summary, scope) {
   const lines = [
     `# ${scope.title}`,
     "",
-    "目标：把当前仍待产品决策的会话区 case 按固定顺序展开，产品确认后再回写 catalog、coverage matrix 和 E2E。",
+    "Goal: list conversation-session cases still awaiting product decisions in a fixed order so they can be backfilled into the catalog, coverage matrix, and E2E tests after confirmation.",
     "",
-    "生成命令：",
+    "Generated by:",
     "",
     "```bash",
     scope.command,
     "```",
     "",
-    "## 当前状态",
+    "## Current Status",
     "",
-    "| 指标 | 当前值 |",
+    "| Metric | Value |",
     "| --- | ---: |",
-    `| Product case 总数 | ${summary.uniqueProduct.total} |`,
-    `| 已覆盖 | ${summary.uniqueProduct.covered} |`,
-    `| 待产品决策 / 自动化 | ${summary.uniqueProduct.decisionNeeded} |`,
-    `| 协议题总数 | ${summary.decisionProtocols.questions} |`,
-    `| 协议题 unanswered | ${summary.decisionProtocols.unanswered} |`,
-    `| Ready case | ${summary.decisionReadiness.readyCases} |`,
-    `| Blocked case | ${summary.decisionReadiness.blockedCases} |`,
-    `| 下一批 review | ${summary.decisionReviewQueue.nextCaseIds.join(", ") || "none"} |`,
-    `| 当前输出范围 | ${scope.description} |`,
-    `| 当前输出 case | ${scope.items.length} |`,
+    `| Total product cases | ${summary.uniqueProduct.total} |`,
+    `| Covered | ${summary.uniqueProduct.covered} |`,
+    `| Decision needed / automation | ${summary.uniqueProduct.decisionNeeded} |`,
+    `| Total protocol questions | ${summary.decisionProtocols.questions} |`,
+    `| Unanswered protocol questions | ${summary.decisionProtocols.unanswered} |`,
+    `| Ready cases | ${summary.decisionReadiness.readyCases} |`,
+    `| Blocked cases | ${summary.decisionReadiness.blockedCases} |`,
+    `| Next review batch | ${summary.decisionReviewQueue.nextCaseIds.join(", ") || "none"} |`,
+    `| Output scope | ${scope.description} |`,
+    `| Output cases | ${scope.items.length} |`,
     "",
-    "## 使用方式",
+    "## How to Use",
     "",
-    "1. 按本文件顺序 review case。",
-    "2. 对每个 `Question` 写下明确产品结论。",
-    "3. 回到对应 decision worksheet，把 `产品结论` 从 `待确认` 改成明确结论，并把 `Status` 改成 `answered`。",
-    "4. 按 `回写目标` 更新源 catalog / fault catalog / coverage matrix。",
-    "5. 产品语义明确后，再写对应 E2E，最后运行 `pnpm audit:conversation-session-coverage`。",
+    "1. Review cases in the order listed below.",
+    "2. Write an explicit product decision for each `Question`.",
+    "3. Update the corresponding decision worksheet from pending to the confirmed decision and set `Status` to `answered`.",
+    "4. Update the source catalog / fault catalog / coverage matrix according to the backfill target.",
+    "5. Once semantics are confirmed, write the E2E spec and run `pnpm audit:conversation-session-coverage`.",
     "",
     "## Review Queue",
   ];
@@ -1446,7 +1446,7 @@ function renderDecisionReviewQueueMarkdown(summary, scope) {
       `- worksheet: \`${item.worksheetKey}\``,
       `- unanswered questions: ${item.unansweredQuestionCount}`,
       "",
-      "| Question | 需要确认 | 候选答案摘要 / 验证关键词 | 回写目标 |",
+      "| Question | Needs Confirmation | Candidate Answer / Verification Keywords | Backfill Target |",
       "| --- | --- | --- | --- |",
     );
 
@@ -1464,30 +1464,30 @@ function renderDecisionAnswerTemplateMarkdown(summary, scope) {
   const lines = [
     `# ${scope.title}`,
     "",
-    "目标：给产品确认使用的可填写模板。回复时保留 `Case` 和 `Question` 编号，我会按编号回写 worksheet、catalog、coverage matrix，再进入 E2E。",
+    "Goal: fillable template for product confirmation. Keep `Case` and `Question` IDs when replying so decisions can be backfilled into worksheets, catalogs, and coverage matrix before E2E.",
     "",
-    "生成命令：",
+    "Generated by:",
     "",
     "```bash",
     scope.command,
     "```",
     "",
-    "## 当前状态",
+    "## Current Status",
     "",
-    "| 指标 | 当前值 |",
+    "| Metric | Value |",
     "| --- | ---: |",
-    `| Product case 总数 | ${summary.uniqueProduct.total} |`,
-    `| 已覆盖 | ${summary.uniqueProduct.covered} |`,
-    `| 待产品决策 / 自动化 | ${summary.uniqueProduct.decisionNeeded} |`,
-    `| 当前模板范围 | ${scope.description} |`,
-    `| 当前模板 case | ${scope.items.length} |`,
+    `| Total product cases | ${summary.uniqueProduct.total} |`,
+    `| Covered | ${summary.uniqueProduct.covered} |`,
+    `| Decision needed / automation | ${summary.uniqueProduct.decisionNeeded} |`,
+    `| Template scope | ${scope.description} |`,
+    `| Template cases | ${scope.items.length} |`,
     "",
-    "## 填写规则",
+    "## Rules",
     "",
-    "1. 每个 `Question` 都要给明确产品结论；不要继续写 `待确认`。",
-    "2. 如果选候选答案之外的方案，写在 `补充` 里。",
-    "3. 结论要能转成 UI / network / runtime / file 的稳定断言。",
-    "4. 如果某个问题要剪枝，写清楚“不需要覆盖”的原因。",
+    "1. Provide an explicit product decision for every `Question`; do not leave it pending.",
+    "2. If choosing an option outside the candidate answers, explain it in `Notes`.",
+    "3. Decisions must translate into stable UI / network / runtime / file assertions.",
+    "4. If pruning a question, state why coverage is not required.",
     "",
     "## Answer Template",
   ];
@@ -1505,16 +1505,16 @@ function renderDecisionAnswerTemplateMarkdown(summary, scope) {
         "",
         `#### ${question.questionId}`,
         "",
-        `- 需要确认：${question.reviewPrompt}`,
-        `- 候选答案/验证关键词：${question.candidateAnswer}`,
-        `- 回写目标：${question.backfillTarget}`,
-        "- 产品结论：",
-        "- 补充：",
+        `- Needs confirmation: ${question.reviewPrompt}`,
+        `- Candidate answer / keywords: ${question.candidateAnswer}`,
+        `- Backfill target: ${question.backfillTarget}`,
+        "- Product decision: ",
+        "- Notes: ",
       );
     }
   }
 
-  lines.push("", "## 可直接回复的精简格式", "", "```text");
+  lines.push("", "## Compact Reply Format", "", "```text");
 
   for (const item of scope.items) {
     lines.push(`${item.caseId}:`);
@@ -1533,17 +1533,17 @@ function renderDecisionAnswersStatusMarkdown(summary) {
   const lines = [
     "# Conversation Session Decision Answers Status",
     "",
-    "目标：检查产品答案草稿是否已经足够回写。这里的 ready 只代表 answers 草稿已填齐，不代表 catalog/coverage 已完成回写。",
+    "Goal: check whether the product answer draft is complete enough to backfill. Ready means the draft answers are filled in, not that catalog/coverage backfill is already applied.",
     "",
-    "生成命令：",
+    "Generated by:",
     "",
     "```bash",
     "node scripts/audit-conversation-session-case-coverage.mjs --check --answers-status-md",
     "```",
     "",
-    "## 当前状态",
+    "## Current Status",
     "",
-    "| 指标 | 当前值 |",
+    "| Metric | Value |",
     "| --- | ---: |",
     `| Expected questions | ${summary.decisionAnswerDraft.expectedQuestions} |`,
     `| Draft rows | ${summary.decisionAnswerDraft.totalDraftRows} |`,
@@ -1578,19 +1578,19 @@ function renderDecisionBackfillPlanMarkdown(summary) {
   const lines = [
     "# Conversation Session Decision Backfill Plan",
     "",
-    "目标：把 answers 草稿中已经填齐的产品结论转换成回写清单。这里不自动修改 catalog/coverage，只列出下一步该回写的事实。",
+    "Goal: convert completed product decisions from the answer draft into a backfill checklist. Does not modify catalog/coverage automatically.",
     "",
-    `answers 输入：\`${summary.decisionAnswerDraft.sourcePath}\``,
+    `Answers input: \`${summary.decisionAnswerDraft.sourcePath}\``,
     "",
-    "生成命令：",
+    "Generated by:",
     "",
     "```bash",
     "node scripts/audit-conversation-session-case-coverage.mjs --check --backfill-plan-md",
     "```",
     "",
-    "## 当前状态",
+    "## Current Status",
     "",
-    "| 指标 | 当前值 |",
+    "| Metric | Value |",
     "| --- | ---: |",
     `| Answered questions | ${plan.stats.answeredQuestions} |`,
     `| Pending placeholders | ${plan.stats.pendingPlaceholders} |`,
@@ -1624,14 +1624,14 @@ function renderDecisionBackfillPlanMarkdown(summary) {
     for (const action of item.actions) {
       const actionText =
         action.target === "E2E spec" && item.specPath
-          ? `写入或更新 \`${escapeMarkdownTableCell(item.specPath)}\``
+          ? `Write or update \`${escapeMarkdownTableCell(item.specPath)}\``
           : escapeMarkdownTableCell(action.action);
       lines.push(`| ${action.step} | ${action.target} | ${actionText} |`);
     }
 
     lines.push(
       "",
-      "| Question | 产品结论 | 需要确认 | 回写目标 |",
+      "| Question | Product Decision | Needs Confirmation | Backfill Target |",
       "| --- | --- | --- | --- |",
     );
 
@@ -1694,19 +1694,19 @@ function renderDecisionBackfillPatchMarkdown(summary) {
   const lines = [
     "# Conversation Session Decision Backfill Patch Preview",
     "",
-    "目标：把 ready-to-backfill case 的回写动作按文件聚合成行级 patch 预览。这里不自动修改文件。",
+    "Goal: group ready-to-backfill actions by file into a line-level patch preview. Does not modify files automatically.",
     "",
-    `answers 输入：\`${summary.decisionAnswerDraft.sourcePath}\``,
+    `Answers input: \`${summary.decisionAnswerDraft.sourcePath}\``,
     "",
-    "生成命令：",
+    "Generated by:",
     "",
     "```bash",
     "node scripts/audit-conversation-session-case-coverage.mjs --check --backfill-patch-md",
     "```",
     "",
-    "## 当前状态",
+    "## Current Status",
     "",
-    "| 指标 | 当前值 |",
+    "| Metric | Value |",
     "| --- | ---: |",
     `| Ready-to-backfill cases | ${plan.stats.readyToBackfillCases} |`,
     `| Patch files | ${patchPlan.files.length} |`,
@@ -1760,17 +1760,17 @@ function renderDecisionWorkflowBoardMarkdown(summary) {
   const lines = [
     "# Conversation Session Decision Workflow Board",
     "",
-    "目标：把每个尚未 covered 的 case 放到同一张状态板里，追踪 answer draft、decision worksheet、source coverage、roadmap 和下一步动作。",
+    "Goal: track every uncovered case on one status board across answer draft, decision worksheet, source coverage, roadmap, and next action.",
     "",
-    "生成命令：",
+    "Generated by:",
     "",
     "```bash",
     "node scripts/audit-conversation-session-case-coverage.mjs --check --workflow-board-md",
     "```",
     "",
-    "## 当前状态",
+    "## Current Status",
     "",
-    "| 指标 | 当前值 |",
+    "| Metric | Value |",
     "| --- | ---: |",
     `| Workflow case | ${summary.decisionWorkflowBoard.total} |`,
     `| Draft-ready case | ${summary.decisionBackfillWorkflow.draftReadyCases} |`,

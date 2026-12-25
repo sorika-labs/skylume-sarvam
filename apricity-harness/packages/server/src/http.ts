@@ -129,7 +129,7 @@ function setupChannelServer(
   ) {
     overrides.set(IProviderProvisioningTargetService.channelName, {
       apply: async () => {
-        throw new Error("Provider Provisioning 仅支持受信 Desktop Host");
+        throw new Error("Provider Provisioning is only supported on a trusted Desktop Host");
       },
     });
   }

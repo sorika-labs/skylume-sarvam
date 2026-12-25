@@ -120,7 +120,7 @@ export function useWorkflowRunJournalSummaries(options: {
           capabilityMissingSessionRef.current = sessionId;
         } else {
           // 冷会话是这里最常见的一种，`live` 抬升时会自动再来一次；日志留痕便于排查其余。
-          logger.warn("[workflow-run] 读取 run 摘要失败（journal 回退暂缺）", {
+          logger.warn("[workflow-run] Failed to load run summaries (no journal fallback)", {
             error: error instanceof Error ? error.message : String(error),
             live,
             sessionId,

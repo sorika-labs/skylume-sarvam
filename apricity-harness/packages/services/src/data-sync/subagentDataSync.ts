@@ -157,7 +157,7 @@ async function resolveUserSubagents(): Promise<{
   const root = await resolveUserSubagentRoot();
   const migration = await migrateUserSubagentMarkdown(root);
   for (const failure of migration.failures) {
-    logger.warn(undefined, "用户 Subagent Markdown 迁移失败，按原文件计算", failure);
+    logger.warn(undefined, "Failed to migrate user Subagent Markdown; falling back to original file", failure);
   }
   const agents = new Map<string, ResolvedUserSubagent>();
   for (const filePath of await collectAgentMarkdownPaths(root)) {

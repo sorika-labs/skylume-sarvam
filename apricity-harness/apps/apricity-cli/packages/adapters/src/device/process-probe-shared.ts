@@ -107,7 +107,7 @@ export async function runProbeCommand(
   });
   if (result.error || result.status !== 0) {
     throw new ProcessProbeFailure(
-      `${file} 采样失败: ${result.stderr.trim() || String(result.status)}`,
+      `${file} sample failed: ${result.stderr.trim() || String(result.status)}`,
     );
   }
   return result.stdout;

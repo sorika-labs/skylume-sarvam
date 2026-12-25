@@ -42,14 +42,14 @@ function resolveScopeKey(scope?: AutomationWorkspaceScope): string | undefined {
 /** 无效 cron 表达式错误（供管理层向 UI 返回可展示信息）。 */
 export class InvalidCronExprError extends Error {
   constructor(cronExpr: string) {
-    super(`非法的 cron 表达式：${cronExpr}`);
+    super(`Invalid cron expression: ${cronExpr}`);
     this.name = "InvalidCronExprError";
   }
 }
 
 /** 非法的有限次数更新错误；用于阻止矛盾状态写入并误结束仍在运行的任务。 */
 export class InvalidAutomationMaxRunsUpdateError extends Error {
-  constructor(message = "清空 maxRuns 时必须在同一次更新中设置 recurring=true") {
+  constructor(message = "recurring=true must be set in the same update when clearing maxRuns") {
     super(message);
     this.name = "InvalidAutomationMaxRunsUpdateError";
   }
@@ -58,7 +58,7 @@ export class InvalidAutomationMaxRunsUpdateError extends Error {
 /** 相对延迟只用于一次性任务，并由服务端真实时钟生成调度规则。 */
 export class InvalidAutomationRelativeDelayError extends Error {
   constructor(message: string) {
-    super(`非法的相对时间定时任务：${message}`);
+    super(`Invalid relative-delay automation: ${message}`);
     this.name = "InvalidAutomationRelativeDelayError";
   }
 }
@@ -85,16 +85,16 @@ export class AutomationService {
         relativeDelayMinutes < 1 ||
         relativeDelayMinutes > 525_600)
     ) {
-      throw new InvalidAutomationRelativeDelayError("delayMinutes 必须是 1-525600 的整数");
+      throw new InvalidAutomationRelativeDelayError("delayMinutes must be an integer between 1 and 525600");
     }
     if (relativeDelayMinutes !== undefined && params.recurring) {
-      throw new InvalidAutomationRelativeDelayError("相对延迟任务必须设置 recurring=false");
+      throw new InvalidAutomationRelativeDelayError("Relative-delay automations must set recurring=false");
     }
     if (relativeDelayMinutes !== undefined && params.maxRuns !== undefined) {
-      throw new InvalidAutomationRelativeDelayError("相对延迟任务固定只运行一次，不能设置 maxRuns");
+      throw new InvalidAutomationRelativeDelayError("Relative-delay automations always run once and cannot set maxRuns");
     }
     if (relativeDelayMinutes !== undefined && params.scheduleRule) {
-      throw new InvalidAutomationRelativeDelayError("不能同时提交 delayMinutes 和 scheduleRule");
+      throw new InvalidAutomationRelativeDelayError("delayMinutes and scheduleRule cannot be provided together");
     }
     const intervalUnit = params.intervalUnit;
     const interval = params.interval;
@@ -229,7 +229,7 @@ export class AutomationService {
 
     const nextRecurring = hasIntervalCarrier ? true : (restParams.recurring ?? existing.recurring);
     if (nextRecurring && typeof restParams.maxRuns === "number") {
-      throw new InvalidAutomationMaxRunsUpdateError("无限循环任务不能设置有限次数 maxRuns");
+      throw new InvalidAutomationMaxRunsUpdateError("Infinite recurring automations cannot set a finite maxRuns");
     }
 
     // 有限任务只提交 recurring=true 时，旧 maxRuns 会被 repo.update 原样保留，

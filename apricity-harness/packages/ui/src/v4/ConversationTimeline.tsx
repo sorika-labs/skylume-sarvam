@@ -781,7 +781,7 @@ function ConversationTimelineImpl({
     }
     if (attempt.status !== "idle" || !onLoadAllOlder) return;
     attempt.status = "in-flight";
-    logger.debug("[v4-turn-navigator] 目录请求补齐完整历史", {
+    logger.debug("[v4-turn-navigator] Outline requested full history backfill", {
       attempt: attempt.attemptCount + 1,
       loadedRows: rows.length,
       sessionKey,
@@ -1471,7 +1471,7 @@ function ConversationTimelineImpl({
               start: anchorMeasurement.start,
             }
           : null;
-      logger.debug("[v4-timeline] 接近历史窗口顶部，自动预取更早行", {
+      logger.debug("[v4-timeline] Near top of history window, prefetching earlier rows", {
         scrollTop: element.scrollTop,
         triggerPx,
       });
@@ -1529,7 +1529,7 @@ function ConversationTimelineImpl({
         }
         lastObservedScrollTopRef.current = element.scrollTop;
         syncTurnNavigatorViewport(element);
-        logger.debug("[v4-turn-navigator] 定位用户 query", {
+        logger.debug("[v4-turn-navigator] Scrolling to user query", {
           behavior,
           rowId: target.rowId,
           unitIndex: target.unitIndex,
@@ -1564,7 +1564,7 @@ function ConversationTimelineImpl({
         if (currentElement && scrollMountedQuery(currentElement)) return;
         remainingAttempts -= 1;
         if (remainingAttempts <= 0) {
-          logger.warn("[v4-turn-navigator] query 锚点挂载超时", {
+          logger.warn("[v4-turn-navigator] Timed out waiting for query anchor mount", {
             rowId: target.rowId,
             unitIndex: target.unitIndex,
           });

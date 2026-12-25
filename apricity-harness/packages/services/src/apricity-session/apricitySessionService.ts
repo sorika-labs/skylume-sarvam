@@ -145,7 +145,7 @@ export function createApricitySessionService({
     } catch (error) {
       logger.warn(
         undefined,
-        `[apricity-session-service] ${tag} syncSnapshotAndBroadcast 失败 taskId=${snapshot.session.sessionId}`,
+        `[apricity-session-service] ${tag} syncSnapshotAndBroadcast failed taskId=${snapshot.session.sessionId}`,
         error,
       );
     }
@@ -214,13 +214,13 @@ export function createApricitySessionService({
       const startedAt = Date.now();
       const sessionTraceId = params.sessionTraceId ?? createSessionTraceId();
       const agentParams = await withResolvedMcpServers({ ...params, sessionTraceId });
-      logger.info(sessionTraceId, "[apricity-session-service] createSession 分配 session trace", {
+      logger.info(sessionTraceId, "[apricity-session-service] createSession assigned session trace", {
         persistence: agentParams.persistence,
         workspaceIdentity: agentParams.workspaceIdentity,
         workspacePath: agentParams.workspacePath,
       });
       const snapshot = await agentService.createSession(agentParams);
-      logger.info(sessionTraceId, "[apricity-session-service] createSession agent 返回", {
+      logger.info(sessionTraceId, "[apricity-session-service] createSession agent returned", {
         durationMs: Date.now() - startedAt,
         mcpServerCount: agentParams.mcpServers?.length ?? 0,
         persistence: agentParams.persistence,
@@ -254,7 +254,7 @@ export function createApricitySessionService({
         // 语义化成 task_created（insert-active）需连同乐观插入去重一起改。
         broadcastReason: "task_meta_changed",
       });
-      logger.info(sessionTraceId, "[apricity-session-service] createSession task index 同步完成", {
+      logger.info(sessionTraceId, "[apricity-session-service] createSession task index sync completed", {
         broadcastDurationMs: Date.now() - broadcastStartedAt,
         durationMs: Date.now() - startedAt,
         sessionId: snapshot.session.sessionId,
@@ -290,7 +290,7 @@ export function createApricitySessionService({
           thoughtLevelOverride = undefined;
           logger.warn(
             undefined,
-            "[apricity-session-service] resumeSession 跳过不支持的 task 思考强度",
+            "[apricity-session-service] resumeSession skipped unsupported task reasoning level",
             {
               availableThoughtLevels: Array.from(
                 readSnapshotAvailableThoughtLevels(snapshot) ?? [],
@@ -305,7 +305,7 @@ export function createApricitySessionService({
         }
       }
       if (thoughtLevelOverride && snapshot.settings.thoughtLevel.current !== thoughtLevelOverride) {
-        logger.info(undefined, "[apricity-session-service] resumeSession 重放 task 思考强度", {
+        logger.info(undefined, "[apricity-session-service] resumeSession replayed task reasoning level", {
           requestedThoughtLevel: thoughtLevelOverride,
           sessionId: agentParams.sessionId,
           snapshotThoughtLevel: snapshot.settings.thoughtLevel.current ?? null,
@@ -357,7 +357,7 @@ export function createApricitySessionService({
           modelOverride,
         );
       }
-      logger.info(undefined, "[apricity-session-service] resumeSession 历史恢复完成", {
+      logger.info(undefined, "[apricity-session-service] resumeSession history recovery completed", {
         agentDurationMs,
         broadcastDurationMs: shouldBroadcastSnapshot ? Date.now() - broadcastStartedAt : 0,
         broadcastSnapshot: shouldBroadcastSnapshot,
@@ -381,7 +381,7 @@ export function createApricitySessionService({
         withApiRetryRuntime(await agentService.readSession(params)),
         params,
       );
-      logger.info(undefined, "[apricity-session-service] readSession 历史快照读取完成", {
+      logger.info(undefined, "[apricity-session-service] readSession historical snapshot read completed", {
         deliveryKind: params.deliveryKind,
         durationMs: Date.now() - startedAt,
         messageLimit: params.messageLimit ?? null,
@@ -410,7 +410,7 @@ export function createApricitySessionService({
       // 手机 replayable 首发由 task facade 消费 deferred draft，需要在这里清除草稿标记
       // 并通知 task index 同步，避免桌面后续控制同一 task 时仍按 deferred 规则跳过同步。
       notifySyncer(params);
-      logger.info(undefined, "[apricity-session-service] deferred draft session 已提升为 task", {
+      logger.info(undefined, "[apricity-session-service] Promoted deferred draft session to task", {
         sessionId: params.sessionId,
         workspaceIdentity: params.workspaceIdentity ?? null,
         workspacePath: params.workspacePath,
@@ -438,7 +438,7 @@ export function createApricitySessionService({
         // 不能回退到无条件 close，否则可能关闭刚被其他客户端提升的 active task。
         logger.warn(
           undefined,
-          "[apricity-session-service] 条件关闭 deferred draft 失败，保留旧 session",
+          "[apricity-session-service] Failed to conditionally close deferred draft; keeping existing session",
           {
             error: error instanceof Error ? error.message : String(error),
             sessionId: params.sessionId,

@@ -18,7 +18,7 @@ export async function checkRemoteTargetSpecs(root = process.cwd()) {
   // readFile 和带 query 的 raw import 都可能被 affected 漏选，因此独立接入推送门禁。
   if (JSON.stringify(actual) !== JSON.stringify(extractRemoteTargetSpecs(queue)))
     throw new Error(
-      "远程目标清单已漂移，请运行 node harness/remote/sync-target-specs.mjs 并提交结果",
+      "Remote target manifest has drifted; run node harness/remote/sync-target-specs.mjs and commit the result",
     );
   return "remote target inventory matches queue";
 }

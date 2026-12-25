@@ -152,7 +152,7 @@ export function useWorkflowRunArtifactData(options: {
             } catch (caught) {
               if (!withFields || !isFieldsParamUnsupported(caught)) throw caught;
               sessionsWithoutFieldReads.add(sessionId);
-              logger.info("[workflow-artifacts] CLI 不支持只取字段，退回取整条条目", { sessionId });
+              logger.info("[workflow-artifacts] CLI does not support field projection, falling back to full entry", { sessionId });
               result = await workflowRunArtifactData(request);
             }
             if (requestVersion !== requestVersionRef.current) return;
@@ -188,7 +188,7 @@ export function useWorkflowRunArtifactData(options: {
           return;
         }
         const message = caught instanceof Error ? caught.message : String(caught);
-        logger.warn("[workflow-artifacts] 读取看板条目失败", {
+        logger.warn("[workflow-artifacts] Failed to load board entry", {
           artifactId,
           error: message,
           runId,

@@ -47,7 +47,7 @@ function readPersistedDraftFile(
   try {
     rawValue = storage?.getItem(key) ?? null;
   } catch (error) {
-    logger.warn("[chatComposerDraftStorage] 读取 composer 草稿持久化失败", {
+    logger.warn("[chatComposerDraftStorage] Failed to read persisted composer draft", {
       error: error instanceof Error ? error.message : String(error),
       key,
     });
@@ -86,7 +86,7 @@ export function clearPersistedComposerDraft(
       storage?.setItem(key, JSON.stringify(file));
     }
   } catch (error) {
-    logger.warn("[chatComposerDraftStorage] 清理 composer 草稿持久化失败", {
+    logger.warn("[chatComposerDraftStorage] Failed to clear persisted composer draft", {
       error: error instanceof Error ? error.message : String(error),
       key,
     });

@@ -11,7 +11,7 @@ const {
 async function compile() {
   const [entryPath, outputPath] = process.argv.slice(2);
   const runtime = configureBytecodeRuntime();
-  if (!runtime.electron) throw new Error("桌面 Agent 字节码必须由 Electron Node 模式编译");
+  if (!runtime.electron) throw new Error("Desktop Agent bytecode must be compiled using Electron Node mode");
   const source = await readFile(entryPath, "utf8");
   const wrapped = Module.wrap(source.replace(/^#![^\r\n]*/, ""));
   const script = new vm.Script(wrapped, {

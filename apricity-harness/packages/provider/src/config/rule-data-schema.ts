@@ -21,7 +21,7 @@ const patternSchema = z
     } catch {
       return false;
     }
-  }, "无效匹配正则");
+  }, "Invalid match regex");
 
 export const modelMatchConfigRuleSchema = z
   .object({
@@ -77,7 +77,7 @@ export const personalModelConfigRulesSchema = z
         context.addIssue({
           code: "custom",
           path: ["manualProviderModelRules", index],
-          message: "同一 Provider/Model 不能同时声明智能和手动配置",
+          message: "The same Provider/Model cannot declare both auto and manual configuration",
         });
       }
     });
@@ -117,7 +117,7 @@ export const personalProviderConfigRuleSchema = providerConfigRuleSchema
       context.addIssue({
         code: "custom",
         path: ["config", "access"],
-        message: "固定 Account Provider 的 Access 只能由 Apricity Built-in Config 声明",
+        message: "Access for fixed Account Provider can only be declared by Apricity Built-in Config",
       });
     }
   });
@@ -167,7 +167,7 @@ function checkUniqueIds(
       context.addIssue({
         code: "custom",
         path: [group, index, key],
-        message: `重复 ${key}: ${id}`,
+        message: `Duplicate ${key}: ${id}`,
       });
     seen.add(id);
   });

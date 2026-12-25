@@ -34,7 +34,7 @@ export function useSourceServerOperationLogs(
         );
         if (!disposed) setLogsByProfileId(Object.fromEntries(entries));
       } catch (error) {
-        if (!disposed) logger.warn("读取远程设备最近日志失败", error);
+        if (!disposed) logger.warn("Failed to load recent logs from remote device", error);
       } finally {
         pending = false;
         if (!disposed && queued) {

@@ -240,7 +240,7 @@ export class OffPeakTaskRepo {
 
   private getDatabase(): DatabaseSyncInstance {
     if (!this.db) {
-      throw new Error("OffPeakTaskRepo 未初始化：请先 await ensureReady()");
+      throw new Error("OffPeakTaskRepo is not initialized: call await ensureReady() first");
     }
     return this.db;
   }
@@ -503,7 +503,7 @@ export class OffPeakTaskRepo {
     if (params.modelSelection === null) return null;
     const nextModelSelection = params.modelSelection ?? readOffPeakModelSelection(row);
     if (!nextModelSelection) {
-      throw new Error(`Off-Peak task 缺少有效 ModelSelection: ${offPeakTaskId}`);
+      throw new Error(`Off-Peak task is missing a valid ModelSelection: ${offPeakTaskId}`);
     }
     // 旧列是已发布版本的回滚快照，不能因普通编辑被清空；本更新只改 model_selection，
     // 不反向改写旧身份/档位，也不为新记录伪造旧值。

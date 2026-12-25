@@ -30,7 +30,7 @@ export function scheduleRuleDefinition(rule: ApricityAutomationScheduleRule): st
 export class StaleOneShotAutomationScheduleError extends Error {
   constructor(targetAt: number) {
     super(
-      `一次性定时任务的目标时间（${new Date(targetAt).toLocaleString()}）已过去；相对时间请使用 delayMinutes，绝对时间请确认未来时刻后重试`,
+      `Target time (${new Date(targetAt).toLocaleString()}) for one-shot automation is in the past; use delayMinutes for relative scheduling, or retry with a future timestamp`,
     );
     this.name = "StaleOneShotAutomationScheduleError";
   }

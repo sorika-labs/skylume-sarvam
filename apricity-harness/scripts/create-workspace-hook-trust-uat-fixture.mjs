@@ -190,16 +190,16 @@ async function verifyFixture(workspacePath, asJson) {
   try {
     raw = JSON.parse(await readFile(targetConfigPath, "utf8"));
   } catch (error) {
-    problems.push(`配置无法读取或不是合法 JSON：${targetConfigPath}（${error.message}）`);
+    problems.push(`Config is unreadable or invalid JSON: ${targetConfigPath} (${error.message})`);
   }
 
   if (raw) {
     const hooks = raw.hooks;
     if (!hooks || typeof hooks !== "object") {
-      problems.push("配置缺少 hooks 根对象。");
+      problems.push("Config is missing the root hooks object.");
     } else {
       if (hooks.enabled !== true) {
-        problems.push(`hooks.enabled 应为 true，实际为 ${JSON.stringify(hooks.enabled)}。`);
+        problems.push(`hooks.enabled should be true, got ${JSON.stringify(hooks.enabled)}.`);
       }
       for (const [event, matchers] of Object.entries(hooks.events ?? {})) {
         for (const [matcherIndex, matcher] of (matchers ?? []).entries()) {
@@ -209,13 +209,13 @@ async function verifyFixture(workspacePath, asJson) {
             declarations.push({ label, enabled: hook?.enabled });
             // enabled 缺省即视为启用（runtime 语义是 enabled !== false）；只有显式 false 才算漂移。
             if (hook?.enabled === false) {
-              problems.push(`声明已被关闭，应为启用：${label}`);
+              problems.push(`Declaration is disabled; expected enabled: ${label}`);
             }
           }
         }
       }
       if (declarations.length === 0) {
-        problems.push("配置中没有任何 Hook 声明。");
+        problems.push("Config contains no Hook declarations.");
       }
     }
   }
@@ -223,7 +223,7 @@ async function verifyFixture(workspacePath, asJson) {
   // 未授信前 Hook 不得执行，因此证据文件在干净现场下必须不存在。
   try {
     await stat(targetEvidencePath);
-    problems.push(`上一轮的执行证据仍在，需重新生成 fixture：${targetEvidencePath}`);
+    problems.push(`Execution evidence from a previous run still exists; regenerate fixture: ${targetEvidencePath}`);
   } catch {
     // 不存在即符合预期。
   }
@@ -236,19 +236,19 @@ async function verifyFixture(workspacePath, asJson) {
   } else if (ok) {
     process.stdout.write(
       [
-        "Workspace Hook Trust UAT fixture 现场干净，可以开始本轮验收。",
+        "Workspace Hook Trust UAT fixture is clean and ready for acceptance testing.",
         `workspace:    ${workspacePath}`,
-        `declarations: ${declarations.length} 条，全部启用`,
+        `declarations: ${declarations.length} (all enabled)`,
         "",
       ].join("\n"),
     );
   } else {
     process.stderr.write(
       [
-        "Workspace Hook Trust UAT fixture 已漂移，请勿在此现场继续验收：",
+        "Workspace Hook Trust UAT fixture has drifted; do not continue testing in this state:",
         ...problems.map((item) => `  - ${item}`),
         "",
-        "重新生成干净现场：",
+        "Regenerate a clean fixture:",
         "  node scripts/create-workspace-hook-trust-uat-fixture.mjs",
         "",
       ].join("\n"),

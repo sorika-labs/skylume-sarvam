@@ -24,7 +24,7 @@ export function DesktopWindowControls() {
       .then((state) => {
         if (!disposed && !receivedEvent) setMaximized(state.isMaximized);
       })
-      .catch((error) => logger.warn("读取自绘窗口按钮状态失败", { error }));
+      .catch((error) => logger.warn("Failed to read custom window button state", { error }));
     return () => {
       disposed = true;
       unsubscribe?.();
@@ -68,7 +68,7 @@ export function DesktopWindowControls() {
           onClick={() => {
             void platform
               .executeDesktopCommand(command)
-              .catch((error) => logger.warn("执行窗口操作失败", { command, error }));
+              .catch((error) => logger.warn("Failed to execute window action", { command, error }));
           }}
         >
           <Icon className="size-4" />

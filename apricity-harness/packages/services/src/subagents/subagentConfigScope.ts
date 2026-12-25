@@ -119,7 +119,7 @@ export function createSubagentConfigScope<T>(options: {
             if (full) reset = true;
           } else {
             failed = true;
-            logger.warn(undefined, "Subagent 配置读取失败，使用内置定义并等待文件变化", {
+            logger.warn(undefined, "Failed to read Subagent config; using built-in definitions and watching for file changes", {
               path: root,
               error: String(error),
             });
@@ -135,7 +135,7 @@ export function createSubagentConfigScope<T>(options: {
       if (!disposed) {
         options.onSettled();
         if (changedPaths.size)
-          logger.info(undefined, "Subagent 配置文件更新完成", {
+          logger.info(undefined, "Subagent config file updated", {
             path: root,
             changedPaths: [...changedPaths],
             fallback: failed,
@@ -252,7 +252,7 @@ export function createSubagentConfigScope<T>(options: {
             }
           })().catch((error) => {
             if (!controller.signal.aborted && !disposed)
-              logger.warn(undefined, "Subagent 父目录监听异常，显式重载可重建监听", {
+              logger.warn(undefined, "Subagent parent directory watcher error; explicit reload can rebuild the watcher", {
                 path: parent,
                 error: String(error),
               });
@@ -268,7 +268,7 @@ export function createSubagentConfigScope<T>(options: {
           current.once("ready", ready);
           current.on("error", (error) => {
             if (disposed || watcher !== current) return;
-            logger.warn(undefined, "Subagent 文件监听异常，显式重载可重建监听", {
+            logger.warn(undefined, "Subagent file watcher error; explicit reload can rebuild the watcher", {
               path: root,
               error: String(error),
             });
@@ -282,7 +282,7 @@ export function createSubagentConfigScope<T>(options: {
     })()
       .catch((error) => {
         if (!disposed)
-          logger.warn(undefined, "Subagent 文件监听初始化失败，显式重载可重建监听", {
+          logger.warn(undefined, "Failed to initialize Subagent file watcher; explicit reload can rebuild the watcher", {
             path: root,
             error: String(error),
           });
@@ -333,7 +333,7 @@ export function createSubagentConfigScope<T>(options: {
       const current = watcher;
       watcher = undefined;
       void current?.close().catch((error) =>
-        logger.warn(undefined, "Subagent 文件监听关闭失败", {
+        logger.warn(undefined, "Failed to close Subagent file watcher", {
           path: root,
           error: String(error),
         }),

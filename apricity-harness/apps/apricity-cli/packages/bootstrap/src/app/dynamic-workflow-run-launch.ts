@@ -605,7 +605,7 @@ function requireActorModelSelection(runtime: AgentRuntime, actor: ActorRef): Mod
   const selection = runtime.getSessionModelSelection();
   if (selection === undefined) {
     throw new Error(
-      `actor 会话没有模型选择，无法记录 resolvedModel: ${actor.siteId}#${actor.ordinal}`,
+      `Actor session has no model selection; cannot record resolvedModel: ${actor.siteId}#${actor.ordinal}`,
     );
   }
   return selection;

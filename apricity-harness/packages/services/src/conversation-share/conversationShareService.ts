@@ -401,7 +401,7 @@ const IMPORTED_SHARE_TITLE_PREFIX: Readonly<Record<"zh-CN" | "en-US", string>> =
 
 function formatImportedShareSessionTitle(shareTitle: string, locale: Locale | undefined): string {
   // 只内置中英前缀：未知语言保持原来的中文默认，ja-JP 等其它语言用英文。
-  const prefixLocale = locale === undefined ? "zh-CN" : toZhOrEnLocale(locale);
+  const prefixLocale = locale === undefined ? "en-US" : toZhOrEnLocale(locale);
   return `${IMPORTED_SHARE_TITLE_PREFIX[prefixLocale]}${shareTitle.trim()}`;
 }
 
@@ -632,7 +632,7 @@ function capabilitiesFingerprint(capabilities: ConversationShareCapabilities): s
 }
 
 function attachmentDisplayName(fileName: string): string {
-  return basename(fileName.replace(/\\/gu, "/")) || "附件";
+  return basename(fileName.replace(/\\/gu, "/")) || "attachment";
 }
 
 /**

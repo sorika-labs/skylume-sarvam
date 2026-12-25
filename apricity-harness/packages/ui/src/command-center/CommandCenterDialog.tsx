@@ -639,7 +639,7 @@ export const CommandCenterDialog = memo(function CommandCenterDialogComponent({
       rememberSearch("commands");
       closeDialog();
       void Promise.resolve(command.run()).catch((error) => {
-        logger.error("[CommandCenter] 命令执行失败", {
+        logger.error("[CommandCenter] Command execution failed", {
           commandId: command.id,
           error,
         });

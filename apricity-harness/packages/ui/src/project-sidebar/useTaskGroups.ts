@@ -32,7 +32,7 @@ export function useTaskGroups(tree: ProjectTree) {
     } catch (cause) {
       if (request === serial.current) {
         setError(String(cause));
-        logger.error("[task-groups] 读取分组失败", cause);
+        logger.error("[task-groups] Failed to load task groups", cause);
       }
     }
   }, [service]);
@@ -75,7 +75,7 @@ export function useTaskGroups(tree: ProjectTree) {
     ).then((results) => {
       for (const result of results)
         if (result.status === "rejected")
-          logger.warn("[task-groups] 任务登记未完成，保留原结构", result.reason);
+          logger.warn("[task-groups] Task registration incomplete, keeping existing structure", result.reason);
       if (active) void refresh();
     });
     return () => {

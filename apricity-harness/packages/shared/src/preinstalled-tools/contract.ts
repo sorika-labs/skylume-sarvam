@@ -30,7 +30,7 @@ const relativePathSchema = z
       !value.includes("\0") &&
       !/[\\:]/.test(value) &&
       value.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
-    "必须是归档内的安全相对路径",
+    "Must be a safe relative path inside the archive",
   );
 const absolutePathSchema = z
   .string()
@@ -39,7 +39,7 @@ const absolutePathSchema = z
     (value) =>
       !value.includes("\0") &&
       (value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(value) || /^\\\\[^\\]+\\[^\\]+/.test(value)),
-    "必须是绝对路径",
+    "Must be an absolute path",
   );
 const entryNameSchema = z
   .string()
@@ -139,7 +139,7 @@ export const preinstalledToolConfigurationSchema = z
     displayName: z.string().min(1),
     manifest: preinstalledToolManifestSchema.nullable(),
   })
-  .refine((tool) => !tool.manifest || tool.manifest.toolId === tool.toolId, "资源必须属于当前工具");
+  .refine((tool) => !tool.manifest || tool.manifest.toolId === tool.toolId, "Resource must belong to the current tool");
 function joinDownloadUrl(baseUrl: string, path: string): string {
   // 版本号可能带 +，按段编码，避免 CDN 把它当成另一个对象 key。
   return `${baseUrl.replace(/\/+$/, "")}/${path.split("/").map(encodeURIComponent).join("/")}`;

@@ -151,13 +151,13 @@ export function reportPlanUsageRequestToArms(
 
   try {
     void Promise.resolve(reporter.reportArmsCustomEvent(payload)).catch((error) => {
-      logger.warn("[plan-usage] ARMS 上报失败", {
+      logger.warn("[plan-usage] ARMS report failed", {
         providerId,
         error: error instanceof Error ? error.message : String(error),
       });
     });
   } catch (error) {
-    logger.warn("[plan-usage] ARMS 上报异常", {
+    logger.warn("[plan-usage] ARMS report threw an error", {
       providerId,
       error: error instanceof Error ? error.message : String(error),
     });
@@ -208,14 +208,14 @@ export function reportPlanUsageModelRequestStartedToArms(
 
   try {
     void Promise.resolve(reporter.reportArmsCustomEvent(payload)).catch((error) => {
-      logger.warn("[plan-usage] ARMS 上报失败", {
+      logger.warn("[plan-usage] ARMS report failed", {
         providerId,
         status,
         error: error instanceof Error ? error.message : String(error),
       });
     });
   } catch (error) {
-    logger.warn("[plan-usage] ARMS 上报异常", {
+    logger.warn("[plan-usage] ARMS report threw an error", {
       providerId,
       status,
       error: error instanceof Error ? error.message : String(error),
@@ -255,13 +255,13 @@ export function reportPlanUsageTtftToArms(
 
   try {
     void Promise.resolve(reporter.reportArmsCustomEvent(payload)).catch((error) => {
-      logger.warn("[plan-usage] ARMS TTFT 上报失败", {
+      logger.warn("[plan-usage] ARMS TTFT report failed", {
         providerId,
         error: error instanceof Error ? error.message : String(error),
       });
     });
   } catch (error) {
-    logger.warn("[plan-usage] ARMS TTFT 上报异常", {
+    logger.warn("[plan-usage] ARMS TTFT report threw an error", {
       providerId,
       error: error instanceof Error ? error.message : String(error),
     });

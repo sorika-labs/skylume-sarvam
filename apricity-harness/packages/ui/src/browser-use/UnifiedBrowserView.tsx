@@ -216,7 +216,7 @@ export function UnifiedBrowserView({
       () => target.setZoomFactor(targetZoomFactor),
       undefined,
       (error) => {
-        logger.debug("[browser-use] 跳过未就绪 webview 的 zoom 同步", {
+        logger.debug("[browser-use] Skipping zoom sync for unready webview", {
           error: error instanceof Error ? error.message : String(error),
           targetZoomFactor,
         });
@@ -316,7 +316,7 @@ export function UnifiedBrowserView({
   webviewTeardownProbeRef.current.hasNavigated = hasNavigated;
   const logWebviewTeardown = useCallback((trigger: string) => {
     const probe = webviewTeardownProbeRef.current;
-    logger.info("[browser-use] webview 节点离开 DOM（guest 将被销毁）", {
+    logger.info("[browser-use] Webview node detached from DOM (guest will be destroyed)", {
       browserKey: probe.browserKey,
       generation: probe.generation,
       guestReported: lastReportedGuestRef.current,
@@ -421,7 +421,7 @@ export function UnifiedBrowserView({
             synchronizeInitialHumanViewport();
             return;
           }
-          logger.warn("[browser-use] main 拒绝 guest attach，等待按 owner scope 重绑", {
+          logger.warn("[browser-use] Main rejected guest attach, waiting to rebind by owner scope", {
             browserKey,
             reason: result.reason,
             recoveryRequested: result.recoveryRequested,
@@ -433,7 +433,7 @@ export function UnifiedBrowserView({
           }
         })
         .catch((error) => {
-          logger.debug("[browser-use] 上报 guest webContentsId 失败", {
+          logger.debug("[browser-use] Failed to report guest webContentsId", {
             error: error instanceof Error ? error.message : String(error),
           });
         });
@@ -462,14 +462,14 @@ export function UnifiedBrowserView({
         webContentsId: lastReported.webContentsId,
       });
       if (!detached) {
-        logger.warn("[browser-use] main 未确认旧 guest CDP 已断开，取消 webview 重建", {
+        logger.warn("[browser-use] Main did not confirm old guest CDP disconnect, aborting webview rebuild", {
           browserKey,
           webContentsId: lastReported.webContentsId,
         });
       }
       return detached;
     } catch (error) {
-      logger.warn("[browser-use] 请求 main 断开旧 guest CDP 失败，取消 webview 重建", {
+      logger.warn("[browser-use] Failed to request old guest CDP disconnect from main, aborting webview rebuild", {
         browserKey,
         error: error instanceof Error ? error.message : String(error),
         webContentsId: lastReported.webContentsId,
@@ -573,7 +573,7 @@ export function UnifiedBrowserView({
         }
       })
       .catch((error) =>
-        logger.debug("[browser-use] 最近访问预览采集失败", {
+        logger.debug("[browser-use] Failed to capture recent visit preview", {
           error: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -597,7 +597,7 @@ export function UnifiedBrowserView({
       // guest 在 dom-ready 前 / 导航 churn / 重附过程中未 attach，同步方法会抛
       // "must be attached to the DOM"，统一走 safeWebviewCall 兜底，避免冒泡到 window.onerror。
       const onDetached = (error: unknown) => {
-        logger.debug("[browser-use] 跳过未就绪 webview 的状态同步", {
+        logger.debug("[browser-use] Skipping state sync for unready webview", {
           error: error instanceof Error ? error.message : String(error),
         });
       };
@@ -821,7 +821,7 @@ export function UnifiedBrowserView({
       if (event.errorCode === -3) return;
       if (event.errorCode === -2 && isDownloadNavigationFailure(event.validatedURL, "ERR_FAILED"))
         return;
-      logger.warn("[browser-use] 页面加载失败", {
+      logger.warn("[browser-use] Page load failed", {
         errorCode: event.errorCode,
         errorDescription: event.errorDescription,
         url: event.validatedURL,
@@ -848,7 +848,7 @@ export function UnifiedBrowserView({
     const handleRenderProcessGone = (event: ElectronWebviewRenderProcessGoneEvent) => {
       const { exitCode, reason } = event.details;
       if (!isRecoverableBrowserGuestExitReason(reason)) {
-        logger.warn("[browser-use] guest renderer 异常退出且不可自动恢复", {
+        logger.warn("[browser-use] Guest renderer crashed and cannot auto-recover", {
           browserKey,
           exitCode,
           reason,
@@ -877,7 +877,7 @@ export function UnifiedBrowserView({
         recoveryUrl && isTrackableBrowserVisitUrl(recoveryUrl) ? recoveryUrl : null;
       void cancelWebElementPicking();
 
-      logger.warn("[browser-use] guest renderer 异常退出，原位重建并恢复最近 URL", {
+      logger.warn("[browser-use] Guest renderer crashed, rebuilding in place and restoring last URL", {
         browserKey,
         exitCode,
         reason,
@@ -1005,7 +1005,7 @@ export function UnifiedBrowserView({
         ...(faviconUrl === undefined ? {} : { faviconUrl }),
       })
       .catch((error) => {
-        logger.debug("[browser-use] 上报 tab residency 失败", {
+        logger.debug("[browser-use] Failed to report tab residency", {
           error: error instanceof Error ? error.message : String(error),
           tabId: browserKey,
         });
@@ -1046,7 +1046,7 @@ export function UnifiedBrowserView({
       lastAppliedInitialUrlRef.current = null;
       lastReportedGuestRef.current = null;
 
-      logger.warn("[browser-use] 显式导航触发重建失败的 guest renderer", {
+      logger.warn("[browser-use] Explicit navigation triggered rebuild of failed guest renderer", {
         browserKey,
         recoveryUrl,
         trigger,
@@ -1197,7 +1197,7 @@ export function UnifiedBrowserView({
       },
       undefined,
       (error) => {
-        logger.debug("[browser-use] 跳过未就绪 webview 的操作", {
+        logger.debug("[browser-use] Skipping action on unready webview", {
           error: error instanceof Error ? error.message : String(error),
         });
       },
@@ -1267,7 +1267,7 @@ export function UnifiedBrowserView({
           if (sourceUrl) platform.openExternal(sourceUrl);
         })
         .catch((error: unknown) => {
-          logger.warn("[browser-use] 还原预览源文件失败", {
+          logger.warn("[browser-use] Failed to restore preview source file", {
             error: error instanceof Error ? error.message : String(error),
           });
         });

@@ -552,7 +552,7 @@ export function useComposerAttachments(
             uploadError: message,
             uploadErrorKind: transient ? "transient" : "permanent",
           }));
-          logger.warn("[v4-composer-attachments] 附件上传失败", {
+          logger.warn("[v4-composer-attachments] Attachment upload failed", {
             attachmentId,
             error: message,
             scopeKey: targetScopeKey,
@@ -789,7 +789,7 @@ export function useComposerAttachments(
             localPath = resolvedPath?.trim() ? resolvedPath : undefined;
           } catch (error) {
             // Electron 32+ 的 File 需要经 preload webUtils 解析；失败时仍可走 Web bytes。
-            logger.warn("[v4-composer-attachments] 解析附件本地路径失败", error);
+            logger.warn("[v4-composer-attachments] Failed to resolve local attachment path", error);
           }
           const attachment = createChatComposerAttachment(file, localPath);
           if (fromPicker && localPath && !attachment.mimeType.startsWith("image/")) {
@@ -817,7 +817,7 @@ export function useComposerAttachments(
     // 系统「用 Apricity 打开」的文件只进聚焦会话的输入框，按本地路径加成附件、不发送
     // （docs/desktop/open-file-with-apricity.md）。没有聚焦输入框时 preload 先缓存，订阅后回放。
     return platform.onOpenAttachmentPaths((paths) => {
-      logger.info("[v4-composer-attachments] 收到系统打开的文件", { count: paths.length });
+      logger.info("[v4-composer-attachments] Received files opened by OS", { count: paths.length });
       addPreparedAttachments(
         paths.map((path) => {
           const attachment = createChatComposerPathAttachment(path);
@@ -860,7 +860,7 @@ export function useComposerAttachments(
       const prefersSpreadsheetText =
         files.length > 0 && shouldPreferSpreadsheetClipboardText(text, html);
       if (files.length > 0) {
-        logger.debug("[v4-composer-attachments] 识别剪贴板多表示 payload", {
+        logger.debug("[v4-composer-attachments] Detected multi-representation clipboard payload", {
           clipboardTypes: Array.from(event.clipboardData.types),
           fileTypes: files.map((file) => file.type),
           prefersSpreadsheetText,
@@ -885,7 +885,7 @@ export function useComposerAttachments(
           if (!attachment) {
             // Bug 原因：这里原来抛中文 Error，再经 readFailed 的 {message} 原样露给所有语言界面。
             // 平台不支持不是一次读取失败，直接给本地化的说明即可。
-            logger.warn("[v4-composer-attachments] 当前平台不支持粘贴文本临时附件");
+            logger.warn("[v4-composer-attachments] Temporary pasted-text attachments are not supported on this platform");
             setAttachmentError(
               intl.formatMessage({ id: "chat.attachments.clipboardText.unsupported" }),
             );
@@ -893,7 +893,7 @@ export function useComposerAttachments(
           }
           addPreparedAttachments([createClipboardTextPathComposerAttachment(text, attachment)]);
         } catch (error) {
-          logger.warn("[v4-composer-attachments] 创建粘贴文本临时附件失败", error);
+          logger.warn("[v4-composer-attachments] Failed to create temporary pasted-text attachment", error);
           setAttachmentError(
             intl.formatMessage(
               { id: "chat.attachments.readFailed" },
@@ -1049,7 +1049,7 @@ export function useComposerAttachments(
       const target = targetsRef.current.get(scopeKey);
       if (item.staged || item.uploadStatus === "uploading" || item.uploadStatus === "committing") {
         void target?.transferService.cancel(item.operationId).catch((error) => {
-          logger.warn("[v4-composer-attachments] 取消远程附件失败", error);
+          logger.warn("[v4-composer-attachments] Failed to cancel remote attachment", error);
         });
       }
       commitScope(scopeKey, (items) => items.filter((candidate) => candidate.id !== id));
@@ -1107,7 +1107,7 @@ export function useComposerAttachments(
           (item.staged || item.uploadStatus === "uploading" || item.uploadStatus === "committing")
         ) {
           void target?.transferService.cleanup(item.operationId).catch((error) => {
-            logger.warn("[v4-composer-attachments] 清理未发送附件失败", error);
+            logger.warn("[v4-composer-attachments] Failed to clean up unsent attachments", error);
           });
         }
       }
@@ -1178,7 +1178,7 @@ export function useComposerAttachments(
             await target?.transferService.adopt(item.operationId);
           } catch (error) {
             // sendText 已成功，不能因 adopt 回执失败把同一条消息重新留在 composer。
-            logger.warn("[v4-composer-attachments] 附件发送后 adopt 失败", error);
+            logger.warn("[v4-composer-attachments] Failed to adopt attachment after send", error);
           }
           updateItem(targetScopeKey, item.id, (candidate) => ({
             ...candidate,

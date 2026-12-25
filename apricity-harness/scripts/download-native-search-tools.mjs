@@ -45,11 +45,11 @@ export async function downloadNativeSearchTools({
       try {
         validateBinary(artifact.binaryPath);
         ensureCachedBinaryExecutable(artifact.binaryPath, plan.platform);
-        console.log(`    [skip] ${artifact.toolId} ${artifact.release} 已存在`);
+        console.log(`    [skip] ${artifact.toolId} ${artifact.release} already exists`);
         continue;
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        console.log(`    [repair] ${artifact.toolId} 目标校验失败: ${reason}`);
+        console.log(`    [repair] ${artifact.toolId} target verification failed: ${reason}`);
       }
     }
 

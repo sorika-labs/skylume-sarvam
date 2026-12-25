@@ -163,7 +163,7 @@ export function ConversationFileSummaryPanel({
       },
       (loadError: unknown) => {
         if (disposed) return;
-        logger.warn("[ConversationFileSummaryPanel] 读取文件变更详情失败", {
+        logger.warn("[ConversationFileSummaryPanel] Failed to load file change details", {
           error: loadError instanceof Error ? loadError.message : String(loadError),
           rowId: target.rowId,
         });
@@ -229,7 +229,7 @@ export function ConversationFileSummaryPanel({
     ) {
       return;
     }
-    logger.warn("[ConversationFileSummaryPanel] 文件摘要详情为空", {
+    logger.warn("[ConversationFileSummaryPanel] File summary details are empty", {
       expectedFiles: header.fileChanges.files,
       rowId: header.rowId,
       turnId: header.turnId,

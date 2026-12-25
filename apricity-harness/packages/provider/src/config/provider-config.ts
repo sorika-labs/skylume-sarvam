@@ -314,7 +314,7 @@ export class ProviderTemplateMap extends ConfigOverlay<ProviderTemplateMap> {
     super();
     const values = new Map<ProviderTemplateId, ProviderTemplate>();
     for (const [templateId, template] of entries) {
-      if (values.has(templateId)) throw new Error(`重复 Provider Template key: ${templateId}`);
+      if (values.has(templateId)) throw new Error(`Duplicate Provider Template key: ${templateId}`);
       values.set(templateId, template);
     }
     this.#values = values;
@@ -369,7 +369,7 @@ function freezeModelIds(
   return Object.freeze(
     modelIds.map((modelId) => {
       const normalized = modelId.trim();
-      if (!normalized) throw new Error("Model ID 不能为空");
+      if (!normalized) throw new Error("Model ID cannot be empty");
       return normalized;
     }),
   );
@@ -388,7 +388,7 @@ export class ProviderConfigMap extends ConfigOverlay<ProviderConfigMap> {
     const values = new Map<ProviderId, ProviderConfigRule>();
     for (const entry of entries) {
       const rule = "providerId" in entry ? entry : { providerId: entry[0], config: entry[1] };
-      if (values.has(rule.providerId)) throw new Error(`重复 Provider key: ${rule.providerId}`);
+      if (values.has(rule.providerId)) throw new Error(`Duplicate Provider key: ${rule.providerId}`);
       values.set(rule.providerId, Object.freeze({ ...rule }));
     }
     this.#values = values;

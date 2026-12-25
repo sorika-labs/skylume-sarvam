@@ -40,7 +40,7 @@ export function useEmbeddedBrowserWheelChain({
       // 仅在网页无法继续消费对应轴时发消息，在这里续接外层自由尺寸画布的滚动链。
       responsiveCanvas.scrollBy({ behavior: "auto", left: deltaX, top: deltaY });
       // wheel 与消息流同量级，只用 debug，生产构建不会落盘。
-      logger.debug("[browser-use] guest wheel 续接自由尺寸画布", {
+      logger.debug("[browser-use] Forwarding guest wheel event to free-size canvas", {
         deltaX,
         deltaY,
         scrollLeft: responsiveCanvas.scrollLeft,

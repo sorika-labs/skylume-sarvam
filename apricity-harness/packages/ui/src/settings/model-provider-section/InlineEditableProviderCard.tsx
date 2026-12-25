@@ -365,7 +365,7 @@ export function InlineEditableProviderCard({
   const persistModelOrder = useCallback(
     async (modelIds: readonly string[]) => {
       const target = reorderModelIdsTargetRef.current;
-      if (!target) throw new Error("当前设置入口未装配 Model 调序能力");
+      if (!target) throw new Error("Model reordering is not configured for this settings entry");
       await runSaveOperation(async () => {
         await target([...modelIds]);
       });
@@ -390,7 +390,7 @@ export function InlineEditableProviderCard({
         await onSave(nextProvider);
       };
       await runSaveOperation(operation).catch((error) => {
-        logger.warn("[ModelProviderSection] 自动保存 Provider 草稿失败", {
+        logger.warn("[ModelProviderSection] Failed to auto-save provider draft", {
           providerId: provider.providerId,
           error,
         });
@@ -426,7 +426,7 @@ export function InlineEditableProviderCard({
       // Linux 下点击左侧供应商切换时，输入框 blur 与 Popover 关闭顺序不稳定，
       // 连接草稿可能在组件卸载前还没走到 blur 保存。这里在切换/卸载前兜底提交，
       // 避免“新供应商接口地址一切走就恢复为空”。
-      logger.info("[ModelProviderSection] 切换前保存未提交的供应商草稿", {
+      logger.info("[ModelProviderSection] Saving unsaved provider draft before switching", {
         providerId: provider.providerId,
         reason,
       });
@@ -476,7 +476,7 @@ export function InlineEditableProviderCard({
       if (cleanupAction === "skip-delete") {
         // 确认删除会触发详情卡片卸载；如果 cleanup 继续补保存草稿，
         // 被删除的 provider 会在 delete 后又被 save 重新创建。
-        logger.info("[ModelProviderSection] 删除中的供应商跳过 cleanup 草稿保存", {
+        logger.info("[ModelProviderSection] Skipping cleanup draft save for provider being deleted", {
           providerId: provider.providerId,
         });
         return;
@@ -485,7 +485,7 @@ export function InlineEditableProviderCard({
         selfSaveRequestedRef.current = false;
         // 模型编辑会先保存新的有效模型列表，随后父层乐观更新会触发本组件 cleanup。
         // 此时如果再用旧草稿补保存，会覆盖刚提交的模型列表。
-        logger.info("[ModelProviderSection] 内部保存触发的刷新跳过 cleanup 草稿保存", {
+        logger.info("[ModelProviderSection] Skipping cleanup draft save for refresh triggered by internal save", {
           providerId: provider.providerId,
         });
         return;
@@ -639,7 +639,7 @@ export function InlineEditableProviderCard({
       const index = models.findIndex((model) => model.modelId === originalModelId);
       const currentModel = models[index];
       if (!currentModel || !trimmed || !onSavePersonalModelDraft) {
-        throw new Error("当前设置入口未装配原子 Model Draft 保存能力");
+        throw new Error("Atomic model draft saving is not configured for this settings entry");
       }
       const next = [...models];
       next[index] = { ...nextModel, modelId: trimmed, hasPersonalConfig: true };
@@ -676,12 +676,12 @@ export function InlineEditableProviderCard({
         void runSaveOperation(
           async () => {
             if (!onDeletePersonalModel)
-              throw new Error("当前设置入口未装配 Personal Model 删除能力");
+              throw new Error("Personal model deletion is not configured for this settings entry");
             await onDeletePersonalModel(provider.providerId, model.modelId);
           },
           { modelId: model.modelId, operation: "delete" },
         ).catch((error) => {
-          logger.warn("[ModelProviderSection] 删除 Personal Model 失败", {
+          logger.warn("[ModelProviderSection] Failed to delete personal model", {
             providerId: provider.providerId,
             modelId: model.modelId,
             error,
@@ -695,7 +695,7 @@ export function InlineEditableProviderCard({
 
   const handleModelEnabledChange = useCallback(
     async (modelId: string, enabled: boolean) => {
-      if (!onSetPersonalModelEnabled) throw new Error("当前设置入口未装配 Model 启停能力");
+      if (!onSetPersonalModelEnabled) throw new Error("Model enable/disable is not configured for this settings entry");
       await runSaveOperation(
         () =>
           onSetPersonalModelEnabled(provider.providerId, modelId, enabled).then(() => undefined),
@@ -707,7 +707,7 @@ export function InlineEditableProviderCard({
 
   const handleAddModel = useCallback(
     async (model: ProviderSettingsFormModel) => {
-      if (!onAddPersonalModel) throw new Error("当前设置入口未装配 Personal Model 添加能力");
+      if (!onAddPersonalModel) throw new Error("Personal model creation is not configured for this settings entry");
       const added = { ...model, modelId: model.modelId.trim(), hasPersonalConfig: true };
       if (!added.modelId) return;
       await runSaveOperation(
@@ -729,7 +729,7 @@ export function InlineEditableProviderCard({
     (modelIds: string[]) => {
       if (!onReorderModelIds) return;
       void optimisticModelOrder.commit(modelIds).catch((error) => {
-        logger.warn("[ModelProviderSection] 保存 Personal Model 顺序失败", {
+        logger.warn("[ModelProviderSection] Failed to save personal model order", {
           providerId: provider.providerId,
           error,
         });

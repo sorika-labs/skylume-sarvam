@@ -108,13 +108,13 @@ export class ProviderRegistry {
     const modelByProviderId = new Map<ProviderId, Map<ModelId, ProviderModel>>();
     for (const provider of this.#view.providers) {
       if (providerById.has(provider.providerId)) {
-        throw new Error(`Registry 中存在重复 Provider: ${provider.providerId}`);
+        throw new Error(`Duplicate Provider in Registry: ${provider.providerId}`);
       }
       providerById.set(provider.providerId, provider);
       const models = new Map<ModelId, ProviderModel>();
       for (const model of provider.models) {
         if (models.has(model.modelId)) {
-          throw new Error(`Registry 中存在重复 Model: ${provider.providerId}/${model.modelId}`);
+          throw new Error(`Duplicate Model in Registry: ${provider.providerId}/${model.modelId}`);
         }
         models.set(model.modelId, model);
       }

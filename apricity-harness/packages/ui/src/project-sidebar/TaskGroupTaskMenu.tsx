@@ -24,7 +24,7 @@ export function TaskGroupTaskMenu({ task }: { task: ProjectTask }) {
     void groups
       .move({ node: { type: "task", task: groupTaskRef(task) }, sourceGroupId: parent, groupId })
       .catch((cause) => {
-        logger.error("[task-groups] 移动失败", cause);
+        logger.error("[task-groups] Move failed", cause);
         toast(intl.formatMessage({ id: "taskGroup.failed" }));
         void groups.refresh();
       });

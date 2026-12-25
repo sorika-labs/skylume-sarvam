@@ -113,7 +113,7 @@ export function ImagePreviewDialog({
       }
       return result.kind === "saved" ? result.path : null;
     } catch (error) {
-      logger.warn("[ImagePreviewDialog] 图片下载失败", {
+      logger.warn("[ImagePreviewDialog] Image download failed", {
         // 签名 URL 的 userinfo/query/fragment 不参与排障，禁止写入持久化日志。
         src: sanitizeImageSourceForLog(activeItem.src),
         error: error instanceof Error ? error.message : String(error),

@@ -112,7 +112,7 @@ export function useProjectTree(isDesktop = false) {
               (item) => item.id === project.id && item.hostId === project.hostId,
             );
             if (before && before.primaryRootStatus !== project.primaryRootStatus) {
-              logger.debug("[project-sidebar] 项目主目录状态变化", {
+              logger.debug("[project-sidebar] Project home directory state changed", {
                 projectId: project.id,
                 hostId: project.hostId,
                 previous: before.primaryRootStatus,
@@ -124,7 +124,7 @@ export function useProjectTree(isDesktop = false) {
         // 读取由事件触发，失败可能持续；只在错误变化时记录，避免同一故障反复刷日志。
         for (const [hostId, message] of result.errors)
           if (previous?.errors.get(hostId) !== message)
-            logger.warn("[project-sidebar] 读取远端项目失败", { hostId, error: message });
+            logger.warn("[project-sidebar] Failed to load remote projects", { hostId, error: message });
         accepted.current = {
           service,
           remote: remoteService,
@@ -153,14 +153,14 @@ export function useProjectTree(isDesktop = false) {
                 task.taskId,
               ]);
               if (navigatedDuringRead.has(navigated)) {
-                logger.info("[project-sidebar] 读取期间已打开该任务，跳过归档清理", {
+                logger.info("[project-sidebar] Task was opened while loading, skipping archive cleanup", {
                   taskId: task.taskId,
                   workspacePath: task.workspacePath,
                   workspaceIdentity: task.workspaceIdentity,
                 });
                 continue;
               }
-              logger.info("[project-sidebar] 归档后清理任务展示", {
+              logger.info("[project-sidebar] Clearing task entry after archive", {
                 taskId: task.taskId,
                 workspacePath: task.workspacePath,
                 workspaceIdentity: task.workspaceIdentity,
@@ -183,7 +183,7 @@ export function useProjectTree(isDesktop = false) {
           if (pending.organize)
             void Promise.resolve()
               .then(pending.organize)
-              .catch((cause) => logger.error("[project-sidebar] 首发组织提交失败", cause));
+              .catch((cause) => logger.error("[project-sidebar] Failed to commit initial task organization", cause));
         }
         const commit = () => {
           setTree((previous) => stabilizeProjectTree(previous, result.tree));
@@ -205,7 +205,7 @@ export function useProjectTree(isDesktop = false) {
           for (const pending of ready) {
             try {
               pending.commit();
-              logger.info("[project-sidebar] 首发目录与详情提交", pending.target);
+              logger.info("[project-sidebar] Committing initial directory and detail view", pending.target);
               pending.finish();
             } catch (cause) {
               pending.finish(cause);
@@ -222,7 +222,7 @@ export function useProjectTree(isDesktop = false) {
       if (request === serial.current) {
         setError(String(cause));
         for (const pending of pendingCommits.current) pending.finish(cause);
-        logger.error("[project-sidebar] 读取项目树失败", cause);
+        logger.error("[project-sidebar] Failed to load project tree", cause);
       }
       // Bug 原因：读取先等远端入口目录；它在冷启动时持续失败（如 Source Directory 初始化失败），
       // 侧栏没有任何快照，本地项目也一起为空。没有成功快照时只补读本地树；已有快照时
@@ -366,7 +366,7 @@ export function useProjectTree(isDesktop = false) {
           limit: 0,
         },
       )
-      .catch((cause) => logger.warn("[project-sidebar] Controller 活动订阅失败", cause));
+      .catch((cause) => logger.warn("[project-sidebar] Controller activity subscription failed", cause));
   }, [registry, scopeKey, sourceRevision, sourceVersion]);
   useEffect(() => {
     void observeSources();

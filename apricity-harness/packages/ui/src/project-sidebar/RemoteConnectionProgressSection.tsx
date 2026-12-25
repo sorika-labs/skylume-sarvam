@@ -169,7 +169,7 @@ export function RemoteConnectionProgressSection({
             .writeText(error)
             .then(() => setCopiedError(error))
             .catch((cause) => {
-              logger.warn("[project-sidebar] 复制连接错误失败", cause);
+              logger.warn("[project-sidebar] Failed to copy connection error", cause);
               toast(String(cause));
             });
         }}

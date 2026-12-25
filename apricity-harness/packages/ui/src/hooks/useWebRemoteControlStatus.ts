@@ -68,7 +68,7 @@ export function useWebRemoteControlStatus({
         const message = error instanceof Error ? error.message : String(error);
         // Bugfix: 远控连接状态来自 main/relay，桌面 UI 必须轮询才能感知手机打开的 task。
         // 轮询失败属于高频诊断信息，只走 debug，避免生产日志随刷新频率增长。
-        logger.debug("[useWebRemoteControlStatus] 同步 Web 远程控制状态失败", {
+        logger.debug("[useWebRemoteControlStatus] Failed to sync Web remote control status", {
           error: message,
         });
       }

@@ -188,6 +188,6 @@ export async function reportChatErrorBannerTelemetry(
     // 这里改走 ARMS custom，与 React ErrorBoundary 保持同一监控出口。
     await platform.reportArmsCustomEvent(buildChatErrorBannerTelemetryPayload(params));
   } catch (error) {
-    logger.warn("[ChatViewErrorBanner] ARMS 上报失败:", error);
+    logger.warn("[ChatViewErrorBanner] ARMS report failed:", error);
   }
 }

@@ -417,7 +417,7 @@ export function createApricityTaskServiceAdapter(
     // Apricity task wrapper 的字段仍叫 traceId，但这里语义已经是单次输入 inputId。
     // 先记录 inputId，后续 Apricity session 事件回投 Apricity Agent 时才能让 UI 终态按输入轮次收口。
     activePromptInputIds.set(taskKey(target), params.traceId);
-    logger.info(params.traceId, "Apricity task facade sendPrompt 开始", {
+    logger.info(params.traceId, "Apricity task facade sendPrompt started", {
       attachmentCount: params.attachments?.length ?? 0,
       queryId: params.queryId ?? null,
       reason: params.logReason ?? "direct",
@@ -503,7 +503,7 @@ export function createApricityTaskServiceAdapter(
       return ack;
     } catch (error) {
       activePromptInputIds.delete(taskKey(target));
-      logger.warn(params.traceId, "Apricity task facade sendPrompt 失败", {
+      logger.warn(params.traceId, "Apricity task facade sendPrompt failed", {
         durationMs: Date.now() - startedAt,
         error: error instanceof Error ? error.message : String(error),
         queryId: params.queryId ?? null,
@@ -606,7 +606,7 @@ export function createApricityTaskServiceAdapter(
     // 手机 host command 在 sendPrompt ACK 后仍要保持 running，
     // 否则手机刷新拿不到“已开始发送”的 pendingCommands。只有真实终态到达后才能从 host 队列移除。
     removeRuntimeCommand(params, command.commandId);
-    logger.info(command.traceId, "Apricity task command 终态收口", {
+    logger.info(command.traceId, "Apricity task command finalized", {
       commandId: command.commandId,
       terminalType,
       taskId: params.taskId,
@@ -641,7 +641,7 @@ export function createApricityTaskServiceAdapter(
     }
 
     const runningCommand = markRuntimeCommandRunning(params, command);
-    logger.info(runningCommand.traceId, "Apricity task command drain 开始", {
+    logger.info(runningCommand.traceId, "Apricity task command drain started", {
       commandId: runningCommand.commandId,
       queryId: runningCommand.queryId ?? null,
       reason,
@@ -666,7 +666,7 @@ export function createApricityTaskServiceAdapter(
       });
     } catch (error) {
       markRuntimeCommandFailed(params, runningCommand, error);
-      logger.warn(runningCommand.traceId, "Apricity task command drain 失败", {
+      logger.warn(runningCommand.traceId, "Apricity task command drain failed", {
         commandId: runningCommand.commandId,
         error: error instanceof Error ? error.message : String(error),
         reason,
@@ -682,7 +682,7 @@ export function createApricityTaskServiceAdapter(
     try {
       await drainRuntimeCommands(params, reason);
     } catch (error) {
-      logger.warn(undefined, "Apricity task command drain 调度失败", {
+      logger.warn(undefined, "Failed to schedule Apricity task command drain", {
         error: error instanceof Error ? error.message : String(error),
         reason,
         taskId: params.taskId,
@@ -983,7 +983,7 @@ export function createApricityTaskServiceAdapter(
     }
 
     if (changed) {
-      logger.debug(undefined, "Apricity snapshot 合并 live tool projection", {
+      logger.debug(undefined, "Merging live tool projection into Apricity snapshot", {
         event: "apricity_task.snapshot.live_tool_projection.merged",
         liveToolCount: liveTools.length,
         mergedToolCount,
@@ -1173,7 +1173,7 @@ export function createApricityTaskServiceAdapter(
       onRepair: (history) => {
         logger.warn(
           undefined,
-          `Claude 导入 protocol session 历史异常，按 ${history.source} 回填 taskId=${params.taskId}`,
+          `Imported Claude protocol session history is malformed; backfilling from ${history.source} taskId=${params.taskId}`,
         );
       },
     });
@@ -1214,7 +1214,7 @@ export function createApricityTaskServiceAdapter(
       if (!parsed.success) {
         logger.warn(
           undefined,
-          `读取 legacy task snapshot 非法 taskId=${params.taskId}`,
+          `Invalid legacy task snapshot taskId=${params.taskId}`,
           parsed.error.flatten(),
         );
         return null;
@@ -1253,7 +1253,7 @@ export function createApricityTaskServiceAdapter(
       rememberIndexedTaskMeta(snapshot.meta);
       return snapshot;
     } catch (error) {
-      logger.warn(undefined, `读取 legacy task snapshot 失败 taskId=${params.taskId}`, error);
+      logger.warn(undefined, `Failed to read legacy task snapshot taskId=${params.taskId}`, error);
       return null;
     }
   }
@@ -1306,20 +1306,20 @@ export function createApricityTaskServiceAdapter(
           await updateIndexedPresentation({ ...meta, migrationSource: "claudeCode" });
           logger.info(
             undefined,
-            `legacy Claude 导入 task 已升级为 Apricity session taskId=${params.taskId}`,
+            `Upgraded legacy imported Claude task to Apricity session taskId=${params.taskId}`,
           );
           return { kind: "session", snapshot };
         } catch (upgradeError) {
           logger.warn(
             undefined,
-            `legacy Claude 导入 task 升级为 Apricity session 失败，继续只读恢复 taskId=${params.taskId}`,
+            `Failed to upgrade legacy imported Claude task to Apricity session; continuing read-only recovery taskId=${params.taskId}`,
             upgradeError,
           );
         }
       }
       logger.warn(
         undefined,
-        `Apricity Protocol session 缺失，已按 legacy task snapshot 恢复 taskId=${params.taskId}`,
+        `Apricity Protocol session missing; recovered from legacy task snapshot taskId=${params.taskId}`,
         error,
       );
       return { kind: "legacy", snapshot: legacySnapshot };
@@ -1385,7 +1385,7 @@ export function createApricityTaskServiceAdapter(
     reason: "replayable_snapshot" | "resume_task",
   ): Promise<{ model?: string; thoughtLevel?: string }> {
     const meta = await taskIndexRepo.getTaskMeta(params).catch((error) => {
-      logger.warn(undefined, "读取 task index resume hint 失败，继续不带历史配置恢复", {
+      logger.warn(undefined, "Failed to read task index resume hint; continuing recovery without historical config", {
         error: error instanceof Error ? error.message : String(error),
         reason,
         taskId: params.taskId,
@@ -1399,7 +1399,7 @@ export function createApricityTaskServiceAdapter(
     if (model || thoughtLevel) {
       // task-local thoughtLevel 和 model 一样属于历史 session 恢复 hint。
       // 不回填 thoughtLevel 时，同 workspace 的 draft 默认值会在 session/resume 后覆盖 active task。
-      logger.info(undefined, "从 task index 回填 Apricity session resume 配置", {
+      logger.info(undefined, "Backfilled Apricity session resume config from task index", {
         model: model || null,
         thoughtLevel: thoughtLevel || null,
         reason,
@@ -1577,7 +1577,7 @@ export function createApricityTaskServiceAdapter(
   function mapServiceEvent(params: TaskTarget, event: ApricityAgentServiceEvent): void {
     if (event.type === "snapshot") {
       void syncTaskIndexSnapshot(event.snapshot).catch((error) => {
-        logger.warn(undefined, "同步 Apricity snapshot 到 task index 失败", error);
+        logger.warn(undefined, "Failed to sync Apricity snapshot to task index", error);
       });
       const snapshotEvent: ApricityStreamEvent = {
         type: "task_snapshot_updated",
@@ -2185,7 +2185,7 @@ export function createApricityTaskServiceAdapter(
       const commands = runtimeCommands.get(key) ?? [];
       const command = commands.find((candidate) => candidate.commandId === params.commandId);
       if (!command) {
-        logger.info(undefined, "Apricity task command 取消时已不存在", {
+        logger.info(undefined, "Apricity task command no longer exists when canceling", {
           commandId: params.commandId,
           taskId: params.taskId,
           workspaceIdentity: params.workspaceIdentity ?? null,
@@ -2199,7 +2199,7 @@ export function createApricityTaskServiceAdapter(
         };
       }
       if (command.status === "running") {
-        logger.info(command.traceId, "Apricity task command 已开始运行，跳过取消", {
+        logger.info(command.traceId, "Apricity task command already running; skipping cancel", {
           commandId: command.commandId,
           taskId: params.taskId,
           workspaceIdentity: params.workspaceIdentity ?? null,
@@ -2220,7 +2220,7 @@ export function createApricityTaskServiceAdapter(
         commands.filter((item) => item.commandId !== command.commandId),
       );
       emitRuntimeCommandSnapshotUpdated(params, command.traceId);
-      logger.info(command.traceId, "Apricity task command 已取消", {
+      logger.info(command.traceId, "Apricity task command canceled", {
         commandId: command.commandId,
         status: command.status,
         taskId: params.taskId,
@@ -2244,7 +2244,7 @@ export function createApricityTaskServiceAdapter(
             workspaceIdentity: params.workspaceIdentity,
           }
         : getTaskTarget(params.taskId);
-      logger.info(params.runId, "Apricity task facade stopGeneration 开始", {
+      logger.info(params.runId, "Apricity task facade stopGeneration started", {
         hasRunId: Boolean(params.runId),
         taskId: params.taskId,
         workspaceIdentity: target.workspaceIdentity ?? null,
@@ -2354,7 +2354,7 @@ export function createApricityTaskServiceAdapter(
         objective: params.objective,
         expectedRevision: params.expectedRevision,
       });
-      logger.info(params.inputId, "[apricity-task-service] goalSession agent 返回", {
+      logger.info(params.inputId, "[apricity-task-service] goalSession agent returned", {
         action: params.action,
         durationMs: Date.now() - startedAt,
         responseLength: result.response?.length ?? 0,
@@ -2368,7 +2368,7 @@ export function createApricityTaskServiceAdapter(
       const meta = await syncTaskIndexSnapshot(result.snapshot);
       // goal 动作后的快照收敛同为状态同步，不涉及归属，避免全局 membership 重拉。
       emitWorkspaceTaskListChanged(target, meta, "task_status_changed");
-      logger.info(params.inputId, "[apricity-task-service] goalSession task index 同步完成", {
+      logger.info(params.inputId, "[apricity-task-service] goalSession task index sync completed", {
         action: params.action,
         durationMs: Date.now() - startedAt,
         startedTurn: result.startedTurn,
@@ -2611,7 +2611,7 @@ export function createApricityTaskServiceAdapter(
         const indexStartedAt = Date.now();
         const indexedMeta = (await taskIndexRepo.getTaskMeta(params)) ?? legacySnapshot.meta;
         const indexDurationMs = Date.now() - indexStartedAt;
-        logger.info(undefined, "[apricity-task-service] 历史快照读取完成", {
+        logger.info(undefined, "[apricity-task-service] Historical snapshot read completed", {
           clientMode: params.clientMode ?? "unknown",
           durationMs: Date.now() - startedAt,
           indexDurationMs,
@@ -2639,7 +2639,7 @@ export function createApricityTaskServiceAdapter(
       const indexStartedAt = Date.now();
       const indexedMeta = await syncTaskIndexSnapshot(snapshot);
       const indexDurationMs = Date.now() - indexStartedAt;
-      logger.info(undefined, "[apricity-task-service] 历史快照读取完成", {
+      logger.info(undefined, "[apricity-task-service] Historical snapshot read completed", {
         clientMode: params.clientMode ?? "unknown",
         durationMs: Date.now() - startedAt,
         indexDurationMs,
@@ -2659,7 +2659,7 @@ export function createApricityTaskServiceAdapter(
       const startedAt = Date.now();
       const snapshot = await service.getTaskSnapshot(params);
       if (!snapshot) {
-        logger.info(undefined, "[apricity-task-service] 历史快照 ETag 读取为空", {
+        logger.info(undefined, "[apricity-task-service] Historical snapshot ETag read returned empty", {
           clientMode: params.clientMode ?? "unknown",
           durationMs: Date.now() - startedAt,
           messageLimit: params.messageLimit ?? null,
@@ -2673,7 +2673,7 @@ export function createApricityTaskServiceAdapter(
       const etag = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
       const etagDurationMs = Date.now() - etagStartedAt;
       if (params.ifNoneMatch && params.ifNoneMatch === etag) {
-        logger.info(undefined, "[apricity-task-service] 历史快照 ETag 命中缓存", {
+        logger.info(undefined, "[apricity-task-service] Historical snapshot ETag cache hit", {
           clientMode: params.clientMode ?? "unknown",
           durationMs: Date.now() - startedAt,
           etagDurationMs,
@@ -2685,7 +2685,7 @@ export function createApricityTaskServiceAdapter(
         });
         return { snapshot: null, etag, notModified: true };
       }
-      logger.info(undefined, "[apricity-task-service] 历史快照 ETag 生成完成", {
+      logger.info(undefined, "[apricity-task-service] Historical snapshot ETag generated", {
         clientMode: params.clientMode ?? "unknown",
         durationMs: Date.now() - startedAt,
         etagDurationMs,
@@ -2851,7 +2851,7 @@ export function createApricityTaskServiceAdapter(
         });
         const model = current.settings.model.current;
         // 未绑定会话可以查看，但单独切档位不能猜测 Provider/Model。
-        if (!model) throw new Error("请先选择模型，再设置思考档位");
+        if (!model) throw new Error("Please select a model before setting reasoning level");
         await sendConfigCasCommandV4(
           target,
           "switchModelConfig",
@@ -3085,7 +3085,7 @@ export function createApricityTaskServiceAdapter(
           result.deletedTaskIds.push(taskId);
         } catch (error) {
           result.failedTaskIds.push(taskId);
-          logger.warn(undefined, "[ArchivedTaskDeletion] 批次目标删除失败", { ...target, error });
+          logger.warn(undefined, "[ArchivedTaskDeletion] Failed to delete batch target", { ...target, error });
         }
       }
       if (result.deletedTaskIds.length > 0) {
@@ -4069,7 +4069,7 @@ function mapSessionEvent(
   if (eventInputId && eventInputId !== protocolTraceId) {
     logger.debug(
       eventInputId,
-      `对齐 Apricity prompt inputId eventType=${event.type} protocolTrace=${protocolTraceId}`,
+      `Aligned Apricity prompt inputId eventType=${event.type} protocolTrace=${protocolTraceId}`,
     );
   }
   const turnKey = `${resolveWorkspaceKey(params)}:${event.sessionId}:${event.turnId ?? eventInputId ?? traceId}`;
@@ -5573,7 +5573,7 @@ function recordAgentModelNetworkTelemetry(event: ApricitySessionEvent): void {
     emitNetworkTelemetryObservation(observation);
   } catch (error) {
     // 修复原因：agent 模型网络遥测属于旁路指标，sink 异常不能影响主会话消息流。
-    logger.warn(undefined, "上报 agent 模型网络遥测失败", error);
+    logger.warn(undefined, "Failed to report agent model network telemetry", error);
   }
 }
 

@@ -437,7 +437,7 @@ export function useBrowserFileLiveReload({
         .catch((error: unknown) => {
           if (cancelled) return;
           // 自动刷新只是便利功能；监听失败时页面照常可用，用户仍可手动刷新。
-          logger.warn("[browser-use] 监听本地页面资源目录失败，该目录的自动刷新不可用", {
+          logger.warn("[browser-use] Failed to watch local page asset directory; auto-reload is unavailable for it", {
             error: error instanceof Error ? error.message : String(error),
           });
         });

@@ -170,7 +170,7 @@ export function useProjectTaskNavigation(
             (error instanceof Error && error.message === "project.navigation-cancelled")
           )
             return cancelled;
-          logger.error("[project-sidebar] 打开任务失败", error);
+          logger.error("[project-sidebar] Failed to open task", error);
           toast(String(error));
           return {
             status: "unavailable",

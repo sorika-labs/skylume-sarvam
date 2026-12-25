@@ -288,7 +288,7 @@ export function useDataSyncDialog(params: {
         }));
       } catch (error) {
         if (generation !== generationRef.current) return;
-        logger.warn("[DataSync] 加载分类失败", {
+        logger.warn("[DataSync] Failed to load categories", {
           category: category.id,
           error: errorMessage(error),
         });
@@ -320,7 +320,7 @@ export function useDataSyncDialog(params: {
       );
     }
     setPushAllState("idle");
-    logger.info("[DataSync] 推送中设备断开，结果作废", {
+    logger.info("[DataSync] Device disconnected during push, discarding result", {
       sourceServerId: latestParamsRef.current.sourceServerId,
     });
     void latestParamsRef.current.onPushFinished("failed");
@@ -403,7 +403,7 @@ export function useDataSyncDialog(params: {
               throw new StalePushError();
             }
             const message = errorMessage(error);
-            logger.warn("[DataSync] 批次推送失败", {
+            logger.warn("[DataSync] Batch push failed", {
               category: category.id,
               keys: batch.map((row) => row.key),
               error: message,
@@ -436,7 +436,7 @@ export function useDataSyncDialog(params: {
           itemErrors,
           failedCount: failed,
         }));
-        logger.info("[DataSync] 分类推送完成", {
+        logger.info("[DataSync] Category push completed", {
           sourceServerId: latestParamsRef.current.sourceServerId,
           category: category.id,
           succeeded,
@@ -455,7 +455,7 @@ export function useDataSyncDialog(params: {
         afterPushQueueRef.current = afterPushQueueRef.current
           .then(() => category.afterPush?.(context))
           .catch((error: unknown) =>
-            logger.warn("[DataSync] 推送后刷新失败", {
+            logger.warn("[DataSync] Failed to refresh after push", {
               category: category.id,
               error: errorMessage(error),
             }),
@@ -468,7 +468,7 @@ export function useDataSyncDialog(params: {
         if (error instanceof StalePushError || sessionRef.current !== session) {
           throw new StalePushError();
         }
-        logger.warn("[DataSync] 分类推送失败", {
+        logger.warn("[DataSync] Category push failed", {
           category: category.id,
           error: errorMessage(error),
         });

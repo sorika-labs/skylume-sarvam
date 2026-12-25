@@ -223,7 +223,7 @@ export function useRootPlatformEffects({
     const disposeOpenWorkspacePath = platform.onOpenWorkspacePath
       ? platform.onOpenWorkspacePath((path: string) => {
           if (!allowOpenWorkspace) {
-            logger.info("[Root] 当前模式不支持通过 deep link 打开文件夹，已忽略请求");
+            logger.info("[Root] Opening a folder via deep link is not supported in this mode, ignoring request");
             return;
           }
 
@@ -238,7 +238,7 @@ export function useRootPlatformEffects({
       ? platform.onShareImport((payload) => {
           const current = pendingShareImportRef.current ?? activeShareImportRef.current;
           if (current && isShareImportIntentSame(current, payload)) {
-            logger.info("[Root] 忽略重复的 share import deep link", {
+            logger.info("[Root] Ignoring duplicate share import deep link", {
               shareCodeLength: payload.shareCode.length,
             });
             return;
@@ -260,7 +260,7 @@ export function useRootPlatformEffects({
               activeTab?.remoteSessionId || activeTab?.remoteTarget ? "remote" : "local",
           });
           setShareImportRevision((revision) => revision + 1);
-          logger.info("[Root] 收到 share import deep link", {
+          logger.info("[Root] Received share import deep link", {
             shareCodeLength: payload.shareCode.length,
           });
         })
@@ -649,7 +649,7 @@ export function useRootPlatformEffects({
       if (disposed) {
         return;
       }
-      logger.error("[Root] 同步应用菜单语言失败", { locale, error });
+      logger.error("[Root] Failed to sync application menu locale", { locale, error });
     });
 
     return () => {

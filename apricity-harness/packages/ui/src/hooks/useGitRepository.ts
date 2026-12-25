@@ -446,7 +446,7 @@ export function useGitRepository(options: {
         }
 
         const message = getErrorMessage(error);
-        logger.warn("[useGitRepository] 读取 Git 仓库状态失败", {
+        logger.warn("[useGitRepository] Failed to read Git repository status", {
           workspacePath,
           error: message,
         });

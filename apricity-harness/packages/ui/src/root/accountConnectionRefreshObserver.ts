@@ -51,7 +51,7 @@ export function createAccountConnectionRefreshObserver(
         });
       } catch (error) {
         // 提示查询失败不等于新的失效事件；不能由重复 View 发起无限通知/重试。
-        logger.lifecycle.warn("[AccountConnection] 生成套餐失效提示失败，保留当前选择", { error });
+        logger.lifecycle.warn("[AccountConnection] Failed to generate plan-expired notice, keeping current selection", { error });
       }
     },
     invalidate() {

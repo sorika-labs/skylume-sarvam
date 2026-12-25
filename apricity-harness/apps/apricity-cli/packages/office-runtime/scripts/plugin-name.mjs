@@ -11,6 +11,6 @@ export async function readPluginName(pluginRoot) {
   const manifestPath = join(pluginRoot, ".apricity-plugin", "plugin.json");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   if (typeof manifest.name !== "string" || manifest.name.length === 0)
-    throw new Error(`${manifestPath}: 缺少插件 name`);
+    throw new Error(`${manifestPath}: missing plugin name`);
   return manifest.name;
 }

@@ -191,7 +191,7 @@ export const highlightCode = (
     .catch((error) => {
       // Shiki 加载或 tokenize 失败，组件会停留在无高亮的 rawTokens 状态。
       logger.error(
-        `[ShikiHighlighter] 代码高亮失败: language=${resolvedLanguage}, theme=${resolvedTheme}`,
+        `[ShikiHighlighter] Syntax highlighting failed: language=${resolvedLanguage}, theme=${resolvedTheme}`,
         error,
       );
       subscribers.delete(tokensCacheKey);

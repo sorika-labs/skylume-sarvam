@@ -26,7 +26,7 @@ export function OccupationOnboardingVisual({
       (state) => {
         if (!disposed) setMacOSMajorVersion(state.macOSMajorVersion ?? null);
       },
-      (error) => logger.warn("[onboarding] 读取窗口圆角信息失败", { error }),
+      (error) => logger.warn("[onboarding] Failed to read window corner radius info", { error }),
     );
     return () => {
       disposed = true;

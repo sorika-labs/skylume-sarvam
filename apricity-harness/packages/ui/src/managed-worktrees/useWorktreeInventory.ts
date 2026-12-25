@@ -87,7 +87,7 @@ export function useWorktreeInventory(service: IManagedWorktreeInventoryService) 
           if (mounted.current) applyEntries(entries, seq);
         } catch (cause) {
           const message = cause instanceof Error ? cause.message : String(cause);
-          logger.warn("[managed-worktree] 读取 worktree 列表失败", { error: message });
+          logger.warn("[managed-worktree] Failed to load worktree inventory", { error: message });
           if (mounted.current)
             setState((previous) => ({ ...previous, loading: false, error: message }));
         }
@@ -120,7 +120,7 @@ export function useWorktreeInventory(service: IManagedWorktreeInventoryService) 
     void service
       .measureWorktree({ path: next.path })
       .catch((cause: unknown) => {
-        logger.warn("[managed-worktree] 计算 worktree 占用空间失败", {
+        logger.warn("[managed-worktree] Failed to compute worktree disk usage", {
           path: next.path,
           error: cause instanceof Error ? cause.message : String(cause),
         });
@@ -154,7 +154,7 @@ export function useWorktreeInventory(service: IManagedWorktreeInventoryService) 
             : {}),
         });
         if (result.ok) {
-          logger.info("[managed-worktree] 已开始删除 worktree", { path: entry.path });
+          logger.info("[managed-worktree] Started deleting worktree", { path: entry.path });
           if (mounted.current)
             setLocalRemovals((previous) =>
               previous.has(entry.path)
@@ -170,7 +170,7 @@ export function useWorktreeInventory(service: IManagedWorktreeInventoryService) 
           detail: cause instanceof Error ? cause.message : String(cause),
         };
       }
-      logger.warn("[managed-worktree] 删除 worktree 被拒绝", {
+      logger.warn("[managed-worktree] Worktree deletion rejected", {
         path: entry.path,
         code: error.code,
         detail: error.detail,

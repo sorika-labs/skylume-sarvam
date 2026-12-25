@@ -19,7 +19,7 @@ export function usePluginStoreOrder(enabled = true) {
         if (generation.current === current) setSnapshot({ service, order });
       } catch {
         if (generation.current === current) {
-          logger.warn("[PluginStoreOrder] 配置读取失败，保留当前排序");
+          logger.warn("[PluginStoreOrder] Failed to load order config, keeping current order");
         }
       }
     },

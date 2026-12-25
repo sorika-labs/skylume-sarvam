@@ -158,7 +158,7 @@ export function getWindowControllerTaskListRegistry(
             forceSnapshot: true,
           })
           .catch((error) =>
-            logger.warn("[windowControllerTaskListRegistry] Controller gap resync 失败", error),
+            logger.warn("[windowControllerTaskListRegistry] Controller gap resync failed", error),
           );
         return;
       }
@@ -233,7 +233,7 @@ export function getWindowControllerTaskListRegistry(
         subscriptionIds.add(result.ack.subscriptionId);
       }),
     ).catch((error) =>
-      logger.warn("[windowControllerTaskListRegistry] Controller subscribe 失败", error),
+      logger.warn("[windowControllerTaskListRegistry] Controller subscribe failed", error),
     );
   };
 

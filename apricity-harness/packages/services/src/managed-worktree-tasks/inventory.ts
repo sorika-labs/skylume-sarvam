@@ -106,17 +106,17 @@ export function createWorktreeInventory(deps: WorktreeInventoryDeps) {
       ports.removalGate.release(target.worktreeRoot);
     }
     if (result.ok) {
-      log.info(undefined, "worktree 已删除", { worktreeRoot: target.worktreeRoot });
+      log.info(undefined, "worktree deleted", { worktreeRoot: target.worktreeRoot });
       setRemoval(target.worktreeRoot, null);
       // 使用它的任务按"工作区目录失效"变为只读：可用性在项目变更事件到达时重新查询（§3.12）。
       await ports
         .afterChange?.()
         .catch((error: unknown) =>
-          log.warn(undefined, "删除 worktree 后发布项目变更失败", { error: String(error) }),
+          log.warn(undefined, "Failed to publish project change after deleting worktree", { error: String(error) }),
         );
       return;
     }
-    log.warn(undefined, "后台删除 worktree 失败", {
+    log.warn(undefined, "Background worktree deletion failed", {
       worktreeRoot: target.worktreeRoot,
       code: result.error.code,
       detail: result.error.detail,
@@ -201,7 +201,7 @@ export function createWorktreeInventory(deps: WorktreeInventoryDeps) {
       }
       if (!check.ok) {
         ports.removalGate.release(target.worktreeRoot);
-        log.info(undefined, "删除 worktree 被拒绝", {
+        log.info(undefined, "worktree deletion rejected", {
           worktreeRoot: target.worktreeRoot,
           code: check.error.code,
           detail: check.error.detail,
@@ -211,7 +211,7 @@ export function createWorktreeInventory(deps: WorktreeInventoryDeps) {
       // 第 7 步已确认 CLI 中没有该 worktree 内的驻留会话；后台删除期间只拦截 cwd 在其中的操作，
       // 以及 CLI 刚卸载的会话（它们可能还没有任务行，cwd 未知）。
       ports.removalGate.relax(target.worktreeRoot, check.releasedSessionIds);
-      log.info(undefined, "开始后台删除 worktree", {
+      log.info(undefined, "Starting background worktree deletion", {
         worktreeRoot: target.worktreeRoot,
         force,
         sourceMissing: target.sourceMissing,

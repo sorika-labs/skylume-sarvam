@@ -27,7 +27,7 @@ async function requireMergedCommit(cwd, commit) {
         // 多父合并逐个核对，不能把任意本地提交当作已合入。
       }
     }
-    throw new Error(`上游准入 commit 必须存在且已合入 HEAD 或当前 MERGE_HEAD：${commit}`, {
+    throw new Error(`Upstream admission commit must exist and be merged into HEAD or current MERGE_HEAD: ${commit}`, {
       cause,
     });
   }

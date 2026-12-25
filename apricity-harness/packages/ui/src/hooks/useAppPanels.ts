@@ -462,7 +462,7 @@ export function useAppPanels(options: {
     if (moved) {
       saveTaskSidePaneMemoryState(previousKey, { sidePaneState: moved.previous });
       logger.info(
-        `[App] 右侧面板 app 视图标签随工作区移动 count=${(moved.next?.tabs.length ?? 0) - (restored.sidePaneState?.tabs.length ?? 0)}`,
+        `[App] Moved side-pane app view tabs with workspace count=${(moved.next?.tabs.length ?? 0) - (restored.sidePaneState?.tabs.length ?? 0)}`,
       );
     }
     activeSidePaneMemoryKeyRef.current = sidePaneMemoryKey;
@@ -560,7 +560,7 @@ export function useAppPanels(options: {
         ? latestSidePaneMemoryRef.current.isSidePaneCollapsed
         : resolved.isSidePaneCollapsed;
       setIsSidePaneCollapsed(isSidePaneCollapsed);
-      logger.debug("[App] 同步对话右侧面板 scope", {
+      logger.debug("[App] Synced conversation side-pane scope", {
         activeTabId: resolved.sidePaneState?.activeTabId ?? null,
         activeTaskId,
         adoptedDraftTabIds: adoptedTabs.map((tab) => tab.id),
@@ -587,7 +587,7 @@ export function useAppPanels(options: {
         ...(remoteSessionId ? { remoteSessionId } : {}),
         sessionId: adoptionSessionId,
       }).catch((error: unknown) => {
-        logger.warn("[App] 草稿浏览器标签升级 owner 失败", {
+        logger.warn("[App] Failed to promote draft browser tab owner", {
           error: error instanceof Error ? error.message : String(error),
           from: BROWSER_VIEW_DRAFT_SESSION_ID,
           sessionId: adoptionSessionId,
@@ -646,7 +646,7 @@ export function useAppPanels(options: {
     if (targetKey !== activeWorkspaceKey) return;
     // 必须在本 hook 恢复目标 workspace 的 pane memory 和 owner 之后消费，不能由子 Shell effect 抢先写入旧桶。
     if (!consumeFileManager(pendingFileManagerTarget)) return;
-    logger.debug("[FileManager] 在目标工作区打开目录", {
+    logger.debug("[FileManager] Opening directory in target workspace", {
       workspaceKey: targetKey,
       ownerTaskId: sidePaneOwnerIdRef.current,
     });
@@ -659,7 +659,7 @@ export function useAppPanels(options: {
     (tab: ExtensionViewSidePaneTab) => {
       revealSidePaneForCurrentOwner();
       commitOpenedSidePaneState((current) => activateExtensionViewSidePane(current, tab));
-      logger.info(`[App] 打开右侧面板 mode=extension-view view=${tab.viewId}`);
+      logger.info(`[App] Opening side pane mode=extension-view view=${tab.viewId}`);
     },
     [commitOpenedSidePaneState, revealSidePaneForCurrentOwner],
   );
@@ -668,7 +668,7 @@ export function useAppPanels(options: {
   const handleOpenExtensionLogs = useCallback(() => {
     revealSidePaneForCurrentOwner();
     commitOpenedSidePaneState(activateExtensionLogsSidePane);
-    logger.info("[App] 打开右侧面板 mode=extension-logs");
+    logger.info("[App] Opening side pane mode=extension-logs");
   }, [commitOpenedSidePaneState, revealSidePaneForCurrentOwner]);
 
   /**
@@ -778,7 +778,7 @@ export function useAppPanels(options: {
               workspaceKey: workspaceIdentity?.trim() || workspaceAbsPath,
             }),
           );
-          logger.debug("[App] 打开 office 查看面板并加载文件", {
+          logger.debug("[App] Opening office viewer pane and loading file", {
             surfaceId: surface.id,
             path: source.path,
             workspaceKey: workspaceIdentity?.trim() || workspaceAbsPath,
@@ -790,7 +790,7 @@ export function useAppPanels(options: {
             onFallback: fallback,
           });
         } catch (error) {
-          logger.warn("[office-viewer] 分流到查看面板失败，回退 Preview Pane 预览", {
+          logger.warn("[office-viewer] Failed to route to viewer pane, falling back to Preview Pane", {
             path: source.path,
             message: error instanceof Error ? error.message : String(error),
           });
@@ -844,7 +844,7 @@ export function useAppPanels(options: {
           const activePath =
             activeTab?.type === "code-viewer" ? (activeTab.source.path ?? "none") : "none";
           logger.info(
-            `[App] 切换右侧面板 mode=code-viewer workspace=${workspaceAbsPath} title=${source.title} path=${activePath} tabs=${next.tabs.length}`,
+            `[App] Switching side pane mode=code-viewer workspace=${workspaceAbsPath} title=${source.title} path=${activePath} tabs=${next.tabs.length}`,
           );
           return next;
         });
@@ -867,7 +867,7 @@ export function useAppPanels(options: {
       commitOpenedSidePaneState((current) => {
         const next = openCodeViewerSidePanes(current, sources, sidePaneOwnerIdRef.current, 0);
         logger.info(
-          `[App] 批量打开右侧预览 workspace=${workspaceAbsPath} sources=${sources.length} tabs=${next.tabs.length}`,
+          `[App] Batch opening side-pane previews workspace=${workspaceAbsPath} sources=${sources.length} tabs=${next.tabs.length}`,
         );
         return next;
       });
@@ -911,7 +911,7 @@ export function useAppPanels(options: {
       }
       if (isCurrentOwner) revealSidePaneForCurrentOwner();
       logger.info(
-        `[App] ${isCurrentOwner ? "切换" : "后台挂载"}右侧面板 mode=browser workspace=${sourceWorkspaceKey} sessionId=${sourceSessionId} url=${payload.url}`,
+        `[App] ${isCurrentOwner ? "Switching" : "Background-mounting"} side pane mode=browser workspace=${sourceWorkspaceKey} sessionId=${sourceSessionId} url=${payload.url}`,
       );
       commitOpenedSidePaneState((current) =>
         isShareUrl
@@ -945,7 +945,7 @@ export function useAppPanels(options: {
   const handleToggleBrowser = useCallback(() => {
     if (!supportsEmbeddedBrowser) {
       // 能力边界：Web/mobile 当前不支持 Electron webview，不创建 Browser side pane。
-      logger.info(`[App] 当前壳层不支持内嵌浏览器，忽略切换请求 workspace=${workspaceAbsPath}`);
+      logger.info(`[App] Embedded browser is not supported in this shell, ignoring switch request workspace=${workspaceAbsPath}`);
       return;
     }
 
@@ -964,7 +964,7 @@ export function useAppPanels(options: {
       }
       const nextActiveTab = getActiveSidePaneTab(next);
       logger.info(
-        `[App] 切换右侧面板 mode=${nextActiveTab?.type ?? "none"} workspace=${workspaceAbsPath} tabs=${next?.tabs.length ?? 0}`,
+        `[App] Switching side pane mode=${nextActiveTab?.type ?? "none"} workspace=${workspaceAbsPath} tabs=${next?.tabs.length ?? 0}`,
       );
       return next;
     });
@@ -979,7 +979,7 @@ export function useAppPanels(options: {
   const handleOpenBrowserTab = useCallback(() => {
     if (!supportsEmbeddedBrowser) {
       // 能力边界：Web/mobile 当前不支持 Electron webview，不创建 Browser side pane。
-      logger.info(`[App] 当前壳层不支持内嵌浏览器，忽略新建请求 workspace=${workspaceAbsPath}`);
+      logger.info(`[App] Embedded browser is not supported in this shell, ignoring new tab request workspace=${workspaceAbsPath}`);
       return;
     }
 
@@ -988,7 +988,7 @@ export function useAppPanels(options: {
       const next = openBrowserSidePane(current);
       const activeTab = getActiveSidePaneTab(next);
       logger.info(
-        `[App] 新建右侧浏览器 tab=${activeTab?.id ?? "none"} workspace=${workspaceAbsPath} tabs=${next.tabs.length}`,
+        `[App] Created side-pane browser tab=${activeTab?.id ?? "none"} workspace=${workspaceAbsPath} tabs=${next.tabs.length}`,
       );
       return next;
     });
@@ -1030,7 +1030,7 @@ export function useAppPanels(options: {
       // 要么交给 Electron 默认创建 BrowserWindow。main 进程已拦截并校验 URL，
       // renderer 这里只把受控请求落到当前可见 workspace 的右侧 Browser tab。
       logger.info(
-        `[App] webview 请求打开右侧浏览器 tab workspace=${workspaceAbsPath} url=${request.url} disposition=${request.disposition}`,
+        `[App] Webview requested side-pane browser tab workspace=${workspaceAbsPath} url=${request.url} disposition=${request.disposition}`,
       );
       handleOpenBrowserUrl(request);
     });
@@ -1059,7 +1059,7 @@ export function useAppPanels(options: {
       commitSidePaneState(() => result.state);
       if (result.shouldReveal) revealSidePaneForCurrentOwner();
       logger.info(
-        `[App] ${result.shouldReveal ? "展开并激活" : "后台挂载"} browser-use tab workspace=${payload.workspaceKey} sessionId=${payload.sessionId} tabId=${payload.tabId}`,
+        `[App] ${result.shouldReveal ? "Revealing and activating" : "Background-mounting"} browser-use tab workspace=${payload.workspaceKey} sessionId=${payload.sessionId} tabId=${payload.tabId}`,
       );
     },
     [commitSidePaneState, isDesktop, revealSidePaneForCurrentOwner, workspaceRemoteSessionId],
@@ -1110,7 +1110,7 @@ export function useAppPanels(options: {
           );
         } else {
           // visibility 与 browser command 同数量级，忽略迟到事件只记开发日志，避免生产刷盘。
-          logger.debug("[App] 忽略无现存 shell 的 browser-use visibility", {
+          logger.debug("[App] Ignoring browser-use visibility without an existing shell", {
             sessionId: payload.sessionId,
             tabId: payload.tabId,
             workspaceKey: payload.workspaceKey,
@@ -1218,7 +1218,7 @@ export function useAppPanels(options: {
       }
       const activeTab = getActiveSidePaneTab(next);
       logger.info(
-        `[App] 切换右侧面板 mode=${activeTab?.type ?? "none"} workspace=${workspaceAbsPath} tabs=${next?.tabs.length ?? 0}`,
+        `[App] Switching side pane mode=${activeTab?.type ?? "none"} workspace=${workspaceAbsPath} tabs=${next?.tabs.length ?? 0}`,
       );
       return next;
     });
@@ -1232,7 +1232,7 @@ export function useAppPanels(options: {
       // 如果当前已经在 Git tab 上，toggle 会把它关掉，导致切到文件变更范围反而看不到内容。
       revealSidePaneForCurrentOwner();
       logger.info(
-        `[App] 打开右侧面板 mode=git workspace=${workspaceAbsPath} tabs=${next.tabs.length}`,
+        `[App] Opening side pane mode=git workspace=${workspaceAbsPath} tabs=${next.tabs.length}`,
       );
       return next;
     });
@@ -1243,7 +1243,7 @@ export function useAppPanels(options: {
       // Treemapping 功能当前需要从侧边栏隐藏。保留回调形状给消息链路兼容，
       // 但不再创建 side pane tab，避免 header 或旧入口绕过菜单隐藏。
       logger.debug(
-        `[App] 已隐藏 treemapping 侧边栏入口 workspace=${workspaceAbsPath} source=${source?.kind ?? "current"}`,
+        `[App] Hid treemapping sidebar entry workspace=${workspaceAbsPath} source=${source?.kind ?? "current"}`,
       );
     },
     [workspaceAbsPath],
@@ -1262,7 +1262,7 @@ export function useAppPanels(options: {
         title: board.name,
       });
       logger.info(
-        `[App] 打开右侧面板 mode=whiteboard workspace=${workspaceAbsPath} board=${board.id} tabs=${next.tabs.length}`,
+        `[App] Opening side pane mode=whiteboard workspace=${workspaceAbsPath} board=${board.id} tabs=${next.tabs.length}`,
       );
       return next;
     });
@@ -1289,7 +1289,7 @@ export function useAppPanels(options: {
     commitOpenedSidePaneState((current) => {
       const next = activateDeveloperToolsSidePane(current);
       logger.info(
-        `[App] 打开右侧面板 mode=developer-tools workspace=${workspaceAbsPath} tabs=${next.tabs.length}`,
+        `[App] Opening side pane mode=developer-tools workspace=${workspaceAbsPath} tabs=${next.tabs.length}`,
       );
       return next;
     });
@@ -1306,7 +1306,7 @@ export function useAppPanels(options: {
         remoteSessionId: workspaceRemoteSessionId,
       });
       logger.info(
-        `[App] 新建右侧终端 tab=${title} workspace=${workspaceAbsPath} tabs=${next.tabs.length}`,
+        `[App] Created side-pane terminal tab=${title} workspace=${workspaceAbsPath} tabs=${next.tabs.length}`,
       );
       return next;
     });
@@ -1327,7 +1327,7 @@ export function useAppPanels(options: {
       commitOpenedSidePaneState((current) => {
         const next = openModelTrajectorySidePane(current, params);
         logger.info(
-          `[App] 打开右侧面板 mode=model-trajectory workspace=${workspaceAbsPath} taskId=${params.taskId} tabs=${next.tabs.length}`,
+          `[App] Opening side pane mode=model-trajectory workspace=${workspaceAbsPath} taskId=${params.taskId} tabs=${next.tabs.length}`,
         );
         return next;
       });
@@ -1362,7 +1362,7 @@ export function useAppPanels(options: {
         });
         lastActiveSubagentTabByRootRef.current.set(rootSessionId, next.activeTabId);
         logger.debug(
-          `[App] 打开子智能体右侧 tab parent=${request.parentSessionId} child=${request.childSessionId} workspace=${workspaceKey}`,
+          `[App] Opening subagent side-pane tab parent=${request.parentSessionId} child=${request.childSessionId} workspace=${workspaceKey}`,
         );
         return next;
       });
@@ -1419,7 +1419,7 @@ export function useAppPanels(options: {
           workspaceKey,
         });
       });
-      logger.debug("[App] 打开框选副屏会话", {
+      logger.debug("[App] Opening selection side-pane session", {
         childSessionId: request.childSessionId,
         parentSessionId: request.parentSessionId,
         workspaceKey,
@@ -1438,7 +1438,7 @@ export function useAppPanels(options: {
           workspaceKey,
         }),
       );
-      logger.debug("[App] 打开计划详情右侧 tab", {
+      logger.debug("[App] Opening plan detail side-pane tab", {
         parentSessionId: request.parentSessionId,
         toolCallId: request.toolCallId,
         workspaceKey,
@@ -1454,7 +1454,7 @@ export function useAppPanels(options: {
       commitOpenedSidePaneState((current) =>
         openPluginUiSidePane(current, { ...request, workspaceKey }),
       );
-      logger.debug("[App] 打开插件 UI 右侧 tab", {
+      logger.debug("[App] Opening plugin UI side-pane tab", {
         parentSessionId: request.parentSessionId,
         toolCallId: request.toolCallId,
         pluginId: request.pluginId,
@@ -1475,7 +1475,7 @@ export function useAppPanels(options: {
           ? openWorkflowRunSidePane(current, { ...request, workspaceKey })
           : replaceWorkflowRunSidePane(current, { ...request, workspaceKey, replaceRunId }),
       );
-      logger.debug("[App] 打开工作流运行详情右侧 tab", {
+      logger.debug("[App] Opening workflow run detail side-pane tab", {
         parentSessionId: request.parentSessionId,
         runId: request.runId,
         toolCallId: request.toolCallId,
@@ -1495,7 +1495,7 @@ export function useAppPanels(options: {
           workspaceKey,
         }),
       );
-      logger.debug("[App] 打开工作流运行目录右侧 tab", {
+      logger.debug("[App] Opening workflow run directory side-pane tab", {
         parentSessionId: request.parentSessionId,
         workspaceKey,
       });
@@ -1513,7 +1513,7 @@ export function useAppPanels(options: {
           workspaceKey,
         }),
       );
-      logger.debug("[App] 打开工作流 actor 会话右侧 tab", {
+      logger.debug("[App] Opening workflow actor session side-pane tab", {
         actorSessionId: request.actorSessionId,
         parentSessionId: request.parentSessionId,
         runId: request.runId,
@@ -1533,7 +1533,7 @@ export function useAppPanels(options: {
           workspaceKey,
         }),
       );
-      logger.debug("[App] 打开工作流工作区右侧 tab", {
+      logger.debug("[App] Opening workflow workspace side-pane tab", {
         parentSessionId: request.parentSessionId,
         phaseId: request.phaseId,
         runId: request.runId,
@@ -1602,7 +1602,7 @@ export function useAppPanels(options: {
         openAttachmentPreviewSidePane(current, { ...request, workspaceKey }),
       );
       logger.info(
-        `[App] 打开附件预览右侧 tab kind=${request.source.kind} mediaType=${request.mediaType} workspace=${workspaceKey}`,
+        `[App] Opening attachment preview side-pane tab kind=${request.source.kind} mediaType=${request.mediaType} workspace=${workspaceKey}`,
       );
     },
     [commitOpenedSidePaneState, revealSidePaneForCurrentOwner],
@@ -1619,7 +1619,7 @@ export function useAppPanels(options: {
             workspaceKey,
           }),
         );
-        logger.debug("[App] 打开工作流产物右侧 tab", {
+        logger.debug("[App] Opening workflow artifact side-pane tab", {
           artifactId: request.artifactId,
           parentSessionId: request.parentSessionId,
           runId: request.runId,
@@ -1648,7 +1648,7 @@ export function useAppPanels(options: {
           ownerTaskId: request.parentSessionId,
           workspaceKey,
         });
-        logger.debug("[App] html 产物直接打开浏览器 tab", {
+        logger.debug("[App] Opening HTML artifact directly in browser tab", {
           artifactId: request.artifactId,
           parentSessionId: request.parentSessionId,
           runId: request.runId,
@@ -1676,7 +1676,7 @@ export function useAppPanels(options: {
             .find((artifact) => artifact.id === request.artifactId)
             ?.sourcePath?.trim();
           if (!sourcePath) {
-            logger.debug("[App] html 产物没有工作区出处，退回产物 tab", {
+            logger.debug("[App] HTML artifact has no workspace origin, falling back to artifact tab", {
               artifactId: request.artifactId,
               runId: request.runId,
             });
@@ -1685,7 +1685,7 @@ export function useAppPanels(options: {
           }
           openInBrowser(sourcePath);
         } catch (error) {
-          logger.warn("[App] 查产物出处失败，退回产物 tab", {
+          logger.warn("[App] Failed to resolve artifact origin, falling back to artifact tab", {
             artifactId: request.artifactId,
             error: error instanceof Error ? error.message : String(error),
             runId: request.runId,
@@ -1717,7 +1717,7 @@ export function useAppPanels(options: {
         })
         .catch((error) => {
           if (String(error).includes("sessionNotFound")) return;
-          logger.warn("[App] 关闭框选副屏 runtime 失败", {
+          logger.warn("[App] Failed to close selection side-pane runtime", {
             childSessionId: tab.childSessionId,
             error: error instanceof Error ? error.message : String(error),
           });
@@ -1736,7 +1736,7 @@ export function useAppPanels(options: {
       },
       (signal) => {
         if (signal.permanentlyDeleted) {
-          logger.debug("[archive-management] 同步永久删除清理", {
+          logger.debug("[archive-management] Syncing permanent delete cleanup", {
             count: signal.taskIds.length,
             workspaceIdentity: signal.workspaceIdentity,
           });
@@ -1798,7 +1798,7 @@ export function useAppPanels(options: {
             closeSidePaneTabs(current, closingIds, currentSidePaneScope()),
           );
         }
-        logger.info("[App] 任务归档或删除，关闭其右侧面板标签", {
+        logger.info("[App] Task archived or deleted, closing its side-pane tabs", {
           taskIds: signal.taskIds,
           workspaceKey,
         });
@@ -1826,7 +1826,7 @@ export function useAppPanels(options: {
     setIsTerminalOpen((open) => {
       if (isOfficeMode && !open) return open;
       const nextOpen = !open;
-      logger.info("[App] 切换底部终端面板", {
+      logger.info("[App] Toggling bottom terminal panel", {
         open: nextOpen,
         workspace: workspaceAbsPath,
       });
@@ -1850,12 +1850,12 @@ export function useAppPanels(options: {
     if (!nextCollapsed)
       commitSidePaneState((current) => ensureSidePaneTab(current, currentSidePaneScope()));
     logger.info(
-      `[App] ${nextCollapsed ? "收起" : "展开"}右侧面板 workspace=${workspaceAbsPath} tabs=${latestSidePaneMemoryRef.current.sidePaneState?.tabs.length ?? 0}`,
+      `[App] ${nextCollapsed ? "Collapsing" : "Expanding"} side pane workspace=${workspaceAbsPath} tabs=${latestSidePaneMemoryRef.current.sidePaneState?.tabs.length ?? 0}`,
     );
   }, [commitSidePaneState, currentSidePaneScope, setIsSidePaneCollapsed, workspaceAbsPath]);
 
   const handleCloseCodeViewer = useCallback(() => {
-    logger.info(`[App] 关闭右侧面板 mode=code-viewer workspace=${workspaceAbsPath}`);
+    logger.info(`[App] Closing side pane mode=code-viewer workspace=${workspaceAbsPath}`);
     commitSidePaneState((current) => {
       const next = closeCodeViewerSidePane(current);
       return next;
@@ -1863,7 +1863,7 @@ export function useAppPanels(options: {
   }, [commitSidePaneState, currentSidePaneScope, setIsSidePaneCollapsed, workspaceAbsPath]);
 
   const handleCloseGit = useCallback(() => {
-    logger.info(`[App] 关闭右侧面板 mode=git workspace=${workspaceAbsPath}`);
+    logger.info(`[App] Closing side pane mode=git workspace=${workspaceAbsPath}`);
     commitSidePaneState((current) => {
       const next = closeGitSidePane(current);
       return next;
@@ -1895,7 +1895,7 @@ export function useAppPanels(options: {
             sessionId: tab.type === "browser-use" ? tab.sessionId : (tab.ownerTaskId ?? "unscoped"),
           })
           .catch((error) => {
-            logger.warn("[App] 激活 suspended Browser tab 失败", {
+            logger.warn("[App] Failed to activate suspended Browser tab", {
               error: error instanceof Error ? error.message : String(error),
               tabId: logicalTabId,
             });
@@ -1948,7 +1948,7 @@ export function useAppPanels(options: {
         // Desktop 必须由 main 先删除 logical tab/recovery snapshot；bridge 缺失时不能只删 UI 壳，
         // 否则重启后已关闭 tab 会复活。Web 端没有 guest authority，保持原本的本地关闭语义。
         if (isDesktop) {
-          logger.warn("[App] 关闭 Browser tab 时缺少 main authority");
+          logger.warn("[App] Missing main authority when closing Browser tab");
           return false;
         }
         return true;
@@ -1973,7 +1973,7 @@ export function useAppPanels(options: {
         );
         return true;
       } catch (error) {
-        logger.warn("[App] 关闭 Browser tab 的 main authority 失败", {
+        logger.warn("[App] Failed to close main authority for Browser tab", {
           error: error instanceof Error ? error.message : String(error),
           tabIds: browserTabs.map((tab) => (tab.type === "browser-use" ? tab.tabId : tab.id)),
         });
@@ -2020,7 +2020,7 @@ export function useAppPanels(options: {
           ),
         );
       }
-      logger.info("[App] 关闭右侧面板标签", { tabIds: closingIds, ...scope });
+      logger.info("[App] Closing side-pane tabs", { tabIds: closingIds, ...scope });
     },
     [
       closeBrowserTabsWithAuthority,
@@ -2095,7 +2095,7 @@ export function useAppPanels(options: {
       setAllRecentClosedSidePaneTabs((current) =>
         current.filter((entry) => entry.tab.id !== tabId),
       );
-      logger.info(`[App] 重新打开最近关闭右侧面板 tab=${tabId} workspace=${workspaceAbsPath}`);
+      logger.info(`[App] Reopening recently closed side-pane tab=${tabId} workspace=${workspaceAbsPath}`);
     },
     [
       isOfficeMode,

@@ -640,7 +640,7 @@ export async function cancelPendingRemoteReconnectsForWorkspaceKeys(params: {
       try {
         await params.cancelPendingRemoteConnection?.(requestId);
       } catch (error) {
-        params.logger.warn("[Root] 取消远程 workspace 重连失败", {
+        params.logger.warn("[Root] Failed to cancel remote workspace reconnect", {
           requestId,
           error,
         });
@@ -725,7 +725,7 @@ export async function openRemoteWorkspaceFromHistoryEntry({
         }),
       readLiveWorkspaceOwner: (target) => readLiveRemoteWorkspaceOwner(tabStoreApi, target),
       onWorkspaceActivated: (target) => {
-        logger.debug("[Root] 远程历史 workspace ready，提交 tab 与 draft 激活", target);
+        logger.debug("[Root] Remote history workspace ready, activating tab and draft", target);
         onWorkspaceActivated?.(target);
       },
       options: {
@@ -1046,7 +1046,7 @@ export async function openRemoteConversationWorkspace(params: {
       await params
         .disposeRemoteWorkspaceSession(ownedConversationSessionId)
         .catch((disposeError) => {
-          logger.warn("[Root] 回收失败的远程 conversation session 失败", {
+          logger.warn("[Root] Failed to reclaim failed remote conversation session", {
             sessionId: ownedConversationSessionId,
             error: disposeError,
           });
@@ -1158,7 +1158,7 @@ export function useRemoteWorkspaceHistory({
         try {
           await services.credentialService.delete(credentialKey);
         } catch (error) {
-          logger.warn("[Root] 延迟删除远程 workspace 凭据失败", {
+          logger.warn("[Root] Deferred deletion of remote workspace credentials failed", {
             credentialKey,
             error,
           });
@@ -1240,7 +1240,7 @@ export function useRemoteWorkspaceHistory({
         try {
           await services.credentialService.delete(credentialKey);
         } catch (error) {
-          logger.warn("[Root] 删除远程 workspace 凭据失败", {
+          logger.warn("[Root] Failed to delete remote workspace credentials", {
             credentialKey,
             error,
           });
@@ -1462,7 +1462,7 @@ export function useRemoteWorkspaceHistory({
         // 重连期间只静默回填 ready 的 remoteSessionId；激活统一由 reconnect helper
         // 在回填之后执行，避免 active tab 暴露 remote-waiting 中间态。
         const upsertWorkspaceTab = tabStoreApi.getState().ensureWorkspaceTab;
-        logger.debug("[Root] 远程 workspace 重连中，保留当前 conversation", {
+        logger.debug("[Root] Remote workspace reconnecting, keeping current conversation", {
           workspaceKey,
         });
         await reconnectRemoteWorkspaceHistoryEntry({
@@ -1489,7 +1489,7 @@ export function useRemoteWorkspaceHistory({
             }),
           readLiveWorkspaceOwner: (target) => readLiveRemoteWorkspaceOwner(tabStoreApi, target),
           onWorkspaceActivated: (target) => {
-            logger.debug("[Root] 远程 workspace ready，提交 tab 与 draft 激活", target);
+            logger.debug("[Root] Remote workspace ready, activating tab and draft", target);
             onWorkspaceActivated?.(target);
           },
           formatError: (error) => {
@@ -1695,7 +1695,7 @@ export function useRemoteWorkspaceHistory({
             settings = await services.settingService.get();
           } catch (error) {
             // alias 读取失败不能阻断 Source 状态刷新；没有 map 时继续保持原有 fail-closed 行为。
-            logger.warn("[Root] 读取 conversation workspace alias 失败", {
+            logger.warn("[Root] Failed to read conversation workspace alias", {
               error: error instanceof Error ? error.message : String(error),
             });
           }
@@ -1714,7 +1714,7 @@ export function useRemoteWorkspaceHistory({
         })
         .catch((error) => {
           if (!disposed) {
-            logger.warn("[Root] 读取 Source 启动恢复状态失败", {
+            logger.warn("[Root] Failed to read Source startup restore state", {
               error: error instanceof Error ? error.message : String(error),
             });
           }
@@ -1795,7 +1795,7 @@ export function useRemoteWorkspaceHistory({
             .path;
         } catch (error) {
           // 路径创建失败不能连带吞掉真实项目恢复；后续显式新建对话仍会走原有可重试错误入口。
-          logger.warn("[Root] 恢复阶段解析 conversation workspace 失败", {
+          logger.warn("[Root] Failed to resolve conversation workspace during restore", {
             error,
           });
         }
@@ -2137,7 +2137,7 @@ export function useRemoteWorkspaceHistory({
           }
           return next;
         });
-        logger.info("[Root] 远程 workspace session 进入可恢复断连状态", {
+        logger.info("[Root] Remote workspace session entered recoverable disconnected state", {
           sessionId,
         });
         return;
@@ -2214,7 +2214,7 @@ export function useRemoteWorkspaceHistory({
         setRemoteWorkspaceConnectionState(workspaceKey, "disconnected");
       }
 
-      logger.warn("[Root] 远程 workspace session 已关闭", {
+      logger.warn("[Root] Remote workspace session closed", {
         sessionId,
         reason: event.reason,
         exitCode: event.exitCode,
@@ -2238,7 +2238,7 @@ export function useRemoteWorkspaceHistory({
             workspaceKey,
           })
         ) {
-          logger.info("[Root] WSL workspace session 关闭时跳过失败落盘，等待重连结果", {
+          logger.info("[Root] Skipping failure persistence on WSL workspace session close, awaiting reconnect", {
             pendingReconnectRequestId,
             sessionId,
             workspaceIdentity: sessionEntry.workspaceIdentity ?? null,
@@ -2372,7 +2372,7 @@ export function useRemoteWorkspaceHistory({
           try {
             await services.credentialService.delete(credentialKey);
           } catch (error) {
-            logger.warn("[Root] 删除已移除远程 workspace 凭据失败", {
+            logger.warn("[Root] Failed to delete credentials for removed remote workspace", {
               credentialKey,
               error,
             });

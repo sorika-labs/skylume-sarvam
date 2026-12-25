@@ -51,7 +51,7 @@ export function useWorkspaceSessionReload({
       if (shouldDebounceWorkspaceSessionReload(lastReloadSessionTriggeredAtRef.current, now)) {
         // Header 与错误条都可触发 reload，会出现短时间双击/连点并发重建。
         // 这里在入口做时间窗防抖，避免并发调用 restartWorkspaceProcess 抢占同一 provider-workspace。
-        logger.info(`[App] 忽略重复 workspace session 重建请求 workspace=${workspaceAbsPath}`);
+        logger.info(`[App] Ignoring duplicate workspace session rebuild request workspace=${workspaceAbsPath}`);
         return;
       }
       lastReloadSessionTriggeredAtRef.current = now;
@@ -135,7 +135,7 @@ export function useWorkspaceSessionReload({
         apricitySessionStore.setWorkspaceInitState(workspaceAbsPath, "ready", null, workspaceIdentity);
 
         logger.info(
-          `[App] workspace session 重建完成 workspace=${workspaceAbsPath} provider=${provider} resumeTaskId=${resumeTaskId ?? "<none>"}`,
+          `[App] Workspace session rebuild completed workspace=${workspaceAbsPath} provider=${provider} resumeTaskId=${resumeTaskId ?? "<none>"}`,
         );
         toast(intl.formatMessage({ id: "appHeader.reloadSessionSuccess" }));
       } catch (error) {
@@ -145,7 +145,7 @@ export function useWorkspaceSessionReload({
         });
         const message = reloadDraftError.message;
         logger.warn(
-          `[App] workspace session 重建失败 workspace=${workspaceAbsPath} provider=${provider}`,
+          `[App] Workspace session rebuild failed workspace=${workspaceAbsPath} provider=${provider}`,
           {
             resumeTaskId: resumeTaskId ?? null,
             message,
@@ -214,7 +214,7 @@ export function useSessionRuntimeRestart(
       .then(
         () => true,
         (error: unknown) => {
-          logger.warn("[session-lifecycle] 任务重启失败", { sessionId, error });
+          logger.warn("[session-lifecycle] Task restart failed", { sessionId, error });
           toast(
             intl.formatMessage({
               id:

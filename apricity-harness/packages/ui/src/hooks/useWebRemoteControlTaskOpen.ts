@@ -63,7 +63,7 @@ export async function openWebRemoteControlTask({
       const logReadFailure = (err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
         // 未读写入失败不能阻止用户打开任务；返回首页后由权威 tasks-index 快照恢复蓝点。
-        logger.warn("[useWebRemoteControlTaskOpen] 标记手机端 task 已读失败", {
+        logger.warn("[useWebRemoteControlTaskOpen] Failed to mark mobile task as read", {
           error: message,
           taskId: task.taskId,
           workspaceKey: taskWorkspaceKey,
@@ -82,7 +82,7 @@ export async function openWebRemoteControlTask({
       await switcher.updateMobileViewState?.(taskWorkspaceKey, task.taskId);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      logger.error("[useWebRemoteControlTaskOpen] 更新手机端查看状态失败", {
+      logger.error("[useWebRemoteControlTaskOpen] Failed to update mobile view state", {
         error: message,
         taskId: task.taskId,
         workspaceKey: taskWorkspaceKey,
@@ -96,7 +96,7 @@ export async function openWebRemoteControlTask({
   onSwitchingChange?.(true);
   setSwitchingTaskKey?.(rowKey);
   setError?.(null);
-  logger.info("[useWebRemoteControlTaskOpen] 开始切换远控 workspace", {
+  logger.info("[useWebRemoteControlTaskOpen] Switching remote-control workspace", {
     taskId: task.taskId,
     workspaceKey: taskWorkspaceKey,
   });
@@ -116,7 +116,7 @@ export async function openWebRemoteControlTask({
       err && typeof err === "object" && "message" in err && typeof err.message === "string"
         ? err.message
         : String(err);
-    logger.error("[useWebRemoteControlTaskOpen] 打开远程 task 失败", {
+    logger.error("[useWebRemoteControlTaskOpen] Failed to open remote task", {
       error: message,
       taskId: task.taskId,
       workspaceKey: taskWorkspaceKey,

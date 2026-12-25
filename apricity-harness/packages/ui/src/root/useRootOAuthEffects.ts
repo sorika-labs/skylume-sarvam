@@ -54,7 +54,7 @@ export async function handleOAuthCallbackSuccess(params: {
       await params.refreshAppSettings?.();
     } catch (error) {
       // 账号已完成登录；自动初始化冲突或权益查询失败不能回滚主身份。
-      logger.warn("[Root] OAuth 登录后保留既有连接，初始化未完成", {
+      logger.warn("[Root] Keeping existing connection after OAuth sign-in, initialization incomplete", {
         name: error instanceof Error ? error.name : "unknown",
       });
     }
@@ -82,7 +82,7 @@ export async function handleOAuthCallbackSuccess(params: {
       "Root",
     );
   }
-  logger.info("[Root] OAuth 登录成功:", params.result.userInfo.username);
+  logger.info("[Root] OAuth sign-in succeeded:", params.result.userInfo.username);
 }
 
 export function useRootOAuthEffects({
@@ -122,7 +122,7 @@ export function useRootOAuthEffects({
   useEffect(() => {
     let disposed = false;
     async function restoreOAuthSessionInBackground() {
-      logger.info("[Root] 后台启动 OAuth 本地会话恢复");
+      logger.info("[Root] Starting background OAuth local session restore");
       let hasRestoredUser = false;
       try {
         // 启动只读缓存及本地有效期；业务 token 已明确过期时直接重新登录，
@@ -147,7 +147,7 @@ export function useRootOAuthEffects({
           },
         });
       } catch (error) {
-        logger.error("[Root] 恢复 OAuth 本地登录态失败:", error);
+        logger.error("[Root] Failed to restore OAuth local session:", error);
         if (disposed) {
           return;
         }
@@ -164,7 +164,7 @@ export function useRootOAuthEffects({
           try {
             await services.oauthService.refreshAccountProfile();
           } catch (error) {
-            logger.warn("[Root] 补充账号关联失败，保留当前登录", {
+            logger.warn("[Root] Failed to link supplementary account, keeping current sign-in", {
               name: error instanceof Error ? error.name : "unknown",
             });
           }
@@ -182,7 +182,7 @@ export function useRootOAuthEffects({
       } catch (error) {
         // 启动刷新失败不能跳过后续订阅，否则网络恢复后账号失效协调也永久停止。
         // 保留当前事实，继续由 Provider View 的正常更新驱动，不另起重试循环。
-        logger.warn("[Root] 启动账号配置刷新失败，继续观察后续更新", { error });
+        logger.warn("[Root] Startup account config refresh failed, continuing to observe updates", { error });
       }
     }
 
@@ -225,7 +225,7 @@ export function useRootOAuthEffects({
           actionLabel: intl.formatMessage({ id: "login.expired.action" }),
         },
       })
-        .catch((error) => logger.error("[Root] 登录失效恢复提示失败", { error }))
+        .catch((error) => logger.error("[Root] Failed to show expired sign-in recovery prompt", { error }))
         .finally(() => {
           promptPending = false;
         });
@@ -285,7 +285,7 @@ export function useRootOAuthEffects({
             oauthLoginSucceededRef.current,
             ownSuccessHandlerFailed ? false : oauthLoginSuccessInFlightRef.current,
           );
-          logger.warn("[Root] OAuth polling 失败判定", {
+          logger.warn("[Root] OAuth polling classified as failed", {
             succeeded: oauthLoginSucceededRef.current,
             successInFlight: oauthLoginSuccessInFlightRef.current,
             shouldApplyFailure,
@@ -305,7 +305,7 @@ export function useRootOAuthEffects({
               "Root",
             );
           }
-          logger.error("[Root] OAuth 轮询处理失败:", error);
+          logger.error("[Root] OAuth polling handler failed:", error);
         })
         .finally(() => {
           pollInFlight = false;
@@ -334,15 +334,15 @@ export function useRootOAuthEffects({
         const result = await services.oauthService.handleCallback(url);
         // 取消或切换 flow 会使已接收的回调失效，正常空结果不能被当作登录异常。
         if (!result) {
-          logger.info("[Root] 已忽略失效 OAuth 回调");
+          logger.info("[Root] Ignored stale OAuth callback");
           return;
         }
         if (result.kind === "attribution") {
-          logger.info("[Root] OAuth 登录归因参数已缓存:", result.provider);
+          logger.info("[Root] Cached OAuth sign-in attribution params:", result.provider);
           return;
         }
         if (result.kind === "duplicate") {
-          logger.info("[Root] 已忽略 polling 完成后的迟到 OAuth deep link");
+          logger.info("[Root] Ignored late OAuth deep link after polling completed");
           return;
         }
 
@@ -382,7 +382,7 @@ export function useRootOAuthEffects({
               oauthLoginSucceededRef.current,
               oauthLoginSuccessInFlightRef.current,
             ) && !oauthPollingActive;
-        logger.warn("[Root] OAuth deep-link 失败判定", {
+        logger.warn("[Root] OAuth deep-link classified as failed", {
           succeeded: oauthLoginSucceededRef.current,
           successInFlight: oauthLoginSuccessInFlightRef.current,
           pollingActive: oauthPollingActive,
@@ -402,7 +402,7 @@ export function useRootOAuthEffects({
             "Root",
           );
         }
-        logger.error("[Root] OAuth 回调处理失败:", err);
+        logger.error("[Root] OAuth callback handler failed:", err);
       }
     });
     platform.notifyRendererReady();

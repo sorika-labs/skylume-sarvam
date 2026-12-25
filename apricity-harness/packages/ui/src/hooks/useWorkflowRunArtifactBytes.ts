@@ -172,7 +172,7 @@ export function useWorkflowRunArtifactBytes(options: {
       } catch (caught) {
         if (!alive) return;
         const message = caught instanceof Error ? caught.message : String(caught);
-        logger.warn("[workflow-artifacts] 读取产物字节失败", {
+        logger.warn("[workflow-artifacts] Failed to read artifact bytes", {
           artifactId,
           error: message,
           runId,

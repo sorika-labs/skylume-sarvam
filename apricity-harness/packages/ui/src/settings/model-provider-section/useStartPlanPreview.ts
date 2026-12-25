@@ -59,7 +59,7 @@ export function useStartPlanPreview(options?: { enabled?: boolean }) {
       // Start Plan preview 和套餐列表共用 client/configs。
       // 远端返回 HTML/非 JSON 时也不能把解析错误原样显示到升级面板。
       const message = normalizeCodingPlanErrorMessage(error);
-      logger.warn("[useStartPlanPreview] 读取 Start Plan 预览失败", {
+      logger.warn("[useStartPlanPreview] Failed to load Start Plan preview", {
         error: message,
       });
       setState({

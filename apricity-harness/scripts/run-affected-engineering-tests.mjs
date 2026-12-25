@@ -15,13 +15,13 @@ export async function parseArgs(argv) {
     else if (arg === "--help" || arg === "-h") options.help = true;
     else if (arg === "--scope" || arg === "--base") {
       const value = argv[++i];
-      if (!value || value.startsWith("--")) throw new Error(`${arg} 需要参数`);
+      if (!value || value.startsWith("--")) throw new Error(`${arg} requires an argument`);
       options[arg.slice(2)] = value;
     } else if (arg === "--files") {
       options.files ??= [];
       while (argv[i + 1] && !argv[i + 1].startsWith("--")) options.files.push(argv[++i]);
-      if (!options.files.length) throw new Error("--files 需要文件清单");
-    } else throw new Error(`未知参数：${arg}`);
+      if (!options.files.length) throw new Error("--files requires a list of files");
+    } else throw new Error(`Unknown argument: ${arg}`);
   }
   return options;
 }
@@ -35,7 +35,7 @@ export async function main(argv = process.argv.slice(2)) {
     const options = await parseArgs(argv);
     if (options.help) {
       console.log(
-        "用法：pnpm test:engineering:affected [--scope worktree|push] [--base <commit>] [--files <files...>] [--dry-run] [--json]\n使用 Vitest 官方选择；全量选择跳过工程测试并成功退出，脏工作区 Push 和错误非零退出。0=通过/无选中测试/跳过全量，1=测试失败，2=阻止执行/脚本错误。",
+        "Usage: pnpm test:engineering:affected [--scope worktree|push] [--base <commit>] [--files <files...>] [--dry-run] [--json]\nUses Vitest native selection; skips engineering tests with exit 0 when full suite is selected, exits non-zero on dirty push worktree or errors. 0=passed/none/full-skipped, 1=test failure, 2=blocked/script error.",
       );
       return 0;
     }
@@ -84,7 +84,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (options.json) console.log(JSON.stringify(tests, null, 2));
     else {
       console.log(
-        `[engineering:affected] base=${scope.files ? "related" : scope.bases.map((base) => (base === true ? "HEAD（未提交）" : base)).join(",")} 选中 ${specs.length}/${all.length}${specs.length ? "" : "：无选中测试"}`,
+        `[engineering:affected] base=${scope.files ? "related" : scope.bases.map((base) => (base === true ? "HEAD (uncommitted)" : base)).join(",")} selected ${specs.length}/${all.length}${specs.length ? "" : ": no tests selected"}`,
       );
       if (options.dryRun)
         for (const test of tests) console.log(`  ${test.project}/${test.pool}: ${test.path}`);
@@ -92,7 +92,7 @@ export async function main(argv = process.argv.slice(2)) {
     // 全量选择不是测试失败；加载测试前跳过并成功退出，避免仅因不跑全量而阻止 Push。
     if (all.length && all.every((spec) => selected.has(specKey(spec)))) {
       console.warn(
-        `[engineering:affected] Vitest 官方选择了整个工程套件（${all.length} 个规格），已跳过工程测试（未执行测试），不因此阻止 Push。改动文件：${[...related].map((file) => relative(root, file)).join(", ")}`,
+        `[engineering:affected] Vitest selected the entire engineering suite (${all.length} specs); skipping engineering tests (not executed) without blocking push. Changed files: ${[...related].map((file) => relative(root, file)).join(", ")}`,
       );
       return 0;
     }

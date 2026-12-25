@@ -763,7 +763,7 @@ export class ConversationProjectionStore {
           status: "retrying",
           topic: this.topic,
         });
-        logger.warn(`[v4-store] subscribe ${this.topic} 被 runtime 换代打断，退避重连: ${message}`);
+        logger.warn(`[v4-store] subscribe ${this.topic} interrupted by runtime epoch change, backing off: ${message}`);
         return;
       }
       logger.lifecycle.warn("v4 conversation store connect failed", {
@@ -775,7 +775,7 @@ export class ConversationProjectionStore {
         status: "failed",
         topic: this.topic,
       });
-      logger.warn(`[v4-store] subscribe ${this.topic} 失败: ${message}`);
+      logger.warn(`[v4-store] subscribe ${this.topic} failed: ${message}`);
       this.setState({ status: "error", lastError: message });
     } finally {
       this.connectInFlight -= 1;
@@ -990,7 +990,7 @@ export class ConversationProjectionStore {
       // 所以 base 仍合法——重订阅让服务端裁决续传或全量；若断档发生在 subscribe 的
       // resume 续传帧上（服务端已裁决过一次仍不衔接），丢 base 强制 snapshot 防循环。
       logger.warn(
-        `[v4-store] ${this.topic} 帧断档 fromSeq=${frame.fromSeq} local=${current?.seq ?? "none"}，重订阅`,
+        `[v4-store] ${this.topic} frame gap fromSeq=${frame.fromSeq} local=${current?.seq ?? "none"}, resubscribing`,
       );
       if (context.subscribeMode !== null) {
         // fresh subscribe 的 resume initial 仍断档，换代订阅强制 snapshot；active
@@ -1240,7 +1240,7 @@ export class ConversationProjectionStore {
         this.clearRecoveryDeadline(recovery);
         this.recovery = null;
         const message = error instanceof Error ? error.message : String(error);
-        logger.warn(`[v4-store] resync ${this.topic} 失败: ${message}`);
+        logger.warn(`[v4-store] resync ${this.topic} failed: ${message}`);
         if (message.includes("fault.subscription.notOwned")) {
           // 线上事件：notOwned 表示某一层已不认这份 subscription
           // ownership（scope 换代静默驱逐、错位 unsubscribe 等状态分歧），是确定性失效
@@ -1377,7 +1377,7 @@ export class ConversationProjectionStore {
       const current = this.state.snapshot;
       if (!current || result.atLogEpoch !== current.logEpoch) {
         logger.warn(
-          `[v4-store] ${this.topic} rows/range 纪元不匹配（${result.atLogEpoch}），整体丢弃`,
+          `[v4-store] ${this.topic} rows/range epoch mismatch (${result.atLogEpoch}), discarding batch`,
         );
         return;
       }
@@ -1392,7 +1392,7 @@ export class ConversationProjectionStore {
     } catch (error) {
       // query 只读且可重发：失败不进 error 态，留给下次触发重试。
       logger.warn(
-        `[v4-store] rowsRange ${this.topic} 失败: ${error instanceof Error ? error.message : String(error)}`,
+        `[v4-store] rowsRange ${this.topic} failed: ${error instanceof Error ? error.message : String(error)}`,
       );
     } finally {
       if (!this.closed) this.setState({ loadingOlder: false });
@@ -1434,7 +1434,7 @@ export class ConversationProjectionStore {
     let beforeRowId = initialBeforeRowId;
     let committed = false;
     this.setState({ loadingOlder: true });
-    logger.debug("[v4-store] 完整问题目录开始补拉历史 rows", {
+    logger.debug("[v4-store] Full prompt outline starting historical rows backfill", {
       beforeRowId,
       loadedRows: snapshot.rows.window.length,
       sessionId,
@@ -1456,7 +1456,7 @@ export class ConversationProjectionStore {
           current.logEpoch !== initialLogEpoch ||
           current.rows.window[0]?.rowId !== initialBeforeRowId
         ) {
-          logger.warn("[v4-store] 完整问题目录补拉期间投影游标失效，整批丢弃", {
+          logger.warn("[v4-store] Projection cursor invalidated during full prompt outline backfill, discarding batch", {
             currentBeforeRowId: current?.rows.window[0]?.rowId,
             expectedBeforeRowId: initialBeforeRowId,
             resultLogEpoch: result.atLogEpoch,
@@ -1468,7 +1468,7 @@ export class ConversationProjectionStore {
         const older = result.rows.filter((row) => row.rowId < beforeRowId);
         const nextBeforeRowId = older[0]?.rowId;
         if (nextBeforeRowId === undefined || nextBeforeRowId >= beforeRowId) {
-          logger.warn("[v4-store] 完整问题目录 rows/range 未推进游标，停止补拉", {
+          logger.warn("[v4-store] Full prompt outline rows/range did not advance cursor, stopping backfill", {
             beforeRowId,
             hasMore: result.hasMore,
             sessionId,
@@ -1503,7 +1503,7 @@ export class ConversationProjectionStore {
             snapshot: { ...current, rows: { ...current.rows, window } },
           });
           // navigator 已经拿到补齐首轮所需的权威 rows，必须在隐藏 rail 前先提交它们。
-          logger.debug("[v4-store] 完整问题目录不足两条 query，保留首轮补齐 rows", {
+          logger.debug("[v4-store] Full prompt outline has fewer than 2 queries, keeping initial backfilled rows", {
             loadedRows: window.length,
             pages: pages.length,
             sessionId,
@@ -1512,7 +1512,7 @@ export class ConversationProjectionStore {
         // wire snapshot 只保留最后 60 rows，tail 中的 0/1 条 query 不能证明
         // 完整分支也是单 query。宽屏必须探测到分支起点；确认不足两条后不合并探测页，
         // 避免为一个不会显示的 rail 把完整历史常驻 renderer projection。
-        logger.debug("[v4-store] 完整问题目录探测后不足两条 query", {
+        logger.debug("[v4-store] Full prompt outline still has fewer than 2 queries after probe", {
           pages: pages.length,
           preservedIncompleteLeadingTurn: preserveIncompleteLeadingTurn,
           realUserQueryCount,
@@ -1533,7 +1533,7 @@ export class ConversationProjectionStore {
         loadingOlder: false,
         snapshot: { ...current, rows: { ...current.rows, window } },
       });
-      logger.debug("[v4-store] 完整问题目录历史 rows 补拉完成", {
+      logger.debug("[v4-store] Full prompt outline historical rows backfill completed", {
         loadedRows: window.length,
         pages: pages.length,
         sessionId,
@@ -1547,7 +1547,7 @@ export class ConversationProjectionStore {
       return result;
     } catch (error) {
       logger.warn(
-        `[v4-store] 完整问题目录 rowsRange ${this.topic} 失败: ${error instanceof Error ? error.message : String(error)}`,
+        `[v4-store] Full prompt outline rowsRange ${this.topic} failed: ${error instanceof Error ? error.message : String(error)}`,
       );
       return { status: "retryable-failure", logEpoch: initialLogEpoch };
     } finally {
@@ -1589,7 +1589,7 @@ export class ConversationProjectionStore {
     } catch (error) {
       if (!this.closed) {
         logger.warn(
-          `[v4-store] plans ${this.topic} 失败: ${error instanceof Error ? error.message : String(error)}`,
+          `[v4-store] plans ${this.topic} failed: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
     } finally {
@@ -1775,7 +1775,7 @@ export class ConversationProjectionStore {
           subscriptionId,
           topic: this.topic,
         });
-        logger.warn(`[v4-store] unsubscribe ${this.topic} 失败（忽略）: ${String(error)}`);
+        logger.warn(`[v4-store] unsubscribe ${this.topic} failed (ignored): ${String(error)}`);
       }
     }
     logger.lifecycle.info("v4 conversation store close completed", {

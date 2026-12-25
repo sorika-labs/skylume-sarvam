@@ -66,7 +66,7 @@ function reportScopeEndpointMismatch(
   const reportKey = `${endpointKey}\0${scope.workspaceKey}\0${remoteSessionId}`;
   if (reportedScopeEndpointMismatches.has(reportKey)) return;
   reportedScopeEndpointMismatches.add(reportKey);
-  logger.lifecycle.warn("[v4-sessions-index] scope endpoint 与远程代理归属不一致", {
+  logger.lifecycle.warn("[v4-sessions-index] Scope endpoint does not match remote proxy ownership", {
     event: "v4.sessions_index.scope_endpoint_mismatch",
     endpointKey,
     remoteSessionId,

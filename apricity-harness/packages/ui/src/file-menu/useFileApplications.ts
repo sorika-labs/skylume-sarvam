@@ -69,7 +69,7 @@ export function useFileApplications(target: FileApplicationTarget | null, isRemo
         apps: previous.key === key ? previous.apps : [],
         loading: false,
       }));
-      logger.warn("[FileApplications] 获取系统关联应用失败", {
+      logger.warn("[FileApplications] Failed to list associated system apps", {
         path: currentTarget.path,
         error: String(error),
       });
@@ -90,7 +90,7 @@ export function useFileApplications(target: FileApplicationTarget | null, isRemo
         const result = await currentPlatform.openFileWithApplication(app.id, currentTarget);
         if (!result.success) throw new Error(result.error || "open_failed");
       } catch (error) {
-        logger.warn("[FileApplications] 打开文件失败", {
+        logger.warn("[FileApplications] Failed to open file", {
           path: currentTarget.path,
           applicationId: app.id,
           error: String(error),
@@ -115,7 +115,7 @@ export function useFileApplications(target: FileApplicationTarget | null, isRemo
       const result = await currentPlatform.openExternalFile(currentTarget.path);
       if (!result.success) throw new Error(result.error || "open_failed");
     } catch (error) {
-      logger.warn("[FileApplications] 默认应用打开失败", {
+      logger.warn("[FileApplications] Failed to open file with default app", {
         path: currentTarget.path,
         error: String(error),
       });

@@ -63,7 +63,7 @@ export function useImageFilePreview(href: string, context?: ImageFilePreviewCont
       });
     } catch (error) {
       if (request !== sequence.current) return;
-      logger.warn("[ImageFileMention] 图片文件引用预览失败", {
+      logger.warn("[ImageFileMention] Failed to preview image file mention", {
         path,
         workspaceKey,
         error: error instanceof Error ? error.message : String(error),

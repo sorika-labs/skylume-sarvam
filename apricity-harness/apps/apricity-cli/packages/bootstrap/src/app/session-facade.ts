@@ -744,7 +744,7 @@ export function createSessionFacade(deps: CreateSessionFacadeDeps): SessionFacad
           traceId: deps.traceContext.traceId,
         };
       }
-      throw new Error("当前 Session Model 不属于 Provider Registry");
+      throw new Error("Current Session Model does not belong to Provider Registry");
     },
     setLocale: async (locale) => {
       const previousLocale = currentLocale;

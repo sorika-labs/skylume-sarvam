@@ -51,7 +51,7 @@ export async function recordDataSyncResult(
   try {
     await service.recordDeviceSyncResult({ sourceServerId, result });
   } catch (error) {
-    logger.warn("[DataSync] 写入设备同步状态失败", {
+    logger.warn("[DataSync] Failed to write device sync state", {
       sourceServerId,
       error: error instanceof Error ? error.message : String(error),
     });
@@ -85,7 +85,7 @@ export function DataSyncDialogContainer(props: {
   useEffect(() => {
     if (!online || targetServices || !request) return;
     ensureSourceSettingsServices(sourceServerId, request).catch((error: unknown) =>
-      logger.warn("[DataSync] 申请设备配置连接失败", {
+      logger.warn("[DataSync] Failed to request device config connection", {
         sourceServerId,
         error: error instanceof Error ? error.message : String(error),
       }),

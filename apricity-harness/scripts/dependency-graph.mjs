@@ -71,30 +71,30 @@ function parseArgs(argv) {
   }
 
   if (!["mermaid", "dot", "json"].includes(options.format)) {
-    throw new Error(`不支持的输出格式: ${options.format}`);
+    throw new Error(`Unsupported output format: ${options.format}`);
   }
 
   if (!["LR", "RL", "TB", "TD", "BT"].includes(options.direction)) {
-    throw new Error(`不支持的 Mermaid 方向: ${options.direction}`);
+    throw new Error(`Unsupported Mermaid direction: ${options.direction}`);
   }
 
   return options;
 }
 
 function printHelp() {
-  console.log(`根据 packages 里的源码 import/export 关系生成文件级依赖图。
+  console.log(`Generate a file-level dependency graph from import/export relationships in packages.
 
-用法:
+Usage:
   pnpm dep:graph
   pnpm dep:graph -- packages/ui/src
   pnpm dep:graph -- --format json -o -
 
-选项:
-  -o, --output <path>         输出文件路径，传 - 表示输出到 stdout
-  --format <mermaid|dot|json> 输出格式，默认 mermaid
-  --direction <LR|RL|TB|TD|BT> Mermaid 图方向，默认 LR
-  --include-isolated          把没有任何入边或出边的文件也输出出来
-  -h, --help                  查看帮助
+Options:
+  -o, --output <path>         Output file path, or - for stdout
+  --format <mermaid|dot|json> Output format (default: mermaid)
+  --direction <LR|RL|TB|TD|BT> Mermaid graph direction (default: LR)
+  --include-isolated          Include files with no incoming or outgoing edges
+  -h, --help                  Show help
 `);
 }
 
@@ -381,7 +381,7 @@ function main() {
 
   for (const rootPath of roots) {
     if (!fs.existsSync(rootPath)) {
-      throw new Error(`路径不存在: ${path.relative(ROOT, rootPath) || rootPath}`);
+      throw new Error(`Path does not exist: ${path.relative(ROOT, rootPath) || rootPath}`);
     }
   }
 
@@ -448,7 +448,7 @@ function main() {
 
   const destination = options.output === "-" ? "stdout" : options.output;
   console.error(
-    `已生成依赖图: ${destination} (nodes=${orderedNodes.length}, edges=${orderedEdges.length})`,
+    `Generated dependency graph: ${destination} (nodes=${orderedNodes.length}, edges=${orderedEdges.length})`,
   );
 }
 

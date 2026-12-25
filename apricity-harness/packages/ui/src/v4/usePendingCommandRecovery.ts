@@ -49,7 +49,7 @@ export function usePendingCommandRecovery({
         ),
       ),
     ).catch((error) => {
-      logger.warn("[v4-pending-command] 重连对账失败，保留账本等待下次连接", error);
+      logger.warn("[v4-pending-command] Reconnect reconciliation failed, keeping ledger for next connection", error);
     });
   }, [layer, sessionId, status, subscriptionId, workspacePath, workspaceIdentity]);
 

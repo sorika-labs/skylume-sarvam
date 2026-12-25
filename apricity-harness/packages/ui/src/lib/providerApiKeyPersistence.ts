@@ -48,7 +48,7 @@ export async function persistProviderApiKey(params: {
   const settingsView = await params.providerSettingsService.getView();
   const provider = findSettingsProvider(settingsView, params.providerId);
   if (!provider || !isApiKeyAccess(provider.effectiveConfig.access)) {
-    throw new Error(`Provider Settings View 中不存在 API Provider ${params.providerId}`);
+    throw new Error(`API provider ${params.providerId} not found in Provider Settings View`);
   }
 
   const personal = provider.personalConfig ?? {};

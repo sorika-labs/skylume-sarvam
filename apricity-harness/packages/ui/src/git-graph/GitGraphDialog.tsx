@@ -72,7 +72,7 @@ export function GitGraphDialog({ open, workspacePath, onOpenChange }: GitGraphDi
     } catch (error: unknown) {
       if (generation !== requestGenerationRef.current) return;
       const message = getErrorMessage(error);
-      logger.warn("[GitGraphDialog] 读取 Git Graph 失败", {
+      logger.warn("[GitGraphDialog] Failed to load Git graph", {
         workspacePath,
         error: message,
       });
@@ -117,7 +117,7 @@ export function GitGraphDialog({ open, workspacePath, onOpenChange }: GitGraphDi
     } catch (error: unknown) {
       if (generation !== requestGenerationRef.current) return;
       const message = getErrorMessage(error);
-      logger.warn("[GitGraphDialog] 刷新 Git Graph 失败", {
+      logger.warn("[GitGraphDialog] Failed to refresh Git graph", {
         workspacePath,
         error: message,
       });
@@ -149,7 +149,7 @@ export function GitGraphDialog({ open, workspacePath, onOpenChange }: GitGraphDi
     } catch (error: unknown) {
       if (generation !== requestGenerationRef.current) return;
       const message = getErrorMessage(error);
-      logger.warn("[GitGraphDialog] 读取更多 Git Graph 失败", {
+      logger.warn("[GitGraphDialog] Failed to load more Git graph entries", {
         workspacePath,
         loadedCommitCount: commits.length,
         error: message,

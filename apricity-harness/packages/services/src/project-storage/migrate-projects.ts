@@ -24,7 +24,7 @@ function createProject(
   overridden: boolean,
   now: number,
 ): string {
-  let uniqueName = name || "新项目";
+  let uniqueName = name || "New Project";
   for (
     let suffix = 2;
     db
@@ -194,7 +194,7 @@ export function migrateProjects(db: DatabaseSync, context: ProjectMigrationConte
     db.exec(
       `CREATE ${duplicate ? "" : "UNIQUE "}INDEX IF NOT EXISTS idx_tasks_host_task ON tasks(host_id,task_id)`,
     );
-    if (duplicate) context.warn?.("历史 task ID 存在冲突，host/task 索引暂用非唯一索引", duplicate);
+    if (duplicate) context.warn?.("Duplicate legacy task IDs detected; using non-unique host/task index temporarily", duplicate);
   }
   for (const table of ["automations", "off_peak_tasks"]) {
     if (!tableExists(db, table)) continue;

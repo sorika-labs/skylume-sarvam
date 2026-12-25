@@ -261,7 +261,7 @@ export function V4ConversationProvider({
 export function useV4Conversation(): V4ConversationContextValue {
   const ctx = useContext(V4ConversationContext);
   if (!ctx) {
-    throw new Error("useV4Conversation 必须在 V4ConversationProvider 内使用");
+    throw new Error("useV4Conversation must be used within V4ConversationProvider");
   }
   return ctx;
 }

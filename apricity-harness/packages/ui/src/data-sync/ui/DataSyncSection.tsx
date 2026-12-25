@@ -131,7 +131,7 @@ export function DataSyncSection(props: DataSyncSectionProps) {
         returnTarget,
       });
       if (accepted === false) {
-        logger.info("[DataSync] 连接向导正忙，未接受本次连接", { preferredProfileId });
+        logger.info("[DataSync] Connection wizard is busy, ignoring request", { preferredProfileId });
       }
     },
     [onOpenRemoteConnection],
@@ -143,7 +143,7 @@ export function DataSyncSection(props: DataSyncSectionProps) {
     try {
       setSyncStates(await deviceSyncStateService.getDeviceSyncStates());
     } catch (error) {
-      logger.warn("[DataSync] 读取设备同步状态失败", {
+      logger.warn("[DataSync] Failed to load device sync state", {
         error: error instanceof Error ? error.message : String(error),
       });
     }

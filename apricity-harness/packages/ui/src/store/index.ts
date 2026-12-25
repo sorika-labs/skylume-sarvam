@@ -301,7 +301,7 @@ export function createApricityStore(
     setInterfaceMode: (mode) => {
       const interfaceMode = normalizeInterfaceMode(mode);
       if (get().interfaceMode !== interfaceMode) {
-        logger.debug("[InterfaceMode] 切换界面模式", {
+        logger.debug("[InterfaceMode] Switched interface mode", {
           interfaceMode,
           source: applyingBroadcast ? "broadcast" : "local",
         });

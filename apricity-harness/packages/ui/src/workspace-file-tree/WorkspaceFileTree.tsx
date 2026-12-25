@@ -411,7 +411,7 @@ export function WorkspaceFileTree({
         })
       : await platform.openInFileManager(workspacePath);
     if (!result.success) {
-      logger.warn("[WorkspaceFileTree] 打开 workspace 路径失败", {
+      logger.warn("[WorkspaceFileTree] Failed to open workspace path", {
         path: workspacePath,
         error: result.error ?? "unknown-error",
       });
@@ -429,7 +429,7 @@ export function WorkspaceFileTree({
 
   const handleCopyPath = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
-      logger.warn("[WorkspaceFileTree] 复制 workspace 路径失败", {
+      logger.warn("[WorkspaceFileTree] Failed to copy workspace path", {
         path: workspacePath,
         error: "clipboard-unavailable",
       });
@@ -437,11 +437,11 @@ export function WorkspaceFileTree({
     }
     try {
       await navigator.clipboard.writeText(workspacePath);
-      logger.info("[WorkspaceFileTree] workspace 路径已复制", {
+      logger.info("[WorkspaceFileTree] Copied workspace path", {
         path: workspacePath,
       });
     } catch (error) {
-      logger.warn("[WorkspaceFileTree] 复制 workspace 路径失败", {
+      logger.warn("[WorkspaceFileTree] Failed to copy workspace path", {
         path: workspacePath,
         error: error instanceof Error ? error.message : String(error),
       });

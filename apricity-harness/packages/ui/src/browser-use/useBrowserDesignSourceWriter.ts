@@ -78,7 +78,7 @@ async function resolveDesignSourcePath(
     const sourceUrl = await platform.resolveBrowserPreviewSource?.(pageUrl);
     return sourceUrl ? fileUrlToLocalPath(sourceUrl) : null;
   } catch (error) {
-    logger.warn("[BrowserDesign] 还原源文件失败", {
+    logger.warn("[BrowserDesign] Failed to restore source file", {
       error: error instanceof Error ? error.message : String(error),
     });
     return null;
@@ -174,7 +174,7 @@ export function useBrowserDesignSourceWriter({
     try {
       return (await fileService.readDesignSourceFile({ path })).content;
     } catch (error) {
-      logger.warn("[BrowserDesign] 读源文件失败", {
+      logger.warn("[BrowserDesign] Failed to read source file", {
         error: error instanceof Error ? error.message : String(error),
       });
       return null;
@@ -204,7 +204,7 @@ export function useBrowserDesignSourceWriter({
         return written ? "written" : "changed";
       } catch (error) {
         forget();
-        logger.warn("[BrowserDesign] 写源文件失败", {
+        logger.warn("[BrowserDesign] Failed to write source file", {
           error: error instanceof Error ? error.message : String(error),
         });
         return "error";

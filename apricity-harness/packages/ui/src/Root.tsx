@@ -350,17 +350,17 @@ function RootInner({
           message.payload,
         );
         if (!parsed.success) {
-          logger.warn("[settings] 丢弃无效的运行时偏好广播", {
+          logger.warn("[settings] Dropping invalid runtime preferences broadcast", {
             issues: parsed.error.issues,
           });
           return;
         }
         void refreshAppSettings();
         void services.apricityAgentService.syncAppRuntimePreferences(parsed.data).catch((error) => {
-          logger.warn("[settings] 同步跨窗口运行时偏好失败", error);
+          logger.warn("[settings] Failed to sync cross-window runtime preferences", error);
         });
         void services.botsService.syncAppRuntimePreferences(parsed.data).catch((error) => {
-          logger.warn("[settings] 同步跨窗口 Bot 运行时偏好失败", error);
+          logger.warn("[settings] Failed to sync cross-window Bot runtime preferences", error);
         });
         return;
       }
@@ -412,7 +412,7 @@ function RootInner({
         pluginAutoRecommendationEnabled: appSettings.pluginAutoRecommendationEnabled === true,
       })
       .catch((error) => {
-        logger.warn("[settings] 初始化运行时偏好失败", error);
+        logger.warn("[settings] Failed to initialize runtime preferences", error);
       });
     void services.botsService
       .syncAppRuntimePreferences({
@@ -422,7 +422,7 @@ function RootInner({
         pluginAutoRecommendationEnabled: appSettings.pluginAutoRecommendationEnabled === true,
       })
       .catch((error) => {
-        logger.warn("[settings] 初始化 Bot 运行时偏好失败", error);
+        logger.warn("[settings] Failed to initialize Bot runtime preferences", error);
       });
   }, [
     appSettings?.askUserQuestionAutoResolutionEnabled,
@@ -557,7 +557,7 @@ function RootInner({
       try {
         await ensureProviderFamilyDomainMigration(services);
       } catch (error) {
-        logger.warn("[Root] provider family domain 迁移失败，继续启动", {
+        logger.warn("[Root] Provider family domain migration failed, continuing startup", {
           error,
         });
       } finally {
@@ -567,7 +567,7 @@ function RootInner({
             await refreshAppSettings();
             await refreshProviderState();
           } catch (refreshError) {
-            logger.warn("[Root] provider family domain 迁移后刷新状态失败", {
+            logger.warn("[Root] Failed to refresh state after provider family domain migration", {
               error: refreshError,
             });
           }
@@ -749,7 +749,7 @@ function RootInner({
         .getWorkspaceState(workspacePath, workspaceIdentity).activeTaskId;
       if (!isDesktop || !restoreSelection || !selectedTask) {
         if (projectId !== undefined)
-          logger.info("[Root] 按原项目初始化远程草稿", { workspaceIdentity, projectId });
+          logger.info("[Root] Initializing remote draft with original project", { workspaceIdentity, projectId });
         startDraftInWorkspace(workspacePath, workspaceIdentity, { projectId });
       }
     },
@@ -921,7 +921,7 @@ function RootInner({
               projectId: scope.projectId,
               taskGroupId: draft?.taskGroupId,
             });
-          logger.info("[Root] 已恢复新建草稿归属", {
+          logger.info("[Root] Restored ownership for new draft", {
             workspacePath: tab.workspacePath,
             workspaceIdentity: tab.workspaceIdentity,
             projectId: scope.projectId,
@@ -1092,7 +1092,7 @@ function RootInner({
   useEffect(
     () =>
       platform.onPostUpdateReleaseNotes((payload) => {
-        logger.info("[Root] 收到更新说明，改为静默确认", {
+        logger.info("[Root] Received release notes, acknowledging silently", {
           version: payload.version,
           title: payload.title,
         });
@@ -1108,12 +1108,12 @@ function RootInner({
         void platform
           .acknowledgePostUpdateReleaseNotes(payload.version)
           .then(() => {
-            logger.info("[Root] 更新说明已静默确认", {
+            logger.info("[Root] Release notes acknowledged silently", {
               version: payload.version,
             });
           })
           .catch((error) => {
-            logger.error("[Root] 更新说明静默确认失败", {
+            logger.error("[Root] Failed to silently acknowledge release notes", {
               version: payload.version,
               error,
             });
@@ -1215,7 +1215,7 @@ function RootInner({
         if (!rootInnerMountedRef.current) {
           return;
         }
-        logger.error("[Root] 启动兜底创建默认 workspace 失败", { error });
+        logger.error("[Root] Failed to create fallback default workspace on startup", { error });
         setWorkspaceActionError(error instanceof Error ? error.message : String(error));
       })
       .finally(() => {
@@ -1266,7 +1266,7 @@ function RootInner({
       try {
         await handleEnsureConversationWorkspace();
       } catch (error) {
-        logger.error("[Root] 登录后创建默认 workspace 失败", {
+        logger.error("[Root] Failed to create default workspace after sign-in", {
           error,
           reason,
         });
@@ -1406,7 +1406,7 @@ function RootInner({
             const sessionId = remoteProjectSelection.sessionId;
             setRemoteProjectSelection(null);
             void handleCancelRemoteProject(sessionId).catch((error) =>
-              logger.warn("[Root] 释放项目创建 attachment 失败", error),
+              logger.warn("[Root] Failed to release project-creation attachment", error),
             );
           }}
           onSaved={async () => {}}

@@ -59,7 +59,7 @@ export function useOnboardingTrigger(options: {
             () => {
               if (cancelled || needsOnboardingRef.current !== null) return;
               releaseDeadlineRef.current = null;
-              logger.warn("[occupation-onboarding] shouldOnboard 超时，保守判定为不引导");
+              logger.warn("[occupation-onboarding] shouldOnboard timed out, conservatively skipping onboarding");
               setNeedsOnboarding(false);
             },
             Math.max(0, deadline - Date.now()),
@@ -69,7 +69,7 @@ export function useOnboardingTrigger(options: {
     onboardingRecord
       .claimAnonymousRecord()
       .catch((cause: unknown) => {
-        logger.warn("[occupation-onboarding] 认领匿名引导记录失败", { error: String(cause) });
+        logger.warn("[occupation-onboarding] Failed to claim anonymous onboarding record", { error: String(cause) });
       })
       .then(() => onboardingRecord.shouldOnboard(loadDeviceMid()))
       .then(
@@ -93,7 +93,7 @@ export function useOnboardingTrigger(options: {
                 return update(patch);
               })
               .catch((cause: unknown) => {
-                logger.warn("[occupation-onboarding] 按记录同步偏好失败", {
+                logger.warn("[occupation-onboarding] Failed to sync preferences from onboarding record", {
                   error: String(cause),
                 });
               });
@@ -103,7 +103,7 @@ export function useOnboardingTrigger(options: {
           // 判定失败只代表"结果未知"，保守判不引导：旧实现退回 settings 判定
           // （!onboardingOccupation），没填过引导的老用户会被误弹——与"老用户一定
           // 不弹"冲突，且失败时 settings 快照可信度同样存疑。
-          logger.warn("[occupation-onboarding] shouldOnboard 检查失败，保守判定为不引导", {
+          logger.warn("[occupation-onboarding] shouldOnboard check failed, conservatively skipping onboarding", {
             error: String(cause),
           });
           if (!cancelled) {

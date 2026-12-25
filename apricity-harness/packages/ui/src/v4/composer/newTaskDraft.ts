@@ -62,7 +62,7 @@ function completeRecentReasoningLevel(
     modelId: recent.modelId,
   });
   if (!completed) return recent;
-  logger.debug("[new-task-draft] Recent 档位失效，补同模型最高档", {
+  logger.debug("[new-task-draft] Recent reasoning level invalid, falling back to highest supported level for model", {
     providerId: recent.providerId,
     modelId: recent.modelId,
     from: recent.options?.reasoningLevel ?? null,

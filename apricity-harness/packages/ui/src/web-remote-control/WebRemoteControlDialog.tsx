@@ -160,7 +160,7 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
 
         if (!cancelled) {
           setStatus(nextStatus);
-          logger.info("[WebRemoteControlDialog] Web 远程控制状态已同步", {
+          logger.info("[WebRemoteControlDialog] Web remote control status synced", {
             workspacePath,
             workspaceIdentity: workspaceIdentity ?? "none",
             remoteSessionId: remoteSessionId ?? "none",
@@ -185,7 +185,7 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
           });
           toast(intl.formatMessage({ id: "webRemoteControl.startFailed" }, { error: message }));
         }
-        logger.error("[WebRemoteControlDialog] 启动 Web 远程控制失败", {
+        logger.error("[WebRemoteControlDialog] Failed to start Web remote control", {
           workspacePath,
           workspaceIdentity: workspaceIdentity ?? "none",
           remoteSessionId: remoteSessionId ?? "none",
@@ -275,7 +275,7 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
       })
       .catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
-        logger.error("[WebRemoteControlDialog] 生成二维码失败", message);
+        logger.error("[WebRemoteControlDialog] Failed to generate QR code", message);
       });
 
     return () => {
@@ -291,7 +291,7 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
     try {
       await navigator.clipboard.writeText(status.connectUrl);
       toast(intl.formatMessage({ id: "webRemoteControl.copyLink.copied" }));
-      logger.info("[WebRemoteControlDialog] 已复制 Web 远程控制链接", {
+      logger.info("[WebRemoteControlDialog] Copied Web remote control link", {
         workspacePath,
         remoteSessionId: remoteSessionId ?? "none",
         sessionId: status.sessionId ?? "none",
@@ -299,7 +299,7 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       toast(intl.formatMessage({ id: "webRemoteControl.copyLinkFailed" }, { error: message }));
-      logger.error("[WebRemoteControlDialog] 复制 Web 远程控制链接失败", message);
+      logger.error("[WebRemoteControlDialog] Failed to copy Web remote control link", message);
     }
   };
 
@@ -310,14 +310,14 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
       setStatus({ status: "idle" });
       onOpenChange(false);
       toast(intl.formatMessage({ id: "webRemoteControl.stopSuccess" }));
-      logger.info("[WebRemoteControlDialog] 已关闭 Web 远程控制", {
+      logger.info("[WebRemoteControlDialog] Disabled Web remote control", {
         workspacePath,
         remoteSessionId: remoteSessionId ?? "none",
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       toast(intl.formatMessage({ id: "webRemoteControl.stopFailed" }, { error: message }));
-      logger.error("[WebRemoteControlDialog] 关闭 Web 远程控制失败", message);
+      logger.error("[WebRemoteControlDialog] Failed to disable Web remote control", message);
     } finally {
       setLoading(false);
     }
@@ -326,14 +326,14 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
   // 远控诊断：面板「拉取手机日志」是唯一用户入口（帮助菜单项已于 2026-10-28 移除），
   // 结果由主进程弹框告知。
   const handlePullMobileLogs = () => {
-    logger.info("[WebRemoteControlDialog] 拉取手机日志", {
+    logger.info("[WebRemoteControlDialog] Fetching mobile logs", {
       sessionId: status.sessionId ?? "none",
     });
     void platform.executeDesktopCommand(DesktopCommandIds.PullMobileLogs);
   };
 
   const handleDialogOpenChange = (nextOpen: boolean) => {
-    logger.info("[WebRemoteControlDialog] 弹层开关状态变化", {
+    logger.info("[WebRemoteControlDialog] Dialog open state changed", {
       workspacePath,
       remoteSessionId: remoteSessionId ?? "none",
       nextOpen,
@@ -342,7 +342,7 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
   };
 
   const handleDismiss = () => {
-    logger.info("[WebRemoteControlDialog] 用户点击右上角关闭按钮", {
+    logger.info("[WebRemoteControlDialog] User clicked top-right close button", {
       workspacePath,
       remoteSessionId: remoteSessionId ?? "none",
       sessionId: status.sessionId ?? "none",
@@ -354,7 +354,7 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
   const handleOpenBotEntry = (provider: RemoteControlBotProvider) => {
     setBotEntryProvider(provider);
     setBotsDialogOpen(true);
-    logger.info("[WebRemoteControlDialog] 打开 Bot Channel 配置入口", {
+    logger.info("[WebRemoteControlDialog] Opening Bot Channel settings", {
       workspacePath,
       workspaceIdentity: workspaceIdentity ?? "none",
       provider,
@@ -364,7 +364,7 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
   const handleOpenBotsDialog = () => {
     setBotEntryProvider(null);
     setBotsDialogOpen(true);
-    logger.info("[WebRemoteControlDialog] 打开 Bots 总配置入口", {
+    logger.info("[WebRemoteControlDialog] Opening Bots overview settings", {
       workspacePath,
       workspaceIdentity: workspaceIdentity ?? "none",
     });

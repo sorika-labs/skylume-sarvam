@@ -128,7 +128,7 @@ export class EndpointScopedApricityBuiltinSource implements ProviderSource<Provi
   }
 
   #assertNotDisposed(): void {
-    if (this.#disposed) throw new Error("EndpointScopedApricityBuiltinSource 已 dispose");
+    if (this.#disposed) throw new Error("EndpointScopedApricityBuiltinSource has been disposed");
   }
 }
 

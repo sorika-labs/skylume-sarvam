@@ -21,7 +21,7 @@ export class V4SelectionSideChatRestrictedCommandError extends Error {
   readonly reasonCode = "guard.selectionSideChatRestrictedCommand";
 
   constructor(command: CommandEnvelope["type"]) {
-    super(`selection_side_chat 不允许执行 ${command}`);
+    super(`selection_side_chat is not permitted to execute ${command}`);
     this.name = "V4SelectionSideChatRestrictedCommandError";
   }
 }

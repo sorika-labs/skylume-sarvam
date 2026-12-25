@@ -34,7 +34,7 @@ export function ManagedWorktreeCreationView({ creation }: { creation: ManagedWor
         ...(initializeBranch ? { initializeBranch } : {}),
       })
         .catch((error: unknown) => {
-          logger.warn("[worktree] 创建记录操作失败", { action, error });
+          logger.warn("[worktree] Creation record action failed", { action, error });
           toast(formatManagedWorktreeError(intl, error));
         })
         .finally(() => setPendingAction(null));

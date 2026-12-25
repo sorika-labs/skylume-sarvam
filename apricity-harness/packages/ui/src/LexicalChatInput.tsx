@@ -1753,7 +1753,7 @@ export function LexicalChatInput({
 
     let frameId: number | null = null;
     const logReady = () => {
-      logger.info("[LexicalChatInput] 输入编辑器首帧完成", {
+      logger.info("[LexicalChatInput] Composer editor first frame rendered", {
         durationMs: Date.now() - inputMountedAtRef.current,
         activeTaskProvider,
         disabled,

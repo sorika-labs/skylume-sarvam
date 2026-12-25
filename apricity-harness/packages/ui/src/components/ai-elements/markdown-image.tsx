@@ -190,7 +190,7 @@ export function MarkdownImage({
       .catch((error) => {
         if (disposed) return;
         setLocalImageFailed(true);
-        logger.warn("[MarkdownImage] markdown 本地图片预览失败", {
+        logger.warn("[MarkdownImage] Failed to preview local Markdown image", {
           path: localImageLink.path,
           error: error instanceof Error ? error.message : String(error),
         });
@@ -237,7 +237,7 @@ export function MarkdownImage({
       .catch((error) => {
         if (disposed) return;
         setArtifactImageFailed(true);
-        logger.warn("[MarkdownImage] assistant artifact 图片预览失败", {
+        logger.warn("[MarkdownImage] Failed to preview assistant artifact image", {
           sessionId,
           error: error instanceof Error ? error.message : String(error),
         });
@@ -367,7 +367,7 @@ export function MarkdownImage({
             // 远程 Markdown 图片不能直接交给浏览器渲染：加载失败时既没有状态，
             // 也没有运行时轨迹，用户只能看到空白区域。
             setBrowserImageState({ source: displaySrc ?? "", status: "error" });
-            logger.warn("[MarkdownImage] markdown 图片加载失败", {
+            logger.warn("[MarkdownImage] Failed to load Markdown image", {
               source: sanitizeImageSourceForLog(displaySrc ?? ""),
             });
             onError?.(event);

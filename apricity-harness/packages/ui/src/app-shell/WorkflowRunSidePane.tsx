@@ -191,7 +191,7 @@ const WorkflowRunContent = memo(function WorkflowRunContent({
       const next = describeWorkflowRunActionRejection(action, ack);
       setRejection(next);
       if (next !== undefined) {
-        logger.warn(`[workflow-run] ${action} 被拒绝`, {
+        logger.warn(`[workflow-run] ${action} rejected`, {
           reasonCode: ack.reasonCode,
           runId: tab.runId,
           status: ack.status,

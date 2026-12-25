@@ -177,7 +177,7 @@ export class OffPeakTaskService implements IOffPeakTaskService {
     try {
       this.deps.onTasksChanged?.();
     } catch (error) {
-      this.deps.logger.warn("off-peak onTasksChanged 回调失败:", error);
+      this.deps.logger.warn("off-peak onTasksChanged callback failed:", error);
     }
   }
 
@@ -629,7 +629,7 @@ export class OffPeakTaskService implements IOffPeakTaskService {
     try {
       this.deps.onDispose?.();
     } catch (error) {
-      this.deps.logger.warn("off-peak onDispose 清理失败:", error);
+      this.deps.logger.warn("off-peak onDispose cleanup failed:", error);
     }
   }
 

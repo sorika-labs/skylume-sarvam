@@ -1199,7 +1199,7 @@ function ReadonlyTurn({
 
 export function ConversationShareReadonlyTimeline(props: ConversationShareReadonlyTimelineProps) {
   return (
-    <ApricityIntlProvider initialLocale={props.locale ?? "zh-CN"}>
+    <ApricityIntlProvider initialLocale={props.locale ?? "en-US"}>
       <ConversationShareReadonlyTimelineContent {...props} />
     </ApricityIntlProvider>
   );
@@ -1208,7 +1208,7 @@ export function ConversationShareReadonlyTimeline(props: ConversationShareReadon
 function ConversationShareReadonlyTimelineContent({
   rows,
   contentBlocks,
-  locale = "zh-CN",
+  locale = "en-US",
   theme = "system",
   codePreviewSettings = DEFAULT_CODE_PREVIEW_SETTINGS,
   artifactUrls = EMPTY_ARTIFACT_URLS,

@@ -141,7 +141,7 @@ export function useQueueConfigApplyPrompt(params: {
           if (!plan) return;
           try {
             const ack = await dispatchCommand("applyQueueItemsConfig", { ...plan }, sessionId);
-            logger.info("[composer-edit] 应用配置到排队消息", {
+            logger.info("[composer-edit] Applying config to queued message", {
               sessionId,
               count: plan.queueItemIds.length,
               status: ack.status,
@@ -150,7 +150,7 @@ export function useQueueConfigApplyPrompt(params: {
             if (ack.status === "rejected" || ack.status === "failed" || ack.status === "stale")
               toast(intl.formatMessage({ id: "chat.composerEdit.applyQueue.failed" }));
           } catch (error) {
-            logger.warn("[composer-edit] 应用配置到排队消息失败", { sessionId, error });
+            logger.warn("[composer-edit] Failed to apply config to queued message", { sessionId, error });
             toast(intl.formatMessage({ id: "chat.composerEdit.applyQueue.failed" }));
           }
         });

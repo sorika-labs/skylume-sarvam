@@ -311,7 +311,7 @@ export const CodeBlock = ({
       return;
     }
 
-    logger.debug("[CodeBlock] Mermaid 自动渲染跳过", {
+    logger.debug("[CodeBlock] Skipping Mermaid auto-render", {
       reason: mermaidAutoRenderDecision.reason,
       ...mermaidAutoRenderDecision.metrics,
     });

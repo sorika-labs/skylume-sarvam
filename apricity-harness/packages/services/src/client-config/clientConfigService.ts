@@ -94,7 +94,7 @@ export function createClientConfigService(dependencies: {
           entry.retryAfter = 0;
           if (entry.failing) {
             entry.failing = false;
-            log.info(undefined, "公开客户端配置刷新已恢复", { refreshIntervalMs });
+            log.info(undefined, "Public client config refresh recovered", { refreshIntervalMs });
           }
           return snapshot;
         },
@@ -104,10 +104,10 @@ export function createClientConfigService(dependencies: {
             error: error instanceof Error ? error.message : String(error),
             hasSnapshot: Boolean(entry.snapshot),
           };
-          if (entry.failing) log.debug(undefined, "公开客户端配置刷新仍失败", detail);
+          if (entry.failing) log.debug(undefined, "Public client config refresh is still failing", detail);
           else {
             entry.failing = true;
-            log.warn(undefined, "公开客户端配置刷新失败，有快照时沿用旧快照", detail);
+            log.warn(undefined, "Public client config refresh failed; keeping previous snapshot if available", detail);
           }
           throw error;
         },

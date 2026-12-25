@@ -33,7 +33,7 @@ export interface OAuthLinkedBigModel {
 export const OAUTH_SESSION_REVISION_KEY = "oauth:session_revision" as const;
 
 /** 凭据解密失败错误前缀 */
-export const CREDENTIAL_DECRYPT_ERROR_PREFIX = "凭据解密失败：" as const;
+export const CREDENTIAL_DECRYPT_ERROR_PREFIX = "Credential decryption failed: " as const;
 
 /** 凭据解密失败稳定错误码 */
 export const CREDENTIAL_DECRYPT_ERROR_CODE = "APRICITY_CREDENTIAL_DECRYPT_FAILED" as const;
@@ -46,7 +46,11 @@ export function isCredentialDecryptError(error: unknown): boolean {
   }
 
   // 兼容历史错误和跨边界丢失 code 的旧 payload；新错误应优先携带稳定 code。
-  if (readCredentialErrorMessage(error).startsWith(CREDENTIAL_DECRYPT_ERROR_PREFIX)) {
+  const message = readCredentialErrorMessage(error);
+  if (
+    message.startsWith(CREDENTIAL_DECRYPT_ERROR_PREFIX) ||
+    message.startsWith("凭据解密失败：")
+  ) {
     return true;
   }
 

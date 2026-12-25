@@ -51,7 +51,7 @@ export function DefaultBrowserSettings() {
     try {
       await update({ browserUseDefaultBrowser: parsed.data });
     } catch (error) {
-      logger.warn("[settings] 更新默认浏览器失败", { error: String(error) });
+      logger.warn("[settings] Failed to update default browser", { error: String(error) });
       toast(intl.formatMessage({ id: "settings.browser.otherBrowser.saveError" }));
     } finally {
       setSaving(false);

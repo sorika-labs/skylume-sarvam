@@ -93,7 +93,7 @@ export class AccountProviderService implements ProviderSource<AccountProviderCon
     this.#disposed = true;
     this.#configDispose?.();
     this.#configDispose = null;
-    const error = new Error("AccountProviderService 已 dispose");
+    const error = new Error("AccountProviderService has been disposed");
     for (const waiter of this.#refreshWaiters.splice(0)) waiter.reject(error);
     this.#changeListeners.clear();
     this.#errorListeners.clear();
@@ -212,7 +212,7 @@ export class AccountProviderService implements ProviderSource<AccountProviderCon
         throw error;
       }
     }
-    if (!latest) throw new Error("Account Provider Service 尚未产生快照");
+    if (!latest) throw new Error("Account Provider Service has not produced a snapshot yet");
     return latest;
   }
 
@@ -235,6 +235,6 @@ export class AccountProviderService implements ProviderSource<AccountProviderCon
   }
 
   #assertNotDisposed(): void {
-    if (this.#disposed) throw new Error("AccountProviderService 已 dispose");
+    if (this.#disposed) throw new Error("AccountProviderService has been disposed");
   }
 }

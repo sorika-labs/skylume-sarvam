@@ -185,7 +185,7 @@ export function useIntranetProbe(
         return null;
       }
       setError(normalizedError);
-      logger.warn("[IntranetProbe] 内网探测失败", normalizedError);
+      logger.warn("[IntranetProbe] Intranet probe failed", normalizedError);
       return null;
     } finally {
       if (shouldApplyIntranetProbeRunResult(runId, latestProbeRunIdRef.current)) {

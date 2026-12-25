@@ -27,7 +27,7 @@ export function useSelectionCommentSupport(
           if (!disposed) setState({ key, supported: supported === true });
         },
         (error: unknown) => {
-          logger.warn("[selection-comment] 读取批注能力失败，隐藏批注入口", { error });
+          logger.warn("[selection-comment] Failed to check annotation support, hiding entry", { error });
           if (!disposed) setState({ key, supported: false });
         },
       );

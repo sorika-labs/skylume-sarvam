@@ -134,7 +134,7 @@ export function useCodingPlanProducts(
         });
       } catch (error) {
         const message = normalizeErrorMessage(error);
-        logger.warn("[useCodingPlanProducts] 读取 Coding Plan 套餐失败", {
+        logger.warn("[useCodingPlanProducts] Failed to load Coding Plan plans", {
           providerId,
           error: message,
         });
@@ -424,7 +424,7 @@ export async function loadCodingPlanStaticProductListForTest(
       },
     );
   } catch (error) {
-    logger.warn("[useCodingPlanProducts] 读取远端 Coding Plan 静态套餐失败", {
+    logger.warn("[useCodingPlanProducts] Failed to load remote static Coding Plan plans", {
       providerId,
       error: normalizeErrorMessage(error),
     });

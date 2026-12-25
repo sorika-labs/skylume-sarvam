@@ -109,20 +109,20 @@ export function useBrowserScreenshotSurfaceRequest(
       // command 与 React effect cleanup 同时发生时会短暂移除 IPC listener，prepare 消息因此
       // 永久丢失并让后台截图等满 30 秒。listener 只随 platform 生命周期注册，匹配时读取最新 tabs。
       if (!findScreenshotSurfaceTabForPrepare(tabsRef.current, payload)) {
-        logger.debug("[browser-use] 忽略非当前 renderer tab 的截图 surface prepare", {
+        logger.debug("[browser-use] Ignoring screenshot surface prepare for inactive renderer tab", {
           requestId: payload.requestId,
           tabId: payload.tabId,
         });
         return;
       }
-      logger.debug("[browser-use] 接收截图 surface prepare", {
+      logger.debug("[browser-use] Received screenshot surface prepare", {
         requestId: payload.requestId,
         tabId: payload.tabId,
         webContentsId: payload.webContentsId,
       });
       setRequest((current) => {
         if (current && current.requestId !== payload.requestId) {
-          logger.debug("[browser-use] 保留仍在准备中的截图 surface 请求", {
+          logger.debug("[browser-use] Keeping in-progress screenshot surface request", {
             requestId: current.requestId,
             tabId: current.tabId,
           });

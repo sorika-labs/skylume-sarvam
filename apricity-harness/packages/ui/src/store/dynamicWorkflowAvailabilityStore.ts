@@ -66,7 +66,7 @@ async function loadDynamicWorkflowConfig(
     publish({ status: "ready", enabled: config.enabled === true, config });
   } catch (error) {
     logger.warn(
-      "[dynamic-workflow] 灰度快照读取失败，按未命中处理",
+      "[dynamic-workflow] Failed to load rollout snapshot, treating as not enabled",
       error instanceof Error ? error.message : String(error),
     );
     publish({ status: "ready", enabled: false, config: null });

@@ -58,7 +58,7 @@ function useWorkflowRunPaneSaveHost(params: WorkflowRunPaneSaveParams): Workflow
         }),
       );
       if (ack.status !== "accepted") {
-        logger.warn("[workflow-run] 交给 Apricity 提炼保存的那条消息被拒", {
+        logger.warn("[workflow-run] Save-workflow extraction message rejected", {
           reasonCode: ack.reasonCode ?? null,
           runId: tab.runId,
           status: ack.status,

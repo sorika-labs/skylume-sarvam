@@ -137,7 +137,7 @@ function MemoryDeviceSettings({
               await services.onboardingRecordService
                 ?.updateRecordPreferences({ memoryEnabled: enabled })
                 .catch((cause: unknown) =>
-                  logger.warn("[memory-settings] 回写引导记录失败", cause),
+                  logger.warn("[memory-settings] Failed to write back onboarding record", cause),
                 );
             }
           },
@@ -150,7 +150,7 @@ function MemoryDeviceSettings({
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : String(cause);
         setSaveError(message);
-        logger.warn("[memory-settings] 保存设备记忆开关失败", { device, error: message });
+        logger.warn("[memory-settings] Failed to save device memory toggle", { device, error: message });
       } finally {
         setSaving(false);
       }

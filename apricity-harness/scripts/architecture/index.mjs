@@ -49,7 +49,7 @@ export async function checkArchitecture({
           rule: "expired-exception",
           file: path.join(cwd, "architecture-policy.yaml"),
           detail: exception.id ?? exception.rule,
-          message: `例外 ${exception.id ?? exception.rule} 已于 ${exception.expires} 过期`,
+          message: `Exception ${exception.id ?? exception.rule} expired on ${exception.expires}`,
           global: true,
         }),
       );
@@ -69,9 +69,9 @@ export async function checkArchitecture({
         const onlyInPolicy = module.requires.filter((id) => !declared.includes(id));
         if (unknown.length || onlyInManifest.length || onlyInPolicy.length) {
           const parts = [];
-          if (unknown.length) parts.push(`未知模块 ${unknown.join(", ")}`);
-          if (onlyInManifest.length) parts.push(`仅 module.ts 声明 ${onlyInManifest.join(", ")}`);
-          if (onlyInPolicy.length) parts.push(`仅 policy 声明 ${onlyInPolicy.join(", ")}`);
+          if (unknown.length) parts.push(`unknown module(s) ${unknown.join(", ")}`);
+          if (onlyInManifest.length) parts.push(`declared only in module.ts: ${onlyInManifest.join(", ")}`);
+          if (onlyInPolicy.length) parts.push(`declared only in policy: ${onlyInPolicy.join(", ")}`);
           violations.push(
             violation({
               cwd,
@@ -79,7 +79,7 @@ export async function checkArchitecture({
               file: manifest,
               detail: parts.join("; "),
               module,
-              message: `module.ts 与 architecture-policy.yaml 的 requires 不一致：${parts.join("；")}`,
+              message: `requires mismatch between module.ts and architecture-policy.yaml: ${parts.join("; ")}`,
             }),
           );
         }
@@ -108,7 +108,7 @@ export async function checkArchitecture({
             file: module.roots[0],
             detail: artifact,
             module,
-            message: `模块 ${module.id} 缺少 ${artifact}`,
+            message: `Module ${module.id} is missing ${artifact}`,
           }),
         );
       }
@@ -138,7 +138,7 @@ export async function checkArchitecture({
           file,
           detail: String(lines),
           module,
-          message: `文件 ${lines} 行，超过上限 ${policy.global.maxFileLines} 行`,
+          message: `File has ${lines} lines, exceeding limit of ${policy.global.maxFileLines}`,
         }),
       );
     }
@@ -150,7 +150,7 @@ export async function checkArchitecture({
           file,
           detail: String(lines),
           module,
-          message: `契约 ${lines} 行，超过上限 ${policy.global.maxContractLines} 行`,
+          message: `Contract has ${lines} lines, exceeding limit of ${policy.global.maxContractLines}`,
         }),
       );
     }
@@ -165,7 +165,7 @@ export async function checkArchitecture({
           file,
           detail: String(disableCount),
           module,
-          message: `文件包含 ${disableCount} 条 lint disable`,
+          message: `File contains ${disableCount} lint disable directive(s)`,
         }),
       );
     }
@@ -180,7 +180,7 @@ export async function checkArchitecture({
           file,
           detail: String(countPublicMethods(source)),
           module,
-          message: `契约公开方法超过上限 ${policy.global.maxPublicMethods}`,
+          message: `Contract public methods exceed limit of ${policy.global.maxPublicMethods}`,
         }),
       );
     }
@@ -201,7 +201,7 @@ export async function checkArchitecture({
             file,
             detail: specifier,
             module,
-            message: "domain 层不能依赖 IO、进程、网络、定时器或 electron",
+            message: "domain layer must not depend on IO, process, network, timers, or electron",
           }),
         );
       }
@@ -224,7 +224,7 @@ export async function checkArchitecture({
               file,
               detail: target,
               module,
-              message: `层 ${importerLayer} 不能依赖更高层 ${targetLayer}`,
+              message: `Layer ${importerLayer} must not depend on higher layer ${targetLayer}`,
             }),
           );
         }
@@ -244,7 +244,7 @@ export async function checkArchitecture({
             detail: target,
             module,
             message:
-              "UI 层不能直接依赖 Repo、Runtime 或 Service 实现；通过本模块 contract/port 访问",
+              "UI layer must not directly depend on Repo, Runtime, or Service implementations; access via this module's contract/port",
           }),
         );
       }
@@ -258,7 +258,7 @@ export async function checkArchitecture({
             file,
             detail: target,
             module,
-            message: `模块 ${module.id} 未声明依赖 ${targetModule.id}（import "${specifier}"）`,
+            message: `Module ${module.id} does not declare dependency on ${targetModule.id} (import "${specifier}")`,
           }),
         );
       }
@@ -271,7 +271,7 @@ export async function checkArchitecture({
               file,
               detail: target,
               module,
-              message: `跨模块只能通过公开入口访问 ${posix(path.relative(cwd, target))}（import "${specifier}"）`,
+              message: `Cross-module imports must use public entrypoints instead of ${posix(path.relative(cwd, target))} (import "${specifier}")`,
             }),
           );
         }
@@ -285,7 +285,7 @@ export async function checkArchitecture({
           file,
           detail: "runtime-call",
           module,
-          message: "domain 层不能依赖 IO、进程、网络或定时器",
+          message: "domain layer must not depend on IO, process, network, or timers",
         }),
       );
     }

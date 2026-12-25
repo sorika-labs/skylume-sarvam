@@ -98,7 +98,7 @@ export function ImagePreviewActions({
       await task();
     } catch (error) {
       if (alive.current) {
-        logger.warn("[ImagePreview] 图片操作失败", {
+        logger.warn("[ImagePreview] Image action failed", {
           action,
           error: error instanceof Error ? error.message : String(error),
         });

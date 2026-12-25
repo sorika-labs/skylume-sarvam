@@ -18,7 +18,7 @@ export async function getEnterprisePricingProducts(
     });
     return { status: "success", productList: pricing.productList };
   } catch (error) {
-    logger.warn("[Root] 刷新登录后团队套餐失败", { domain, error });
+    logger.warn("[Root] Failed to refresh team plans after sign-in", { domain, error });
     return { status: "error" };
   }
 }

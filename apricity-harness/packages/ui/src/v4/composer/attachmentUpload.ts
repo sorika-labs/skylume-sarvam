@@ -71,7 +71,7 @@ export async function uploadComposerAttachment(
         : null;
   if (dataBase64 === null) {
     logger.warn(
-      `[v4-composer] 附件无内容可发（无 localPath/dataBase64/textContent），已丢弃: ${fileName}`,
+      `[v4-composer] Attachment has no sendable content (missing localPath/dataBase64/textContent), discarded: ${fileName}`,
     );
     return null;
   }

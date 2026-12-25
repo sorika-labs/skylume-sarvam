@@ -103,7 +103,7 @@ export function queueOfficeViewerPendingOpen(params: {
     const pending = pendingByTabId.get(params.tabId);
     if (!pending || pending.seq !== seq) return;
     pendingByTabId.delete(params.tabId);
-    logger.warn("[office-viewer] 面板就绪超时，回退 Preview Pane 预览", {
+    logger.warn("[office-viewer] Viewer pane ready timed out, falling back to Preview Pane", {
       path: pending.relativePath,
     });
     pending.onFallback();
@@ -144,7 +144,7 @@ export function deliverOfficeViewerDocumentIfReady(tabId: string, pageKey: strin
       });
       if (latestSeqByTabId.get(tabId) !== seq) return;
       if (result.isError) {
-        logger.warn("[office-viewer] open_document 失败，回退 Preview Pane 预览", {
+        logger.warn("[office-viewer] open_document failed, falling back to Preview Pane", {
           path: relativePath,
           source,
         });
@@ -154,7 +154,7 @@ export function deliverOfficeViewerDocumentIfReady(tabId: string, pageKey: strin
       page.notifyPanelToolResult(result);
     } catch (error) {
       if (latestSeqByTabId.get(tabId) !== seq) return;
-      logger.warn("[office-viewer] open_document 调用异常，回退 Preview Pane 预览", {
+      logger.warn("[office-viewer] open_document threw an error, falling back to Preview Pane", {
         path: relativePath,
         message: error instanceof Error ? error.message : String(error),
       });

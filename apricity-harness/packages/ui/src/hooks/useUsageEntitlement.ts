@@ -166,7 +166,7 @@ export function useCodingPlanCredits(options: {
         if (currentScope.current === scope) {
           // 查询失败不能沿用旧余额冒充当前状态，也不能退回 0% 已用。
           setState({ scope, snapshot: null, loading: false });
-          logger.warn("[CodingPlanCredits] 读取加油包失败", {
+          logger.warn("[CodingPlanCredits] Failed to load credit top-up packs", {
             providerId: options.preferredProviderId,
           });
         }
@@ -466,7 +466,7 @@ export function useUsageEntitlementWithService(
           usageStatsService,
         });
       }
-      logger.debug("[useUsageEntitlement] 开始读取权益信息", {
+      logger.debug("[useUsageEntitlement] Fetching usage entitlements", {
         reason,
         includeSubscription: requestOptions.includeSubscription,
         preferredProviderId: requestOptions.preferredProviderId,
@@ -503,7 +503,7 @@ export function useUsageEntitlementWithService(
           freshnessKey,
           snapshot,
         });
-        logger.debug("[useUsageEntitlement] 权益信息已更新", {
+        logger.debug("[useUsageEntitlement] Usage entitlements updated", {
           reason,
           providerId: snapshot.provider?.id ?? null,
           scope: snapshot.context?.scope ?? null,
@@ -532,7 +532,7 @@ export function useUsageEntitlementWithService(
           freshnessKey,
         });
         const message = getErrorMessage(error);
-        logger.warn("[useUsageEntitlement] 读取权益信息失败", {
+        logger.warn("[useUsageEntitlement] Failed to load usage entitlements", {
           includeSubscription: requestOptions.includeSubscription,
           error: message,
         });

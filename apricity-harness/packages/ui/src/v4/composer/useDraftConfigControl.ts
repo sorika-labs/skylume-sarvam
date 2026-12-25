@@ -663,7 +663,7 @@ export function useDraftConfigControl(params: {
         },
         (error: unknown) => {
           if (!active) return;
-          logger.debug("[draft-model-migration] 规则读取失败，本次打开不迁移", { error });
+          logger.debug("[draft-model-migration] Failed to load rules, skipping migration for this open", { error });
           setMigrationRule({ incarnation, rule: "unknown" });
         },
       );
@@ -693,7 +693,7 @@ export function useDraftConfigControl(params: {
     // 用户先改了模型：本次打开不再迁移，避免之后改回原模型时被规则覆盖显式选择。
     if (!isSameModelSelection(draft.modelSelection, migration.base)) {
       migrationDecidedRef.current = incarnation;
-      logger.debug("[draft-model-migration] 用户已改选模型，跳过", { source: migration.source });
+      logger.debug("[draft-model-migration] User changed model selection, skipping migration", { source: migration.source });
       return;
     }
     if (
@@ -715,7 +715,7 @@ export function useDraftConfigControl(params: {
     if (decision.kind !== "migrate") {
       if (decision.kind === "settle")
         writeDraftModelMigrationMarker(rootScope, migration.source, rule.revision);
-      logger.debug("[draft-model-migration] 判定完成", {
+      logger.debug("[draft-model-migration] Evaluation completed", {
         kind: decision.kind,
         reason: decision.reason,
         source: migration.source,
@@ -730,7 +730,7 @@ export function useDraftConfigControl(params: {
       replaceComposerRecentModelSelection(rootScope, migration.base, decision.selection);
     writeDraftModelMigrationMarker(rootScope, migration.source, rule.revision);
     // 每个作用域每个规则版本最多一次，生产包也需要据此排查用户反馈，走生命周期日志。
-    logger.lifecycle.info("[draft-model-migration] 草稿模型已按服务端规则迁移", {
+    logger.lifecycle.info("[draft-model-migration] Draft model migrated per server rules", {
       source: migration.source,
       revision: rule.revision,
       providerId: decision.selection.providerId,
@@ -789,7 +789,7 @@ export function useDraftConfigControl(params: {
       if (previous?.sourceSessionId !== sourceSessionId || !permissionGrantId) return;
       const mode = submissionModeSchema.safeParse(config.mode);
       if (!mode.success || mode.data === "plan") return;
-      logger.info("[v4-composer] 草稿同步完全访问授权", {
+      logger.info("[v4-composer] Synced full-access permission to draft", {
         sourceSessionId,
         permissionGrantId,
         mode: mode.data,
@@ -1132,7 +1132,7 @@ export function useDraftConfigControl(params: {
     })
       .then((prepareResult) => {
         if (!isCurrentGeneration()) {
-          logger.info("[v4-workspace-catalog] 目录已作废，丢弃旧代读取结果", {
+          logger.info("[v4-workspace-catalog] Catalog invalidated, discarding stale generation result", {
             flightVersion,
             workspaceKey,
           });
@@ -1159,7 +1159,7 @@ export function useDraftConfigControl(params: {
         );
       })
       .catch((error) => {
-        logger.warn(`[v4-workspace-catalog] workspace 目录水合失败: ${String(error)}`);
+        logger.warn(`[v4-workspace-catalog] Workspace catalog hydration failed: ${String(error)}`);
         if (!isCurrentGeneration()) return;
         useApricitySessionStore
           .getState()

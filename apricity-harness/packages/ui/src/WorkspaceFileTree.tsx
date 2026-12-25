@@ -93,7 +93,7 @@ export function FileManagerPane({
     else previewPanelRef.current?.expand();
     if (showNavigation) directoryPanelRef.current?.expand();
     else directoryPanelRef.current?.collapse();
-    logger.debug("[FileManager] 更新目录布局", { showNavigation, navigationOnly });
+    logger.debug("[FileManager] Updated directory layout", { showNavigation, navigationOnly });
   }, [showNavigation, navigationOnly, previewPanelRef, directoryPanelRef, layoutEpoch]);
   const navigationLabel = intl.formatMessage({
     id: showNavigation ? "fileManager.hideNavigation" : "fileManager.showNavigation",
@@ -161,7 +161,7 @@ export function FileManagerPane({
           minSize="160px"
           maxSize={navigationOnly ? "100%" : "60%"}
           className="h-full min-w-0"
-          onResize={(size) => logger.debug("[FileManager] 目录面板尺寸", size)}
+          onResize={(size) => logger.debug("[FileManager] Directory pane resized", size)}
         >
           {canNavigate ? (
             <WorkspaceFileTree

@@ -118,7 +118,7 @@ export function useProjectManagement() {
           totalBytes: totals.sessionBytes + totals.checkpointBytes + totals.memoryBytes,
         };
       } catch (cause) {
-        logger.warn("[project-management] 测量项目数据失败", { count: ids.length, cause });
+        logger.warn("[project-management] Failed to measure project data", { count: ids.length, cause });
         return null;
       }
     },
@@ -160,7 +160,7 @@ export function useProjectManagement() {
         if (result.failed > 0) throw new Error("project.data-delete-failed");
       } catch (cause) {
         failed.push({ row, cause });
-        logger.error("[project-management] 删除项目数据失败", {
+        logger.error("[project-management] Failed to delete project data", {
           projectId: row.project.id,
           cause,
         });
@@ -235,7 +235,7 @@ export function useProjectManagement() {
           }
         } catch (cause) {
           failed.push({ row, cause });
-          logger.error("[project-management] 移除项目失败", {
+          logger.error("[project-management] Failed to remove project", {
             projectId: row.project.id,
             hostId: row.project.hostId,
             removal: row.removal,
@@ -323,7 +323,7 @@ export function useProjectManagement() {
           restored++;
         } catch (cause) {
           failed.push({ item, cause });
-          logger.error("[project-management] 撤销移除失败", {
+          logger.error("[project-management] Failed to undo project removal", {
             projectId: row.project.id,
             hostId: row.project.hostId,
             cause,
@@ -344,7 +344,7 @@ export function useProjectManagement() {
         await latest.current.service!.restoreProject(project.id, project.hostId);
         restoredToast(1);
       } catch (cause) {
-        logger.error("[project-management] 恢复项目失败", { projectId: project.id, cause });
+        logger.error("[project-management] Failed to restore project", { projectId: project.id, cause });
         fail("restore", [{ name: project.name, cause }], () => restore(project));
       }
     });

@@ -77,7 +77,7 @@ async function unsubscribeIgnoringFailure(
     // service proxy 换代后旧 store cleanup 仍会命中已断开的 RPC。
     // cleanup 失败不能变成 unhandled rejection，也不能影响新一代 registry entry。
     logger.warn(
-      `[v4-sessions-index] unsubscribe ${subscriptionId} 失败（忽略）: ${
+      `[v4-sessions-index] unsubscribe ${subscriptionId} failed (ignored): ${
         error instanceof Error ? error.message : String(error)
       }`,
     );
@@ -292,7 +292,7 @@ export class SessionsIndexStore {
         // 首次 subscribe 失败永久定格为 error，聚合层随即发布空列表并显示“还没有对话”。
         // 瞬时文件锁错误保持 hydrating，用有界退避重订阅；已有 snapshot 也继续保留。
         this.status = "connecting";
-        logger.warn(`[v4-sessions-index] subscribe 瞬时失败，${retryDelay}ms 后重试: ${message}`);
+        logger.warn(`[v4-sessions-index] Transient subscribe failure, retrying in ${retryDelay}ms: ${message}`);
         this.subscribeRetryTimer = setTimeout(() => {
           this.subscribeRetryTimer = null;
           if (this.closed || generation !== this.generation) return;
@@ -375,7 +375,7 @@ export class SessionsIndexStore {
     const gap = this.applyFrame(frame);
     if (gap && this.transport) {
       logger.warn(
-        `[v4-sessions-index] 帧断档 fromSeq=${frame.fromSeq} local=${this.state.seq}，重订阅`,
+        `[v4-sessions-index] Frame gap fromSeq=${frame.fromSeq} local=${this.state.seq}, resubscribing`,
       );
       if (initial) void this.connect(this.transport, { forceSnapshot: true });
       else this.requestRecovery(deliveryKind === "recovery");
@@ -491,7 +491,7 @@ export class SessionsIndexStore {
         this.clearRecoveryDeadline(recovery);
         this.recovery = null;
         const message = error instanceof Error ? error.message : String(error);
-        logger.warn(`[v4-sessions-index] resync 失败: ${message}`);
+        logger.warn(`[v4-sessions-index] resync failed: ${message}`);
         if (isRuntimeUnavailableError(error)) {
           this.handleRuntimeUnavailable();
           return;

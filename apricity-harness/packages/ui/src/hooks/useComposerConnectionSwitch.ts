@@ -116,7 +116,7 @@ export function useComposerConnectionSwitch({
       // 原因：有效选择可能被过滤或被另一草稿改写；ready 不匹配也必须结束等待，不能永久锁住工具条。
       const matched = normalizedValue === state.expectedValue;
       if (!matched)
-        logger.lifecycle.warn("[composer-connection] 展示选择与目标不匹配", {
+        logger.lifecycle.warn("[composer-connection] Displayed selection does not match target", {
           expectedValue: state.expectedValue,
           normalizedValue,
         });
@@ -239,7 +239,7 @@ export function useComposerConnectionSwitch({
           decodeCustomModelValue(normalizedValue)?.modelName,
         );
         if (!model) throw new Error("Selected connection has no available models");
-        logger.debug("[composer-connection] 连接同步完成", {
+        logger.debug("[composer-connection] Connection sync completed", {
           providerId: connection.providerId,
           connectionKey: connection.key,
           workspaceKey,
@@ -276,7 +276,7 @@ export function useComposerConnectionSwitch({
         }
       } catch (error) {
         // 连接切换失败属于低频生命周期诊断，生产回放也需要保留明确失败原因。
-        logger.lifecycle.warn("[composer-connection] 切换连接失败", {
+        logger.lifecycle.warn("[composer-connection] Failed to switch connection", {
           providerId: connection.providerId,
           workspaceKey,
           error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),

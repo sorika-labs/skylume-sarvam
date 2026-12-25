@@ -64,7 +64,7 @@ export function useModelProviders(target: {
       const view = await providerSettingsService.refresh("settings-manual");
       commitProviderSettingsView(view);
     } catch (err) {
-      logger.error("[useModelProviders] 加载模型供应商失败", err);
+      logger.error("[useModelProviders] Failed to load model providers", err);
     } finally {
       // 用户连续触发刷新时，旧请求可能先返回。
       // 若不做 token 守卫，旧请求 finally 会把 refreshing 提前置 false，导致标题 loading 提示闪灭。
@@ -172,7 +172,7 @@ export function useModelProviders(target: {
         });
         commitProviderSettingsView(view);
       } catch (err) {
-        logger.warn("[useModelProviders] 保存 Personal Provider 顺序失败", err);
+        logger.warn("[useModelProviders] Failed to save personal provider order", err);
         throw err;
       }
     },
@@ -195,7 +195,7 @@ export function useModelProviders(target: {
         try {
           workspacePath = (await fileService.ensureConversationWorkspace()).path;
         } catch (err) {
-          logger.warn("[useModelProviders] 解析本机对话目录失败，无法测试模型连通性", err);
+          logger.warn("[useModelProviders] Failed to resolve local conversation directory; cannot test model connectivity", err);
           return {
             success: false,
             error: {

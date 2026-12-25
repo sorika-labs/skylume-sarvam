@@ -57,7 +57,7 @@ export function useTaskInteractionAutoResolutionSnooze(
     async (interactionId: string): Promise<boolean> => {
       const agentService = targetServices?.apricityAgentService;
       if (!agentService) {
-        logger.warn("[task-interaction] 暂停自动结束时目标 workspace 未连接", {
+        logger.warn("[task-interaction] Target workspace disconnected while snoozing auto-resolution", {
           interactionId,
           sessionId: target.sessionId,
           workspaceKey: workspaceIdentity ?? target.workspacePath,
@@ -66,7 +66,7 @@ export function useTaskInteractionAutoResolutionSnooze(
       }
       if (!loggedInteractionIdsRef.current.has(interactionId)) {
         loggedInteractionIdsRef.current.add(interactionId);
-        logger.debug("[task-interaction] 用户从侧栏请求暂停自动结束", {
+        logger.debug("[task-interaction] User requested auto-resolution snooze from sidebar", {
           interactionId,
           sessionId: target.sessionId,
           source: "taskBadge",

@@ -32,7 +32,7 @@ export const APRICITY_AGENT_RUNTIME: ApricityAgentRuntimeDescriptor = {
   nativeConfigDir: ".apricity/cli",
   nativeConfigFileName: "config.json",
   missingBinaryMessage:
-    "[Apricity Agent] glm binary 未找到，请设置 APRICITY_AGENT_WORKDIR、APRICITY_BINARY_PATH 或先准备 GLM 运行时资源",
+    "[Apricity Agent] glm binary not found; set APRICITY_AGENT_WORKDIR or APRICITY_BINARY_PATH, or prepare GLM runtime assets first",
   resolveEntrySegments: (platform) => [resolvePlatformBinaryName("apricity-agent", platform)],
   nodeBundleEntryFile: "apricity.cjs",
   resolveNodeBundleSegments() {

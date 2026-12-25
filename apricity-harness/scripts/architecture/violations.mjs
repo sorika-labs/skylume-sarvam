@@ -68,7 +68,7 @@ export function cycleViolations(edges, policy, modulesByFile, cwd) {
         file,
         detail,
         module: modulesByFile.get(file),
-        message: `检测到循环依赖：${cycle.map((item) => posix(path.relative(cwd, item))).join(" -> ")}`,
+        message: `Circular dependency detected: ${cycle.map((item) => posix(path.relative(cwd, item))).join(" -> ")}`,
         global: true,
         cwd,
       }),
@@ -104,8 +104,8 @@ export function unmanagedNewFileViolations(addedFiles, policy, cwd) {
         detail: module?.id ?? "unregistered",
         module,
         message: module
-          ? `新文件落在未受管模块 ${module.id}；请放入 managed 模块，或用 pnpm architecture:adopt <id> --root <dir> 为它所在目录登记模块`
-          : "新文件不属于任何已登记模块；请用 pnpm architecture:adopt <id> --root <dir> 登记后再提交",
+          ? `New file falls inside unmanaged module ${module.id}; move it to a managed module or run pnpm architecture:adopt <id> --root <dir> to register its directory`
+          : "New file does not belong to any registered module; run pnpm architecture:adopt <id> --root <dir> before committing",
       }),
     );
   }

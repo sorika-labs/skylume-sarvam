@@ -168,7 +168,7 @@ export function createProviderSettingsService(
     testModelConnectivity: async (input) => {
       await ensureReady();
       if (!testConnectivity) {
-        throw new Error("当前 Environment 未装配模型连通性测试能力");
+        throw new Error("Current Environment has not wired model connectivity testing");
       }
       await facade.waitForProviderOperations(input.providerId);
       // 禁用对象仍存在于配置视图，但不进入执行 Registry；不能把未发布误报成配置丢失。
@@ -220,9 +220,9 @@ export function createModelSelectionService(
   const listeners = new Set<(view: ModelSelectionView) => void>();
   const getView = async (input?: ModelSelectionViewInput): Promise<ModelSelectionView> => {
     await ensureReady();
-    if (disposed) throw new Error("ModelSelectionService 已 dispose");
+    if (disposed) throw new Error("ModelSelectionService has been disposed");
     const configuredDefault = await configuredDefaultSource?.read();
-    if (disposed) throw new Error("ModelSelectionService 已 dispose");
+    if (disposed) throw new Error("ModelSelectionService has been disposed");
     const base = facade.getView(configuredDefault);
     if (revision < base.revision) revision = base.revision;
     return facade.getView(configuredDefault, revision, input);
@@ -240,7 +240,7 @@ export function createModelSelectionService(
         // 读取已释放的配置仓库，并形成未处理 rejection。dispose 是明确的取消边界；仅在服务
         // 仍存活时记录真实读取失败。
         if (disposed) return;
-        log.warn(undefined, `ModelSelection View 刷新失败: ${String(error)}`);
+        log.warn(undefined, `Failed to refresh ModelSelection View: ${String(error)}`);
       },
     );
   };

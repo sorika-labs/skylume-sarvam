@@ -30,7 +30,7 @@ export function subscribeProviderSettingsSnapshot(
 }
 
 export function reloadProviderSettingsSnapshot(): Promise<void> {
-  return activeReload?.() ?? Promise.reject(new Error("Provider Settings Service 尚未连接"));
+  return activeReload?.() ?? Promise.reject(new Error("Provider Settings Service is not connected yet"));
 }
 
 export function connectProviderSettingsSnapshot(

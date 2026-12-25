@@ -59,7 +59,7 @@ export function useSavedWorkflowsDirectoryWatch({
         });
       })
       .catch((error: unknown) => {
-        logger.debug("[SavedWorkflows] 监听 .apricity/workflows 失败（目录可能尚不存在）", {
+        logger.debug("[SavedWorkflows] Failed to watch .apricity/workflows (directory may not exist yet)", {
           path: directoryPath,
           error: error instanceof Error ? error.message : String(error),
         });

@@ -243,7 +243,7 @@ export function CodingPlanStatusPanel({
     } catch (error) {
       // 额度桶可能在生效时间后仍短暂未就绪。刷新失败时必须保留按钮供重试，
       // 不能因为一次网络错误把“尚未同步”错误收敛成已完成。
-      logger.warn("[ModelProviderSection] 刷新 Start Plan 权益失败", {
+      logger.warn("[ModelProviderSection] Failed to refresh Start Plan entitlements", {
         error: error instanceof Error ? error.message : String(error),
         providerId,
       });

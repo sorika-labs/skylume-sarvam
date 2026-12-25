@@ -44,7 +44,7 @@ function XlsxSheetTabs({ controller, label }: { controller: XlsxViewerController
 
   const selectTab = (tabIndex: number) => {
     setActiveTabIndex(tabIndex);
-    logger.debug("[PreviewPane] Excel 工作表已切换", {
+    logger.debug("[PreviewPane] Excel worksheet switched", {
       sheetIndex: tabIndex,
       sheetName: tabs[tabIndex]?.name,
     });
@@ -110,7 +110,7 @@ function XlsxPreviewError({
   sourcePath: string;
 }) {
   useEffect(() => {
-    logger.error("[PreviewPane] Excel 文件解析失败", {
+    logger.error("[PreviewPane] Excel file parse failed", {
       path: sourcePath,
       error: error.message,
     });
@@ -143,7 +143,7 @@ export function PreviewPaneOfficeXlsxContent({
     (href: string) => {
       const safeHref = sanitizeDocumentHref(href);
       if (!safeHref || safeHref.startsWith("#")) {
-        logger.warn("[PreviewPane] 已阻断 Excel 不安全外链", { path: sourcePath });
+        logger.warn("[PreviewPane] Blocked unsafe external link in Excel file", { path: sourcePath });
         return;
       }
       onOpenBrowserUrl?.(safeHref);

@@ -1382,7 +1382,7 @@ export function AutomationEditView({
     setScheduleRemoved(true);
     // 删除计划曾直接开启 destructive 校验态，把普通编辑误当成提交失败。
     clearRequiredFieldValidation("schedule");
-    logger.debug("[AutomationEditView] 删除计划草稿", {
+    logger.debug("[AutomationEditView] Deleting schedule draft", {
       automationId: editing?.automationId ?? null,
       validationVisible: false,
     });
@@ -1631,7 +1631,7 @@ export function AutomationEditView({
   const requestRequiredFieldValidation = useCallback(
     (source: "save" | "run-now") => {
       setValidationErrors(new Set(requiredFieldErrors));
-      logger.debug("[AutomationEditView] 提交前校验必填字段", {
+      logger.debug("[AutomationEditView] Validating required fields before submit", {
         automationId: editing?.automationId ?? null,
         source,
         invalidFields: requiredFieldErrors,
@@ -1831,7 +1831,7 @@ export function AutomationEditView({
     if (!editing || !onRunNow || saveAndRunPendingRef.current) return;
     saveAndRunPendingRef.current = true;
     setSaveAndRunPending(true);
-    logger.debug("[AutomationEditView] 保存并立即运行开始", {
+    logger.debug("[AutomationEditView] Save and run now started", {
       automationId: editing.automationId,
       changedFields,
     });
@@ -1844,7 +1844,7 @@ export function AutomationEditView({
           }),
         () => onRunNow(editing),
       );
-      logger.debug("[AutomationEditView] 保存并立即运行结束", {
+      logger.debug("[AutomationEditView] Save and run now finished", {
         automationId: editing.automationId,
         completed,
       });
@@ -1855,7 +1855,7 @@ export function AutomationEditView({
   }, [changedFields, editing, onRunNow, submitAutomation]);
 
   const handleBackClick = useCallback(async () => {
-    logger.debug("[AutomationEditView] 返回前检查未保存更改", {
+    logger.debug("[AutomationEditView] Checking unsaved changes before navigating back", {
       automationId: editing?.automationId ?? null,
       touchedFields: [...touchedFields],
       changedFields,
@@ -1880,7 +1880,7 @@ export function AutomationEditView({
       showKeyboardHints: false,
       presentation: "automation-confirmation",
     });
-    logger.debug("[AutomationEditView] 未保存更改确认结果", {
+    logger.debug("[AutomationEditView] Unsaved changes confirmation result", {
       automationId: editing?.automationId ?? null,
       discarded: confirmed,
     });
@@ -1898,7 +1898,7 @@ export function AutomationEditView({
   const handleTabChange = useCallback(
     (nextTab: AutomationSettingsHistoryTab) => {
       // 新建定时任务曾直接禁用 History trigger，和闲时任务可查看空历史的交互不一致。
-      logger.debug("[AutomationEditView] 切换设置页签", {
+      logger.debug("[AutomationEditView] Switching settings tab", {
         automationId: editing?.automationId ?? null,
         nextTab,
         willLoadRuns: nextTab === "history" && Boolean(editing),
@@ -2216,7 +2216,7 @@ export function AutomationEditView({
                         onValueChange={(value) => {
                           // Radix Select 在编辑旧 cron 的控件注册阶段可能发出空值，不能覆盖已解析频率。
                           if (!isCronFrequency(value)) {
-                            logger.warn("[AutomationEditView] 忽略非法的频率选择值", {
+                            logger.warn("[AutomationEditView] Ignoring invalid frequency value", {
                               automationId: editing?.automationId,
                               cronExpr: editing?.cronExpr,
                               value,

@@ -174,7 +174,7 @@ export function useModelSelectionServiceView(
           if (generation !== generationRef.current || request !== requestId)
             return { kind: "superseded" };
           const error = cause instanceof Error ? cause : new Error(String(cause));
-          logger.warn("[model-selection] 目标 Host View 读取失败", { error });
+          logger.warn("[model-selection] Failed to load target host view", { error });
           // 原因：保留旧 ready 不能吞掉新 revision 的失败，否则连接切换会永久等待。
           // 失败与当前 service/input 及事件 revision 绑定；保留旧目录，成功重读清除回执。
           if (hasReadyView) {

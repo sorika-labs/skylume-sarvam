@@ -117,7 +117,7 @@ export function useAppChromeState({
       (state) => {
         if (!disposed && eventRevision === requestRevision) setDesktopWindowChromeState(state);
       },
-      (error) => logger.warn("[app-chrome] 同步桌面窗口外观状态失败", { error }),
+      (error) => logger.warn("[app-chrome] Failed to sync desktop window appearance state", { error }),
     );
 
     return () => {
@@ -167,7 +167,7 @@ export function useAppChromeState({
     return platform.onWindowControlsOverlayChanged((metrics) => {
       const leftPaddingPx = readFinitePositivePx(metrics.leftPaddingPx);
       const rightPaddingPx = readFinitePositivePx(metrics.rightPaddingPx);
-      logger.debug("[app-chrome] 收到原生窗口控制区几何变化", {
+      logger.debug("[app-chrome] Received native window controls geometry change", {
         isMacDesktop,
         isWindowsDesktop,
         leftPaddingPx,
@@ -191,7 +191,7 @@ export function useAppChromeState({
     // 这样 WorkspaceHeader 无法知道"当前是否有更新"，也容易让多个入口各自维护一份分叉状态。
     // 这里把 version 提升到 App 统一管理，再按需往 Header / Overlay 分发。
     return platform.onUpdateReady((version) => {
-      logger.info("[App] 收到可安装更新", {
+      logger.info("[App] Update ready to install", {
         workspaceAbsPath,
         version,
       });
@@ -222,7 +222,7 @@ export function useAppChromeState({
           }
         },
         (error) => {
-          logger.warn("[App] 同步自动更新状态失败", { error });
+          logger.warn("[App] Failed to sync auto-update status", { error });
         },
       );
     }

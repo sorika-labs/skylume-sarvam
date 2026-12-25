@@ -118,7 +118,7 @@ export class ProviderRuntime {
   }
 
   start(): Promise<void> {
-    if (this.#disposed) throw new Error("ProviderRuntime 已 dispose");
+    if (this.#disposed) throw new Error("ProviderRuntime has been disposed");
     if (this.#startPromise) return this.#startPromise;
     const startPromise = this.#configRuntime.start().then(() => this.registryService.start());
     this.#startPromise = startPromise;
@@ -189,7 +189,7 @@ function createSettingsMutationTarget(
       // 远端更新失败不代表本地配置不可用；此前统一抛错会让套餐切换回滚，
       // 并掩盖真正的账号失败。只降级远端更新，Config/Registry 和权益错误仍保留。
       if (builtinResult.status === "rejected") {
-        log.warn(undefined, "Builtin 远端更新失败，继续使用本地配置", {
+        log.warn(undefined, "Builtin remote update failed; continuing with local config", {
           reason,
           error: builtinResult.reason,
         });

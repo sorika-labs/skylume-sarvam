@@ -54,7 +54,7 @@ export function startDraftSessionPrewarm(params: {
     void dispatchCommand("deleteSession", {}, sessionId)
       .then((ack) => {
         if (ack.status !== "accepted" && ack.status !== "noop") {
-          logger.warn("[v4-draft-prewarm] 清理预热会话被拒", {
+          logger.warn("[v4-draft-prewarm] Cleanup of prewarmed session rejected", {
             sessionId,
             status: ack.status,
             reasonCode: ack.reasonCode ?? null,
@@ -89,7 +89,7 @@ export function startDraftSessionPrewarm(params: {
         return;
       }
       if (ack.status !== "accepted" || ack.result?.type !== "createSession") {
-        logger.warn("[v4-draft-prewarm] createSession 被拒", {
+        logger.warn("[v4-draft-prewarm] createSession rejected", {
           status: ack.status,
           reasonCode: ack.reasonCode ?? null,
           workspaceKey,
@@ -102,14 +102,14 @@ export function startDraftSessionPrewarm(params: {
         deleteCreatedSession(createdSessionId);
         return;
       }
-      logger.info("[v4-draft-prewarm] draft session 预热就绪", {
+      logger.info("[v4-draft-prewarm] Draft session prewarm ready", {
         sessionId: createdSessionId,
         workspaceKey,
       });
       onReady(createdSessionId);
     })
     .catch((error) => {
-      logger.warn("[v4-draft-prewarm] createSession 失败", {
+      logger.warn("[v4-draft-prewarm] createSession failed", {
         error: error instanceof Error ? error.message : String(error),
         workspaceKey,
       });
@@ -238,7 +238,7 @@ class DraftSessionPrewarmCoordinator {
           (subscriber) => subscriber.generation === generation,
         )
       )
-        throw new Error("草稿会话已切换，请重新发送");
+        throw new Error("Draft session changed, please send again");
     };
     assertCurrentSubscriber();
     // 新草稿已接管时，旧创建仍可能在回收；这是等待窗口，不是用户再次切换。
@@ -256,7 +256,7 @@ class DraftSessionPrewarmCoordinator {
       this.startCurrent(invalidationVersion);
     }
     const current = this.current;
-    if (!current) throw new Error("草稿会话尚未开始创建");
+    if (!current) throw new Error("Draft session creation has not started yet");
     // Bug 根因：binding=null 同时表示创建在途和失败，首发据此另建会话会与预热并发。
     // 创建只归此 owner；等待捕获的一代，不能在 await 后悄悄换成另一个会话发送。
     await current.completion;
@@ -267,8 +267,8 @@ class DraftSessionPrewarmCoordinator {
       current.invalidationVersion !== invalidationVersion ||
       this.requestedInvalidationVersion() !== invalidationVersion
     )
-      throw new Error("草稿会话已切换，请重新发送");
-    if (!current.binding) throw new Error("草稿会话创建失败，请重试");
+      throw new Error("Draft session changed, please send again");
+    if (!current.binding) throw new Error("Failed to create draft session, please retry");
     return current.binding;
   }
 
@@ -390,7 +390,7 @@ class DraftSessionPrewarmCoordinator {
           sessionId,
           retain: (onInvalidated) => {
             if (this.current !== current || current.retiring || current.binding !== binding)
-              throw new Error("草稿会话已失效");
+              throw new Error("Draft session has expired");
             const invalidate = () => onInvalidated();
             current.retainers.add(invalidate);
             return () => {
@@ -566,9 +566,9 @@ function createWaitForDraftSession(
   invalidationVersion: number,
 ): DraftSessionPrewarm["waitForSession"] {
   return async () => {
-    if (!enabled) throw new Error("草稿会话尚未启用");
+    if (!enabled) throw new Error("Draft session is not enabled yet");
     const current = acquired.current;
-    if (current?.generation !== generation) throw new Error("草稿会话已切换，请重新发送");
+    if (current?.generation !== generation) throw new Error("Draft session changed, please send again");
     return current.coordinator.waitForSession(invalidationVersion, generation);
   };
 }

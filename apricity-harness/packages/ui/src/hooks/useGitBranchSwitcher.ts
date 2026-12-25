@@ -101,7 +101,7 @@ export function useGitBranchSwitcher({
     } catch (error: unknown) {
       if (!isCurrentScope()) return;
       const message = getErrorMessage(error);
-      logger.warn("[GitBranchSwitcher] 读取本地分支失败", {
+      logger.warn("[GitBranchSwitcher] Failed to load local branches", {
         workspacePath,
         error: message,
       });
@@ -206,7 +206,7 @@ export function useGitBranchSwitcher({
     async (result: GitBranchMutationResult, actionLabel: string) => {
       if (!isCurrentScope()) return;
       if (!result.ok) {
-        logger.warn("[GitBranchSwitcher] 分支变更被阻塞", {
+        logger.warn("[GitBranchSwitcher] Branch change blocked", {
           workspacePath,
           action: result.action,
           branchName: result.branchName,
@@ -224,7 +224,7 @@ export function useGitBranchSwitcher({
         toast(intl.formatMessage({ id: successMessageId }, { branchName: result.branchName }));
       }
 
-      logger.info(`[GitBranchSwitcher] ${actionLabel}成功`, {
+      logger.info(`[GitBranchSwitcher] ${actionLabel} succeeded`, {
         workspacePath,
         branchName: result.branchName,
         action: result.action,
@@ -277,11 +277,11 @@ export function useGitBranchSwitcher({
           workspacePath,
           targetBranchName,
         });
-        await handleMutationResult(result, "切换分支");
+        await handleMutationResult(result, "Switch branch");
       } catch (error: unknown) {
         if (!isCurrentScope()) return;
         const message = getErrorMessage(error);
-        logger.warn("[GitBranchSwitcher] 切换分支请求失败", {
+        logger.warn("[GitBranchSwitcher] Switch branch request failed", {
           workspacePath,
           targetBranchName,
           error: message,
@@ -310,11 +310,11 @@ export function useGitBranchSwitcher({
         workspacePath,
         branchName,
       });
-      await handleMutationResult(result, "创建并切换分支");
+      await handleMutationResult(result, "Create and switch branch");
     } catch (error: unknown) {
       if (!isCurrentScope()) return;
       const message = getErrorMessage(error);
-      logger.warn("[GitBranchSwitcher] 创建并切换分支请求失败", {
+      logger.warn("[GitBranchSwitcher] Create-and-switch branch request failed", {
         workspacePath,
         branchName,
         error: message,
@@ -357,7 +357,7 @@ export function useGitBranchSwitcher({
     setMutationPending(true);
 
     try {
-      logger.info("[GitBranchSwitcher] 开始提交并重试切换分支", {
+      logger.info("[GitBranchSwitcher] Starting commit and retry branch switch", {
         workspacePath,
         targetBranchName: switchAssistState.targetBranchName,
         stagedPathCount: switchAssistState.stagePaths.length,
@@ -380,11 +380,11 @@ export function useGitBranchSwitcher({
         workspacePath,
         targetBranchName: switchAssistState.targetBranchName,
       });
-      await handleMutationResult(result, "提交后切换分支");
+      await handleMutationResult(result, "Commit and switch branch");
     } catch (error: unknown) {
       if (!isCurrentScope()) return;
       const message = getErrorMessage(error);
-      logger.warn("[GitBranchSwitcher] 提交并切换分支失败", {
+      logger.warn("[GitBranchSwitcher] Commit and switch branch failed", {
         workspacePath,
         targetBranchName: switchAssistState.targetBranchName,
         error: message,

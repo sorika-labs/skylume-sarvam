@@ -56,7 +56,7 @@ export function createHighspeedHttpTransport(options: {
         ...(await params.resolveHeaders()),
       });
     } catch (error) {
-      logger.warn(undefined, "Highspeed 接口请求准备失败", {
+      logger.warn(undefined, "Failed to prepare Highspeed API request", {
         operation: params.operation,
         method: params.method,
         url: safeUrl,
@@ -90,7 +90,7 @@ export function createHighspeedHttpTransport(options: {
       } catch (error) {
         // Bug 原因：Highspeed 过去只把 fetch 异常透传到 RPC，无法区分失败的接口与请求链路。
         // 这里只记录脱敏路由和 request id，不记录请求头/body，避免 JWT 与任务数据落盘。
-        logger.warn(undefined, "Highspeed 接口网络请求失败", {
+        logger.warn(undefined, "Highspeed API network request failed", {
           operation: params.operation,
           method: params.method,
           url: safeUrl,
@@ -161,7 +161,7 @@ async function readHighspeedResponse<T>(params: {
   try {
     responseText = await params.response.text();
   } catch (error) {
-    logResponseFailure(params, "Highspeed 接口响应读取失败", {
+    logResponseFailure(params, "Failed to read Highspeed API response", {
       responseHeaders,
       error: readErrorMessage(error, params.rawUrl, params.safeUrl),
     });
@@ -173,7 +173,7 @@ async function readHighspeedResponse<T>(params: {
     payload = JSON.parse(responseText) as unknown;
   } catch (error) {
     if (!params.response.ok) {
-      logResponseFailure(params, "Highspeed 接口 HTTP 请求失败", {
+      logResponseFailure(params, "Highspeed API HTTP request failed", {
         responseHeaders,
         response: summarizeResponse(responseText),
       });
@@ -181,7 +181,7 @@ async function readHighspeedResponse<T>(params: {
         cause: error,
       });
     }
-    logResponseFailure(params, "Highspeed 接口响应 JSON 解析失败", {
+    logResponseFailure(params, "Failed to parse Highspeed API response JSON", {
       responseHeaders,
       response: summarizeResponse(responseText),
       error: readErrorMessage(error, params.rawUrl, params.safeUrl),
@@ -191,7 +191,7 @@ async function readHighspeedResponse<T>(params: {
 
   const responseSummary = summarizeResponse(payload);
   if (!params.response.ok) {
-    logResponseFailure(params, "Highspeed 接口 HTTP 请求失败", {
+    logResponseFailure(params, "Highspeed API HTTP request failed", {
       responseHeaders,
       response: responseSummary,
     });
@@ -200,7 +200,7 @@ async function readHighspeedResponse<T>(params: {
 
   const parsed = params.parse(payload);
   if (!parsed.success) {
-    logResponseFailure(params, "Highspeed 接口响应结构校验失败", {
+    logResponseFailure(params, "Highspeed API response schema validation failed", {
       responseHeaders,
       response: responseSummary,
       error: truncateLogText(parsed.error.message),
@@ -209,7 +209,7 @@ async function readHighspeedResponse<T>(params: {
   }
   const businessCode = readBusinessCode(parsed.data);
   if (businessCode !== undefined && businessCode !== 0) {
-    logResponseFailure(params, "Highspeed 接口业务失败", {
+    logResponseFailure(params, "Highspeed API returned business error", {
       responseHeaders,
       response: responseSummary,
     });

@@ -718,7 +718,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
       } = conversationAutoCollapseStateRef.current;
 
       if (latestIsSidebarVisible && widthPx < CONVERSATION_AUTO_COLLAPSE_SIDEBAR_WIDTH_PX) {
-        logger.info("[WorkspaceShellLayout] conversation 过窄，自动收起左侧栏", {
+        logger.info("[WorkspaceShellLayout] Conversation too narrow, auto-collapsing left sidebar", {
           widthPx: Math.round(widthPx),
           thresholdPx: CONVERSATION_AUTO_COLLAPSE_SIDEBAR_WIDTH_PX,
           workspaceKey: latestWorkspaceKey,
@@ -746,7 +746,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
       // 功能说明：自动收起只响应用户改变窗口尺寸后的 conversation 实际宽度。
       // 不监听 conversation 自身 ResizeObserver，避免用户手动打开面板时又被策略关回去。
       if (latestIsSidePaneOpen && widthPx < CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX) {
-        logger.info("[WorkspaceShellLayout] conversation 过窄，自动收起右侧面板", {
+        logger.info("[WorkspaceShellLayout] Conversation too narrow, auto-collapsing side pane", {
           widthPx: Math.round(widthPx),
           thresholdPx: CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX,
           workspaceKey: latestWorkspaceKey,
@@ -1040,7 +1040,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
       viewportHeight: getWebRemoteControlViewportHeight(),
     });
 
-    logger.debug("[WorkspaceShellLayout] Web 远控导航快速切换", nextState);
+    logger.debug("[WorkspaceShellLayout] Web remote control nav quick switch", nextState);
     applyWebRemoteNavigationState(nextState);
   }, [applyWebRemoteNavigationState]);
   const handleWebRemoteNavigationResizeStart = useCallback(
@@ -1064,7 +1064,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
       suppressWebRemoteControlNavigationClickRef.current = true;
       setIsWebRemoteControlNavigationDragging(true);
       event.currentTarget.setPointerCapture(event.pointerId);
-      logger.debug("[WorkspaceShellLayout] Web 远控导航拖拽开始", {
+      logger.debug("[WorkspaceShellLayout] Web remote control nav drag started", {
         startHeightPx,
       });
     },
@@ -1120,7 +1120,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
         heightPx: dragSession.startHeightPx + event.clientY - dragSession.startY,
         viewportHeight: getWebRemoteControlViewportHeight(),
       });
-      logger.debug("[WorkspaceShellLayout] Web 远控导航拖拽结束", nextState);
+      logger.debug("[WorkspaceShellLayout] Web remote control nav drag ended", nextState);
       applyWebRemoteNavigationState(nextState);
     },
     [applyWebRemoteNavigationState, toggleWebRemoteNavigation],
@@ -1365,7 +1365,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
           },
         });
         if (!workspaceResult.accepted) {
-          logger.warn("[automations] 运行历史目标远程 workspace 未连接，保留当前页面", {
+          logger.warn("[automations] Target remote workspace for run history is disconnected, staying on current page", {
             sessionId: taskId,
             workspaceIdentity: targetWorkspaceIdentity,
             workspacePath: targetWorkspacePath,
@@ -1374,7 +1374,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
           return;
         }
         if (workspaceResult.openedLocalTab) {
-          logger.info("[automations] 为运行历史会话补开本地 workspace tab", {
+          logger.info("[automations] Opening local workspace tab for run history session", {
             sessionId: taskId,
             workspacePath: targetWorkspacePath,
           });
@@ -1588,7 +1588,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
     try {
       target = await onResolveConversationWorkspace();
     } catch (error) {
-      logger.error("[WorkspaceShellLayout] 切换对话 workspace 失败", {
+      logger.error("[WorkspaceShellLayout] Failed to switch conversation workspace", {
         error,
       });
       return;
@@ -1916,7 +1916,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        logger.warn("[WorkspaceShell] 打开 markdown 文件链接失败", {
+        logger.warn("[WorkspaceShell] Failed to open markdown file link", {
           path: target.path,
           error: message,
         });
@@ -1992,7 +1992,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
     );
     if (!requested) {
       // 固定入口由当前主 SessionPane 承接命令；若 pane 尚未挂载，不允许壳层自行拼接远程身份或协议。
-      logger.warn("[WorkspaceShell] 辅助对话入口没有可用的主会话控制器", {
+      logger.warn("[WorkspaceShell] Side chat entry has no available primary session controller", {
         parentSessionId: activeTaskId,
         workspaceKey,
       });

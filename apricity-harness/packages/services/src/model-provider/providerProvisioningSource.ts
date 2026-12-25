@@ -103,7 +103,7 @@ export async function readProvisionablePersonalConfig(
       )
         return personal;
     }
-    throw new Error(`本地 Personal Provider Config 无法同步: ${filePath}`, { cause: error });
+    throw new Error(`Local Personal Provider Config cannot be synced: ${filePath}`, { cause: error });
   }
   try {
     const decoded = decodeProviderConfigFile(JSON.parse(raw) as unknown);
@@ -111,11 +111,11 @@ export async function readProvisionablePersonalConfig(
       .update(JSON.stringify(encodeProviderConfigFile(decoded)))
       .digest("hex");
     if (actualRevision !== personal.revision) {
-      throw new Error("Personal Provider Config 在读取期间发生变化");
+      throw new Error("Personal Provider Config changed while reading");
     }
     return personal;
   } catch (error) {
-    throw new Error(`本地 Personal Provider Config 无法同步: ${filePath}`, { cause: error });
+    throw new Error(`Local Personal Provider Config cannot be synced: ${filePath}`, { cause: error });
   }
 }
 
@@ -132,7 +132,7 @@ async function readProvisioningCredentials(
   }
   const parsed = JSON.parse(raw) as unknown;
   if (!isRecord(parsed)) {
-    throw new Error("Credential Store 必须是 JSON 对象");
+    throw new Error("Credential Store must be a JSON object");
   }
   const allowedKeys = new Set<string>(PROVIDER_PROVISIONING_OAUTH_CREDENTIAL_KEYS);
   const entries: ProviderProvisioningCredentialEntry[] = [];
@@ -177,7 +177,7 @@ export async function listProviderProvisioningCredentialKeys(
     throw error;
   }
   const parsed = JSON.parse(raw) as unknown;
-  if (!isRecord(parsed)) throw new Error("Credential Store 必须是 JSON 对象");
+  if (!isRecord(parsed)) throw new Error("Credential Store must be a JSON object");
   const oauthKeys = new Set<string>(PROVIDER_PROVISIONING_OAUTH_CREDENTIAL_KEYS);
   return Object.keys(parsed).filter((key) => oauthKeys.has(key));
 }

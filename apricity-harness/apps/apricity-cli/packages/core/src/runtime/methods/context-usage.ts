@@ -219,8 +219,8 @@ export function buildContextUsageSnapshot(
     skills: skillDetails,
     messageBreakdown,
     warnings: [
-      "当前 token 来自本地估算，不是 provider count；tool schema 的真实 token 取决于 provider 序列化。",
-      "system 消息按 context sections 统计；其余消息按请求里的真实文本和来源归类，不重复计算。",
+      "Token counts are local estimates, not provider counts; actual tool schema tokens depend on provider serialization.",
+      "System messages are counted by context sections; remaining messages are categorized by actual request text and source without double counting.",
     ],
   };
 }

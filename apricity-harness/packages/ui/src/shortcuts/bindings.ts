@@ -401,11 +401,11 @@ export function resolveEffectiveShortcutBindings(
     }
     const valid = override.filter((binding) => parseShortcutBinding(binding) !== null);
     if (override.length > 0 && valid.length === 0) {
-      logger.warn("[shortcuts] 覆盖绑定全部非法，回退默认", { commandId: entry.id, override });
+      logger.warn("[shortcuts] All override bindings invalid, falling back to defaults", { commandId: entry.id, override });
       continue;
     }
     if (valid.length !== override.length) {
-      logger.warn("[shortcuts] 忽略非法覆盖条目", { commandId: entry.id, override });
+      logger.warn("[shortcuts] Ignoring invalid override entry", { commandId: entry.id, override });
     }
     explicit.set(entry.id, valid);
   }

@@ -133,7 +133,7 @@ export function useSessionSubagents(options: {
     } catch (error) {
       if (requestVersion !== requestVersionRef.current) return;
       const message = error instanceof Error ? error.message : String(error);
-      logger.warn("[subagent-directory] 读取子智能体目录失败", {
+      logger.warn("[subagent-directory] Failed to load subagent directory", {
         error: message,
         sessionId: options.sessionId,
         workspaceKey: options.workspaceIdentity?.trim() || options.workspacePath,

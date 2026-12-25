@@ -17,7 +17,7 @@ async function unsubscribeIgnoringFailure(
     await transport.unsubscribe(subscriptionId);
   } catch (error) {
     logger.warn(
-      `[v4-conversation] unsubscribe ${subscriptionId} 失败（忽略）: ${
+      `[v4-conversation] unsubscribe ${subscriptionId} failed (ignored): ${
         error instanceof Error ? error.message : String(error)
       }`,
     );

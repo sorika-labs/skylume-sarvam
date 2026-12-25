@@ -265,7 +265,7 @@ export function MermaidBlock({
       })
       .catch((error: unknown) => {
         const message = normalizeMermaidRenderError(error);
-        logger.debug("[MermaidBlock] Mermaid 渲染失败", {
+        logger.debug("[MermaidBlock] Mermaid render failed", {
           error: message,
           codeLength: trimmedCode.length,
         });

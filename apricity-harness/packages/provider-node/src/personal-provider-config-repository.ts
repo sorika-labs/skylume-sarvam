@@ -43,7 +43,7 @@ export class NodePersonalProviderConfigRepository implements PersonalProviderCon
   #disposed = false;
 
   constructor(options: NodePersonalProviderConfigRepositoryOptions) {
-    if (!options.filePath.trim()) throw new Error("Personal Provider Config filePath 不能为空");
+    if (!options.filePath.trim()) throw new Error("Personal Provider Config filePath cannot be empty");
     this.#filePath = options.filePath;
     this.#commitGuard = options.commitGuard;
     this.#importLegacy = options.importLegacy;
@@ -51,7 +51,7 @@ export class NodePersonalProviderConfigRepository implements PersonalProviderCon
     this.#onPollingError = options.onPollingError;
     this.#pollingIntervalMs = options.pollingIntervalMs ?? 1_000;
     if (this.#pollingIntervalMs !== false && this.#pollingIntervalMs <= 0) {
-      throw new Error("Personal Provider Config pollingIntervalMs 必须大于 0");
+      throw new Error("Personal Provider Config pollingIntervalMs must be greater than 0");
     }
   }
 
@@ -231,7 +231,7 @@ export class NodePersonalProviderConfigRepository implements PersonalProviderCon
   }
 
   #assertNotDisposed(): void {
-    if (this.#disposed) throw new Error("NodePersonalProviderConfigRepository 已 dispose");
+    if (this.#disposed) throw new Error("NodePersonalProviderConfigRepository has been disposed");
   }
 }
 

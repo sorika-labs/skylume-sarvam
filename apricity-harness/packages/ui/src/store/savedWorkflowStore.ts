@@ -86,7 +86,7 @@ async function fetchWorkspace(
       .listSavedWorkflowRuns({ ...target, limit: SAVED_WORKFLOW_RUNS_PAGE })
       .then((result) => result.runs)
       .catch((error: unknown) => {
-        logger.warn("[savedWorkflowStore] 拉取运行历史失败，按无记录处理", {
+        logger.warn("[savedWorkflowStore] Failed to fetch run history, treating as empty", {
           error: error instanceof Error ? error.message : String(error),
         });
         return [] as ApricitySavedWorkflowRun[];
@@ -133,7 +133,7 @@ export const useSavedWorkflowStore = create<SavedWorkflowStoreState>((set) => ({
       })
       .catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
-        logger.warn("[savedWorkflowStore] 拉取已保存工作流失败", { error: message });
+        logger.warn("[savedWorkflowStore] Failed to fetch saved workflows", { error: message });
         set((state) => ({
           byWorkspaceKey: {
             ...state.byWorkspaceKey,

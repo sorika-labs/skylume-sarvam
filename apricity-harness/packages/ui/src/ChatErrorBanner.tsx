@@ -42,7 +42,7 @@ import {
 import type { ApricityUiError } from "@/lib/apricityUiError.js";
 
 const HISTORICAL_MODEL_UNAVAILABLE_MESSAGES = [
-  "历史任务使用的模型已不可用",
+  "The model used by this historical task is no longer available",
   "The model used by this historical task is no longer available",
 ];
 

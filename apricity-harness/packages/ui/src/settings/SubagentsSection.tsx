@@ -1512,7 +1512,7 @@ export function SubagentsSection({
         if (active) await loadAgents(false);
       } catch (initializationError) {
         if (active)
-          logger.warn("[subagents] 插件资源初始化失败，保留当前列表", initializationError);
+          logger.warn("[subagents] Plugin resource initialization failed, keeping current list", initializationError);
       }
     })();
     return () => {

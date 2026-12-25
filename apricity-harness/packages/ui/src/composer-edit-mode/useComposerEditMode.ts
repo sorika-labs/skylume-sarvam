@@ -171,7 +171,7 @@ function createEnterEditScope({
             if (!applied && !("url" in result)) URL.revokeObjectURL(url);
           })
           .catch((error: unknown) =>
-            logger.warn("[v4-composer-edit] 读取编辑态附件预览失败", error),
+            logger.warn("[v4-composer-edit] Failed to load attachment preview in edit mode", error),
           );
       });
     }
@@ -279,7 +279,7 @@ function useComposerEditProjection({
       }
       if (releasedOrphanLocksRef.current.has(item.queueItemId)) continue;
       releasedOrphanLocksRef.current.add(item.queueItemId);
-      logger.info("[v4-composer-edit] 释放本编辑器遗留的队列编辑锁", {
+      logger.info("[v4-composer-edit] Releasing stale queue edit lock held by this editor", {
         queueItemId: item.queueItemId,
         sessionId,
       });
@@ -341,11 +341,11 @@ export function useComposerEditMode(params: {
       dispatchCommand("releaseQueueItemEdit", { queueItemId }, targetSessionId)
         .then((ack) => {
           if (ack.status === "accepted" || ack.status === "noop") return true;
-          logger.warn(`[v4-composer-edit] 释放编辑锁失败: ${ack.status} ${ack.reasonCode ?? ""}`);
+          logger.warn(`[v4-composer-edit] Failed to release edit lock: ${ack.status} ${ack.reasonCode ?? ""}`);
           return false;
         })
         .catch((error: unknown) => {
-          logger.warn("[v4-composer-edit] 释放编辑锁失败", error);
+          logger.warn("[v4-composer-edit] Failed to release edit lock", error);
           return false;
         }),
     [dispatchCommand],
@@ -499,7 +499,7 @@ export function useComposerEditMode(params: {
             },
           );
         } catch (error) {
-          logger.warn("[v4-composer-edit] 冻结队列项失败", error);
+          logger.warn("[v4-composer-edit] Failed to freeze queue item", error);
           toast(intl.formatMessage({ id: "chat.composerEdit.lockFailed.generic" }));
         } finally {
           lockRequestsInFlight.delete(queueItemId);

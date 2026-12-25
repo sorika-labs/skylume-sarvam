@@ -25,7 +25,7 @@ export async function sendInteractionAutoResolutionSnooze(params: {
     if (ack.status === "accepted" || ack.status === "duplicate" || ack.status === "noop") {
       return true;
     }
-    logger.warn("[v4-interaction] 暂停自动结束被拒绝", {
+    logger.warn("[v4-interaction] Auto-resolution snooze rejected", {
       interactionId: params.interactionId,
       source: params.source,
       status: ack.status,
@@ -33,7 +33,7 @@ export async function sendInteractionAutoResolutionSnooze(params: {
     });
     return false;
   } catch (error) {
-    logger.error("[v4-interaction] 暂停自动结束失败", {
+    logger.error("[v4-interaction] Auto-resolution snooze failed", {
       interactionId: params.interactionId,
       source: params.source,
       error,

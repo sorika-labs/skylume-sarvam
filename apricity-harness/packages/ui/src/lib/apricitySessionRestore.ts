@@ -97,7 +97,7 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
       ...(params.model ? { model: params.model } : {}),
       ...(params.thoughtLevel ? { thoughtLevel: params.thoughtLevel } : {}),
     });
-    logger.info("[apricitySessionRestore] desktop resumeSession 完成", {
+    logger.info("[apricitySessionRestore] desktop resumeSession completed", {
       durationMs: Date.now() - resumeStartedAt,
       messageLimit: params.messageLimit ?? null,
       sessionId: params.sessionId,
@@ -117,7 +117,7 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
     const runtimeModelUnavailable = isRuntimeModelUnavailableError(error);
     if (runtimeModelUnavailable) {
       logger.info(
-        "[apricitySessionRestore][diag:model-unavailable] desktop resumeSession 模型不可用",
+        "[apricitySessionRestore][diag:model-unavailable] desktop resumeSession model unavailable",
         {
           messageLimit: params.messageLimit ?? null,
           requestedModelId: params.model?.modelId ?? null,
@@ -143,7 +143,7 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
     if (!legacySnapshot) {
       throw error;
     }
-    logger.info("[apricitySessionRestore] desktop legacy 快照读取完成", {
+    logger.info("[apricitySessionRestore] desktop legacy snapshot loaded", {
       durationMs: Date.now() - legacyStartedAt,
       messageCount: legacySnapshot.messages.length,
       messageLimit: params.messageLimit ?? null,
@@ -176,7 +176,7 @@ export async function readDesktopContinuousSessionRestoreSnapshot(params: {
   const readDurationMs = Date.now() - readStartedAt;
   const projectionStartedAt = Date.now();
   const snapshot = apricitySessionSnapshotToApricityTaskSnapshot(readSessionSnapshot);
-  logger.info("[apricitySessionRestore] desktop readSession 快照转换完成", {
+  logger.info("[apricitySessionRestore] desktop readSession snapshot conversion completed", {
     durationMs: Date.now() - startedAt,
     messageLimit: params.messageLimit ?? null,
     projectionDurationMs: Date.now() - projectionStartedAt,
@@ -217,7 +217,7 @@ export async function readWebRemoteReplayableSessionConfigOptions(params: {
         model: params.model,
         ...(params.thoughtLevel ? { thoughtLevel: params.thoughtLevel } : {}),
       });
-      logger.info("[apricitySessionRestore] replayable task 配置读取前 resumeSession 完成", {
+      logger.info("[apricitySessionRestore] resumeSession completed before reading replayable task config", {
         durationMs: Date.now() - resumeStartedAt,
         requestedModelId: params.model.modelId,
         requestedProviderId: params.model.providerId,
@@ -236,7 +236,7 @@ export async function readWebRemoteReplayableSessionConfigOptions(params: {
       messageLimit: 1,
     });
     const options = apricitySessionSettingsToConfigOptions(snapshot.settings);
-    logger.info("[apricitySessionRestore] replayable task 配置读取完成", {
+    logger.info("[apricitySessionRestore] replayable task config loaded", {
       configOptionCount: options.length,
       durationMs: Date.now() - startedAt,
       sessionId: params.sessionId,
@@ -247,7 +247,7 @@ export async function readWebRemoteReplayableSessionConfigOptions(params: {
     return options;
   } catch (error) {
     if (isSessionMissingError(error)) {
-      logger.info("[apricitySessionRestore] replayable task 配置读取跳过，session 不活跃", {
+      logger.info("[apricitySessionRestore] Skipping replayable task config load: session inactive", {
         durationMs: Date.now() - startedAt,
         sessionId: params.sessionId,
         workspaceIdentity: params.workspaceIdentity ?? null,

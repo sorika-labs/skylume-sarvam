@@ -141,7 +141,7 @@ function getLocalStorage(): Storage | null {
   } catch (error) {
     // 部分 WebView / 移动远控容器可能禁用 localStorage。
     // 设置页分区记忆只是 UI 偏好，存储不可用时回退默认入口，不应阻断打开设置页。
-    logger.warn("[settingsNavigation] localStorage 不可用", {
+    logger.warn("[settingsNavigation] localStorage unavailable", {
       error: error instanceof Error ? error.message : String(error),
     });
     return null;
@@ -180,7 +180,7 @@ export function readLastSettingsSectionPreference(
       storage.removeItem(SETTINGS_LAST_SECTION_STORAGE_KEY);
     }
   } catch (error) {
-    logger.warn("[settingsNavigation] 读取上次设置分区失败", {
+    logger.warn("[settingsNavigation] Failed to read last settings section", {
       error: error instanceof Error ? error.message : String(error),
     });
   }
@@ -198,7 +198,7 @@ export function writeLastSettingsSectionPreference(section: SettingsSectionId): 
   try {
     storage.setItem(SETTINGS_LAST_SECTION_STORAGE_KEY, resolvedSection);
   } catch (error) {
-    logger.warn("[settingsNavigation] 写入上次设置分区失败", {
+    logger.warn("[settingsNavigation] Failed to persist last settings section", {
       error: error instanceof Error ? error.message : String(error),
     });
   }

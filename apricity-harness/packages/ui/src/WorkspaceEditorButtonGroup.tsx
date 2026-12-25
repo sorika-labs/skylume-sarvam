@@ -55,7 +55,7 @@ export function WorkspaceEditorButtonGroup({
         setInstalledEditors(editors);
       })
       .catch((error) => {
-        logger.warn("[WorkspaceEditorButtonGroup] 获取已安装 IDE 列表失败:", error);
+        logger.warn("[WorkspaceEditorButtonGroup] Failed to list installed IDEs:", error);
       });
 
     return () => {
@@ -115,7 +115,7 @@ export function WorkspaceEditorButtonGroup({
       if (result.success) {
         return;
       }
-      logger.warn("[WorkspaceEditorButtonGroup] 打开编辑器失败", {
+      logger.warn("[WorkspaceEditorButtonGroup] Failed to open editor", {
         editorId: editor.id,
         workspaceAbsPath,
         workspaceIdentity,

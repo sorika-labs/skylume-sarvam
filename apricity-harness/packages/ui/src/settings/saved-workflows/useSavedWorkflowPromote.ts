@@ -84,7 +84,7 @@ export function useSavedWorkflowPromote(params: {
           { projectId: target.projectId },
         );
         if (ack.status !== "accepted" || ack.result?.type !== "createSession") {
-          logger.warn("[saved-workflow-promote] createSession(firstInput) 被拒", {
+          logger.warn("[saved-workflow-promote] createSession(firstInput) rejected", {
             workspacePath: target.workspacePath,
             name: request.name,
             status: ack.status,

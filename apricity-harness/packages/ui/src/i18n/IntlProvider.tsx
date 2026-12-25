@@ -397,7 +397,7 @@ export function ApricityIntlProvider({
 export function useApricityIntl(): IntlContextValue {
   const ctx = useContext(IntlContext);
   if (!ctx) {
-    throw new Error("useApricityIntl 必须在 ApricityIntlProvider 内使用");
+    throw new Error("useApricityIntl must be used within ApricityIntlProvider");
   }
   return ctx;
 }

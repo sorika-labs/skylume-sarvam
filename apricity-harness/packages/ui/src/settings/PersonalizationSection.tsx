@@ -184,7 +184,7 @@ function DesktopPersonalizationEditor({
       markLoadSuccess(result, generation, requestId);
     } catch (error) {
       // 读取失败不能当空文件：基线缺失时禁用编辑并提供重试，否则用户输入无法安全保存。
-      logger.warn("[PersonalizationSection] 读取个性化指令失败", {
+      logger.warn("[PersonalizationSection] Failed to load personalization instructions", {
         error: error instanceof Error ? error.message : String(error),
       });
       markLoadError(generation, requestId);
@@ -205,7 +205,7 @@ function DesktopPersonalizationEditor({
     } catch (error) {
       // 失败时草稿保留在模块级 store：即使保存中切走分区（组件已卸载），重进仍可重试。
       endSaveFailure(generation);
-      logger.warn("[PersonalizationSection] 保存个性化指令失败", {
+      logger.warn("[PersonalizationSection] Failed to save personalization instructions", {
         error: error instanceof Error ? error.message : String(error),
       });
       toast(intl.formatMessage({ id: "settings.personalization.saveFailed" }));

@@ -129,7 +129,7 @@ export function useArchiveManagement() {
                   blocked.push(
                     `${label(task)} — ${error === "session-data.identity-mismatch" ? msg("reason.identity-mismatch") : reason()}`,
                   );
-                  logger.warn("[archive-management] 永久删除预检失败", {
+                  logger.warn("[archive-management] Permanent delete preflight failed", {
                     taskId: task.taskId,
                     error,
                   });
@@ -240,7 +240,7 @@ export function useArchiveManagement() {
         } catch (error) {
           counts.failed++;
           counts.details.push(`${label(task)} — ${msg("incomplete")}`);
-          logger.error("[archive-management] 任务操作失败", {
+          logger.error("[archive-management] Task action failed", {
             taskId: task.taskId,
             workspaceIdentity: task.workspaceIdentity,
             operation,
@@ -250,7 +250,7 @@ export function useArchiveManagement() {
       }
       await latest.current
         .refresh()
-        .catch((error) => logger.warn("[archive-management] 刷新失败", { error }));
+        .catch((error) => logger.warn("[archive-management] Refresh failed", { error }));
       setResult(counts);
     } finally {
       if (activeOperation.current === operationLifetime) {

@@ -111,7 +111,7 @@ export const projectStorage: ProjectStorageContract = {
         database: "tasks_index",
         backupDirectories: context.backupDirectories,
         now: context.now,
-        onBackupSkipped: () => context.warn?.("项目迁移备份因可写卷空间不足跳过"),
+        onBackupSkipped: () => context.warn?.("Skipping project migration backup due to insufficient free space on writable volume"),
       },
     );
     reconcileLegacy(db, context.hostId);

@@ -122,7 +122,7 @@ export function useWebRemoteControlRendererActions(platform: IPlatformService): 
           removeTaskState: (...args) => useApricitySessionStore.getState().removeTaskState(...args),
         });
       } catch (error) {
-        logger.warn("[web-remote-control] 手机动作执行失败", { kind: request.kind, error });
+        logger.warn("[web-remote-control] Failed to execute mobile action", { kind: request.kind, error });
         return {
           requestId: request.requestId,
           success: false,

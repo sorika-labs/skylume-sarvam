@@ -86,7 +86,7 @@ export function createManagedWorktreeRouter(options: {
         publish();
       },
       (error: unknown) =>
-        log.warn(undefined, "读取设备的 worktree 创建记录失败", { device, error: String(error) }),
+        log.warn(undefined, "Failed to read device worktree creation records", { device, error: String(error) }),
     );
   }
 
@@ -152,13 +152,13 @@ export function createManagedWorktreeRouter(options: {
       const online = options.sources();
       for (const [device, service] of online) {
         if (devices.get(device)?.service === service) continue;
-        log.info(undefined, "订阅设备的 worktree 创建记录", { device });
+        log.info(undefined, "Subscribing to device worktree creation records", { device });
         attach(device, service);
       }
       // 离线只取消订阅，记录保持不变（冻结显示），所以不需要推送。
       for (const [device, entry] of devices) {
         if (device === LOCAL || !entry.service || online.has(device)) continue;
-        log.info(undefined, "设备离线，冻结 worktree 创建记录", {
+        log.info(undefined, "Device offline; freezing worktree creation records", {
           device,
           creations: entry.creations.length,
         });
@@ -171,7 +171,7 @@ export function createManagedWorktreeRouter(options: {
       if (!entry || sourceServerId === LOCAL) return;
       release(entry);
       devices.delete(sourceServerId);
-      log.info(undefined, "设备已移除，删除 worktree 创建记录", { device: sourceServerId });
+      log.info(undefined, "Device removed; deleting worktree creation records", { device: sourceServerId });
       publish();
     },
 

@@ -91,7 +91,7 @@ export function useResponsiveBrowserViewportControl({
           if (viewport) onViewportSynchronized();
         })
         .catch((error) => {
-          logger.debug("[browser-use] 同步 tab viewport 失败", {
+          logger.debug("[browser-use] Failed to sync tab viewport", {
             error: error instanceof Error ? error.message : String(error),
           });
         });
@@ -116,7 +116,7 @@ export function useResponsiveBrowserViewportControl({
       if (sessionId && payload.sessionId !== sessionId) return;
       const willChangeResponsiveMode = (payload.viewport !== null) !== isResponsiveModeRef.current;
       onAgentViewportChange(willChangeResponsiveMode);
-      logger.debug("[browser-use] 模型 viewport 变更不触发 resize 弱提示", {
+      logger.debug("[browser-use] Model viewport change suppressed resize toast", {
         modeChanged: willChangeResponsiveMode,
         tabId: browserKey,
         viewport: payload.viewport,

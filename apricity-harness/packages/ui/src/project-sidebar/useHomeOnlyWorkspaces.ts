@@ -22,7 +22,7 @@ export function useHomeOnlyWorkspaces(switcher: WebRemoteControlWorkspaceSwitche
     } catch (cause) {
       if (request !== generation.current) return;
       const error = getErrorMessage(cause);
-      logger.warn("[project-sidebar] home-only 工作区列表读取失败", { error });
+      logger.warn("[project-sidebar] Failed to load home-only workspace list", { error });
       setState((current) => ({ ...current, error }));
     }
   }, [switcher]);

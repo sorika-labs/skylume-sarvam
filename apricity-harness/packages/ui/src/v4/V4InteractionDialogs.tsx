@@ -238,7 +238,7 @@ export function V4InteractionDialogs({
         const accepted =
           ack.status === "accepted" || ack.status === "duplicate" || ack.status === "noop";
         if (!accepted) {
-          logger.warn("[v4-interaction] resolveInteraction 被拒绝", {
+          logger.warn("[v4-interaction] resolveInteraction rejected", {
             interactionId,
             status: ack.status,
             reasonCode: ack.reasonCode,
@@ -253,7 +253,7 @@ export function V4InteractionDialogs({
               : undefined,
         };
       } catch (error) {
-        logger.error("[v4-interaction] resolveInteraction 失败", { interactionId, error });
+        logger.error("[v4-interaction] resolveInteraction failed", { interactionId, error });
         return { accepted: false, ackStatus: "failed", committedMode: undefined };
       } finally {
         onCommandSettled?.(envelope.commandId);
@@ -491,7 +491,7 @@ export function V4InteractionDialogs({
             ? (source) => {
                 if (!loggedSnoozeSourceIdsRef.current.has(pending.interactionId)) {
                   loggedSnoozeSourceIdsRef.current.add(pending.interactionId);
-                  logger.debug("[v4-interaction] AskUserQuestion 请求暂停自动结束", {
+                  logger.debug("[v4-interaction] AskUserQuestion requested auto-resolution snooze", {
                     interactionId: pending.interactionId,
                     source,
                   });

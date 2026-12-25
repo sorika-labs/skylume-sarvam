@@ -18,7 +18,7 @@ async function publishImmutable(path, contents) {
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
     if (!(await readFile(path)).equals(contents)) {
-      throw new Error(`已有字节码资源损坏: ${path}`);
+      throw new Error(`Existing bytecode asset is corrupted: ${path}`);
     }
   }
 }
@@ -28,7 +28,7 @@ export async function buildDesktopAgentBytecode({
   electronPath = createRequire(import.meta.url)("electron"),
   env = process.env,
 } = {}) {
-  if (env.APRICITY_E2E_COVERAGE === "1") throw new Error("coverage 构建不能启用字节码试验");
+  if (env.APRICITY_E2E_COVERAGE === "1") throw new Error("Bytecode experiment cannot be enabled for coverage builds");
   const directory = dirname(entryPath);
   const temporary = join(directory, `.bytecode-${randomUUID()}`);
   const loaderPath = join(directory, "apricity.bytecode.cjs");

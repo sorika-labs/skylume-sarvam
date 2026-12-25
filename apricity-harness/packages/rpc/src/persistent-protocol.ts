@@ -192,7 +192,7 @@ export class PersistentProtocol implements IMessagePassingProtocol, ConnectionFl
       if (length > 0) {
         const readBody = this.chunkStream.read(length);
         if (!readBody) {
-          throw new Error("PersistentProtocol 读取到完整帧长度后 body 不应为空");
+          throw new Error("PersistentProtocol body must not be empty after reading full frame length");
         }
         body = readBody;
       }

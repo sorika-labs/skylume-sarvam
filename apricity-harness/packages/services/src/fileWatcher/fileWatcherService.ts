@@ -149,7 +149,7 @@ export function createFileWatcherService(options?: {
       if (!identityValid) {
         // Bug 原因：fs.watch 仍绑定已移走的 inode；失效时合并检查期间的事件，
         // 发出一次最终刷新并关闭 watcher，不能继续把旧目录事件冒充原路径事件。
-        log.warn(undefined, "监视目录身份变化，发送最终事件并关闭 watcher", {
+        log.warn(undefined, "Watched directory identity changed; emitting final event and closing watcher", {
           path: instance.path,
         });
         emitChange(instance, {
@@ -220,14 +220,14 @@ export function createFileWatcherService(options?: {
       } catch (error) {
         changeEmitter.dispose();
         const message = error instanceof Error ? error.message : String(error);
-        throw new Error(`无法监视目录 '${params.path}': ${message}`);
+        throw new Error(`Unable to watch directory '${params.path}': ${message}`);
       }
 
       // 监视目录被删除/重命名时，发送最终事件并清理
       fsWatcher.on("error", (error) => {
         const instance = watchers.get(id);
         if (instance) {
-          log.warn(undefined, "文件监听器异常，清理 watcher", {
+          log.warn(undefined, "File watcher error; cleaning up watcher", {
             id,
             path: instance.path,
             error: error instanceof Error ? error.message : String(error),
@@ -258,7 +258,7 @@ export function createFileWatcherService(options?: {
         // watch() 成功返回后，renderer 订阅 onDynamicChange 前，底层 fs.watch
         // 仍可能因目录删除/重命名/平台 watcher 错误触发 cleanup。stale watcher id
         // 是可恢复状态，不能 throw 到 RPC 事件订阅链路导致 host 进程退出。
-        log.warn(undefined, "忽略已失效的文件监听订阅", { id });
+        log.warn(undefined, "Ignoring stale file watch subscription", { id });
         return Event.None;
       }
       return watcher.changeEmitter.event;

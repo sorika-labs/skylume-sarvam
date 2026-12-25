@@ -165,7 +165,7 @@ if (useBootstrapWithRemoteBuild) {
 // 必须显式设置：不能用「dist 存在」推断已构建，见 runBootstrapWithRemoteBuild 的注释。
 if (process.env.APRICITY_DESKTOP_AGENT_PREBUILT === "1") {
   await verifyRequiredDevPluginRuntimeArtifacts();
-  console.log("[build-desktop-agent-cli] APRICITY_DESKTOP_AGENT_PREBUILT=1：复用已构建的产物，只暂存");
+  console.log("[build-desktop-agent-cli] APRICITY_DESKTOP_AGENT_PREBUILT=1: reusing prebuilt artifacts, staging only");
   await stageDevAgentBundle();
   stageDevCuaPluginRuntime({ env: cuaPluginRuntimeStagingEnv });
   process.exit(0);

@@ -27,7 +27,7 @@ function getTomlTableEndIndex(lines: string[], tableStartIndex: number): number 
 
 function formatTomlInlineValue(value: unknown): string {
   if (value === null || value === undefined) {
-    throw new TypeError("inline table 不支持 null/undefined");
+    throw new TypeError("inline table does not support null/undefined");
   }
 
   if (typeof value === "string") {
@@ -53,7 +53,7 @@ function formatTomlInlineValue(value: unknown): string {
 
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) {
-      throw new TypeError("inline table 不支持无效 Date");
+      throw new TypeError("inline table does not support invalid Date");
     }
     return value.toISOString();
   }
@@ -67,7 +67,7 @@ function formatTomlInlineValue(value: unknown): string {
   }
 
   if (!isObjectRecord(value)) {
-    throw new TypeError(`inline table 不支持值类型: ${typeof value}`);
+    throw new TypeError(`inline table does not support value type: ${typeof value}`);
   }
 
   const entries = Object.entries(value);

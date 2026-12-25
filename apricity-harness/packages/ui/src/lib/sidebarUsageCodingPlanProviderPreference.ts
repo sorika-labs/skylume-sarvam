@@ -48,7 +48,7 @@ function getLocalStorage(): Storage | null {
   } catch (error) {
     // WebView 隐私模式或移动端远控容器可能禁用 localStorage。
     // 这里只影响 footer 的 provider 选择记忆，失败时降级为本次默认选择即可。
-    logger.warn("[sidebarUsageCodingPlanProviderPreference] localStorage 不可用", {
+    logger.warn("[sidebarUsageCodingPlanProviderPreference] localStorage unavailable", {
       error: error instanceof Error ? error.message : String(error),
     });
     return null;
@@ -75,7 +75,7 @@ export function readSidebarUsageCodingPlanSourcePreference():
     );
     return isSidebarUsageCodingPlanSourceId(value) ? value : undefined;
   } catch (error) {
-    logger.warn("[sidebarUsageCodingPlanProviderPreference] 读取偏好失败", {
+    logger.warn("[sidebarUsageCodingPlanProviderPreference] Failed to read preference", {
       error: error instanceof Error ? error.message : String(error),
     });
     return undefined;
@@ -92,7 +92,7 @@ export function writeSidebarUsageCodingPlanProviderPreference(
   try {
     storage.setItem(SIDEBAR_USAGE_CODING_PLAN_PROVIDER_STORAGE_KEY, providerId);
   } catch (error) {
-    logger.warn("[sidebarUsageCodingPlanProviderPreference] 写入偏好失败", {
+    logger.warn("[sidebarUsageCodingPlanProviderPreference] Failed to persist preference", {
       error: error instanceof Error ? error.message : String(error),
     });
   }

@@ -94,14 +94,14 @@ export function useBrowserScreenshotSurfaceReady({
   const platform = usePlatform();
 
   useEffect(() => {
-    logger.debug("[browser-use] 截图 surface ready effect", {
+    logger.debug("[browser-use] Screenshot surface ready effect", {
       requestId: request?.requestId,
       tabId: request?.tabId,
       hasWebview: Boolean(webview),
       hasResizeObserver: typeof ResizeObserver !== "undefined",
     });
     if (!request || !webview || typeof ResizeObserver === "undefined") {
-      logger.debug("[browser-use] 截图 surface ready 暂不启动", {
+      logger.debug("[browser-use] Deferring screenshot surface ready check", {
         requestId: request?.requestId,
         tabId: request?.tabId,
         hasWebview: Boolean(webview),
@@ -151,7 +151,7 @@ export function useBrowserScreenshotSurfaceReady({
     }
     function retry(): void {
       if (Date.now() >= deadline) {
-        logger.warn("[browser-use] 截图 surface 等待超时，停止重试", {
+        logger.warn("[browser-use] Screenshot surface timed out, stopping retries", {
           requestId: activeRequest.requestId,
           tabId: activeRequest.tabId,
           expectedViewport: activeRequest.viewport,
@@ -165,7 +165,7 @@ export function useBrowserScreenshotSurfaceReady({
     function runVerification(): void {
       const guestId = safeWebviewCall(() => activeWebview.getWebContentsId(), 0);
       if (guestId !== activeRequest.webContentsId) {
-        logger.debug("[browser-use] 截图 surface 等待当前 guest", {
+        logger.debug("[browser-use] Screenshot surface waiting for current guest", {
           requestId: activeRequest.requestId,
           expectedGuestId: activeRequest.webContentsId,
           guestId,
@@ -177,7 +177,7 @@ export function useBrowserScreenshotSurfaceReady({
       if (!viewport || !withinOnePixel(viewport, activeRequest.viewport)) {
         if (!mismatchLogged) {
           mismatchLogged = true;
-          logger.debug("[browser-use] 截图 surface viewport 尚未对齐", {
+          logger.debug("[browser-use] Screenshot surface viewport not aligned yet", {
             requestId: activeRequest.requestId,
             expectedViewport: activeRequest.viewport,
             viewport,
@@ -193,7 +193,7 @@ export function useBrowserScreenshotSurfaceReady({
         return;
       }
       if (disposed) return;
-      logger.debug("[browser-use] 截图 surface 已稳定", {
+      logger.debug("[browser-use] Screenshot surface stabilized", {
         requestId: activeRequest.requestId,
         tabId: activeRequest.tabId,
         surfaceScale: current.surfaceScale,

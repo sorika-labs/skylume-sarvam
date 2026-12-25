@@ -64,7 +64,7 @@ let taskListMembershipRefreshHoldState: TaskListMembershipRefreshHoldState = {
  */
 export function armTaskListMembershipRefreshHoldForE2E(): void {
   if (activeTaskListMembershipRefreshHold) {
-    throw new Error("task list membership refresh hold 已经启动");
+    throw new Error("Task list membership refresh hold is already active");
   }
   let release!: () => void;
   const released = new Promise<void>((resolve) => {
@@ -238,7 +238,7 @@ export async function fetchTaskListMembershipSets(params: {
     archivedListResults.some((result) => !result.available) ||
     pinnedMetaListResults.some((result) => !result.available)
   ) {
-    throw new Error("tasks-index task 行读取不完整");
+    throw new Error("Incomplete tasks-index task row read");
   }
   const archivedLists = archivedListResults.map((result) => result.items);
   const activeLists = activeListResults.map((result) => result.items);

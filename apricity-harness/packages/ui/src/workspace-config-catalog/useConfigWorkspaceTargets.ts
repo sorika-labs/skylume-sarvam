@@ -31,7 +31,7 @@ export function useConfigWorkspaceTargets(sourceServerId?: string | null) {
       } catch (error) {
         if (serial !== request) return;
         setLoaded({ services, snapshot: EMPTY });
-        logger.error("[workspace-config-catalog] 读取配置目录失败", error);
+        logger.error("[workspace-config-catalog] Failed to load config directory", error);
       }
     };
     void refresh();

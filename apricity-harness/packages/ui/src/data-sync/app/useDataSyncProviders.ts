@@ -69,7 +69,7 @@ export function useDataSyncProviders(params: {
           if (generation === generationRef.current && seq === requestSeqRef.current) {
             setProvisioning({ phase: "error" });
           }
-          logger.warn("[DataSync] 读取模型提供商同步状态失败", {
+          logger.warn("[DataSync] Failed to load model provider sync state", {
             error: error instanceof Error ? error.message : String(error),
           });
           return undefined;
@@ -94,7 +94,7 @@ export function useDataSyncProviders(params: {
         },
         (error: unknown) => {
           if (generation === generationRef.current) setList({ phase: "error" });
-          logger.warn("[DataSync] 读取本机模型提供商失败", {
+          logger.warn("[DataSync] Failed to load local model providers", {
             error: error instanceof Error ? error.message : String(error),
           });
         },

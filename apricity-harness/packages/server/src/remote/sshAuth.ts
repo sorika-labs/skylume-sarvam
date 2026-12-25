@@ -111,13 +111,13 @@ export function normalizeSSHConnectError(
     if (options.additionalVerificationPrompted) {
       return Object.assign(
         new Error(
-          "SSH 认证失败：服务器在密码之后还要求额外验证（例如动态口令），当前不支持，请改用私钥或 SSH agent 登录",
+          "SSH authentication failed: the server requires additional verification after the password (such as a one-time code), which is not currently supported. Please sign in with a private key or SSH agent instead",
           { cause: error },
         ),
         { code: "remote-authentication-unsupported" satisfies PublicApricityErrorCode },
       );
     }
-    return authenticationError("SSH 认证失败：请检查用户名、密码或私钥配置", error);
+    return authenticationError("SSH authentication failed: please check your username, password, or private key configuration", error);
   }
 
   if (
@@ -131,12 +131,12 @@ export function normalizeSSHConnectError(
       // 旧逻辑统一写成“握手超时”，已运行数小时的连接断开也被记成首次握手失败。连接 ready
       // 之后只有 Keepalive 会产生 client-timeout，所以按连接阶段区分，不依赖 ssh2 的英文 message。
       return new Error(
-        `SSH 连接无响应：约 ${SSH_KEEPALIVE_TIMEOUT_MS / 1000} 秒没有收到服务器的心跳响应，连接已断开，请检查网络或服务器状态`,
+        `SSH connection unresponsive: no heartbeat response received from the server for about ${SSH_KEEPALIVE_TIMEOUT_MS / 1000} seconds; connection closed. Please check the network or server status`,
         { cause: error },
       );
     }
     return new Error(
-      `SSH 连接握手超时：未能在 ${SSH_READY_TIMEOUT_MS / 1000} 秒内建立 SSH 会话，请检查网络、服务器 SSH 服务或终端 SSH 配置差异`,
+      `SSH handshake timed out: failed to establish an SSH session within ${SSH_READY_TIMEOUT_MS / 1000} seconds. Please check the network, the server SSH service, or differences from your terminal SSH config`,
     );
   }
 
@@ -145,10 +145,10 @@ export function normalizeSSHConnectError(
     // 之前仅匹配单一字符串，导致部分“缺少口令/口令错误”场景泄露底层错误文本，用户难以判断应输入哪种凭据。
     // 这里改为模式化归一化，把同类错误稳定映射成产品语义提示，便于用户直接修正输入。
     if (isMissingPrivateKeyPassphraseMessage(error.message)) {
-      return authenticationError("SSH 私钥需要口令：检测到加密私钥，但当前未提供私钥口令", error);
+      return authenticationError("SSH private key requires a passphrase: an encrypted private key was detected, but no passphrase was provided", error);
     }
     if (isInvalidPrivateKeyPassphraseMessage(error.message)) {
-      return authenticationError("SSH 私钥口令错误：无法解密私钥，请检查私钥口令是否正确", error);
+      return authenticationError("Invalid SSH private key passphrase: unable to decrypt the private key. Please verify the passphrase", error);
     }
     return error;
   }
@@ -157,7 +157,7 @@ export function normalizeSSHConnectError(
     return new Error(error);
   }
 
-  return new Error("SSH 连接失败");
+  return new Error("SSH connection failed");
 }
 
 function authenticationError(message: string, cause: unknown): Error {

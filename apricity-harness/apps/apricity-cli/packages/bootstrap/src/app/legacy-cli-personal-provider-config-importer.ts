@@ -29,7 +29,7 @@ class UnsupportedLegacyCliProviderConfigError extends Error {
   readonly providerId: string;
 
   constructor(providerId: string) {
-    super(`旧 CLI Provider ${providerId} 含有正式 Config 尚不能表达的执行字段`);
+    super(`Legacy CLI Provider ${providerId} contains execution fields not yet supported by the official Config schema`);
     this.name = "UnsupportedLegacyCliProviderConfigError";
     this.providerId = providerId;
   }

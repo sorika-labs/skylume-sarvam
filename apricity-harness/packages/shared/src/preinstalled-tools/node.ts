@@ -10,7 +10,7 @@ export function resolvePreinstalledToolsPaths(input: {
   dataRoot: string;
   release: PreinstalledToolsRelease;
 }) {
-  if (!isAbsolute(input.dataRoot)) throw new Error("预装工具数据根目录必须是绝对路径");
+  if (!isAbsolute(input.dataRoot)) throw new Error("Preinstalled tools data root directory must be an absolute path");
   const rootDir = join(
     input.dataRoot,
     "preinstalled-tools",

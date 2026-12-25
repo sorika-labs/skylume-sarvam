@@ -188,7 +188,7 @@ export function BrowserSettingsSection({
       });
     } catch (error) {
       trace.fail({ failureStage: "browser_data_import" });
-      logger.error("[browser-settings] 导入 Chrome 数据失败", {
+      logger.error("[browser-settings] Failed to import Chrome data", {
         error: error instanceof Error ? error.message : String(error),
       });
       toast(intl.formatMessage({ id: "settings.browser.import.failed" }));
@@ -221,7 +221,7 @@ export function BrowserSettingsSection({
         );
       } catch (error) {
         trace.fail({ failureStage: "browser_data_clear" });
-        logger.error("[browser-settings] 清理内置浏览器数据失败", {
+        logger.error("[browser-settings] Failed to clear built-in browser data", {
           error: error instanceof Error ? error.message : String(error),
           mode,
         });

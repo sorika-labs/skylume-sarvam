@@ -93,7 +93,7 @@ export function createConversationSharePreflightResponseHandlers({
       // 只有 RPC / 服务端真实失败才走这里；成功回调里的渲染层异常由末尾 catch 兜住，
       // 分别记录诊断日志。issues 缺失时兜底成 unknown，并允许重新检查。
       const details = getConversationShareErrorDetails(error);
-      logger.warn("[v4-share] 会话分享预检失败", {
+      logger.warn("[v4-share] Conversation share preflight failed", {
         sessionId,
         turnCount: missingProductTurnIds.length,
         name: details.name,
@@ -136,7 +136,7 @@ export function createConversationSharePreflightResponseHandlers({
         });
       }
       onUpdated();
-      logger.error("[v4-share] 会话分享预检结果处理异常", {
+      logger.error("[v4-share] Failed to handle conversation share preflight result", {
         sessionId,
         message: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined,

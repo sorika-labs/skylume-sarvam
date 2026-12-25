@@ -222,7 +222,7 @@ export function useWorkflowRunArtifacts(options: {
         return;
       }
       const message = caught instanceof Error ? caught.message : String(caught);
-      logger.warn("[workflow-artifacts] 读取产物清单失败", { error: message, runId, sessionId });
+      logger.warn("[workflow-artifacts] Failed to load artifact manifest", { error: message, runId, sessionId });
       setError(message);
     }
   }, [runId, sessionId, workflowRunArtifacts]);

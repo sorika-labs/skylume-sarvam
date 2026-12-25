@@ -48,7 +48,7 @@ export async function startProcessProviderRegistryRuntime(
 ) {
   const paths = resolveNodeProviderRuntimePaths(env);
   if (!paths) {
-    throw new Error("缺少进程 Provider Registry 的 Apricity Built-in / Personal Config 路径");
+    throw new Error("Missing Apricity Built-in / Personal Config paths for process Provider Registry");
   }
 
   const accountSource = new MutableAccountProviderConfigSource();
@@ -161,7 +161,7 @@ export async function startProcessProviderRegistryRuntime(
         accountSource: standaloneAccount ?? accountSource,
         async syncAccountProviderConfig(next: AccountProviderConfigSnapshot): Promise<boolean> {
           if (standaloneAccount)
-            throw new Error("Standalone Account 由本进程管理，不接收 Host 覆盖");
+            throw new Error("Standalone Account is managed by this process and does not accept Host overrides");
           const changed = accountSource.replace(next, "host-account-config");
           // Source 去重只证明收过，不证明上次刷新成功。重交时仍刷新；配套配置未到
           // 则由 Registry 保留完整旧快照，不能把接收确认冒充应用确认。
@@ -208,10 +208,10 @@ export function parseProcessAccountProviderConfigSnapshot(input: {
   readonly states?: AccountProviderStates;
 }): AccountProviderConfigSnapshot {
   const revision = input.revision.trim();
-  if (!revision) throw new Error("Account Config revision 不能为空");
+  if (!revision) throw new Error("Account Config revision must not be empty");
   const basedOnApricityBuiltinRevision = input.basedOnApricityBuiltinRevision.trim();
   if (!basedOnApricityBuiltinRevision) {
-    throw new Error("Account Config Built-in revision 不能为空");
+    throw new Error("Account Config Built-in revision must not be empty");
   }
   const providers = parseAccountProviderConfigMap(input.providers);
   for (const [providerId, provider] of providers.entries()) {
@@ -222,7 +222,7 @@ export function parseProcessAccountProviderConfigSnapshot(input: {
       provider.access.entitled &&
       typeof input.states?.[providerId]?.current !== "boolean"
     ) {
-      throw new Error(`Account State 缺少 current: ${providerId}`);
+      throw new Error(`Account State is missing current: ${providerId}`);
     }
   }
   return Object.freeze({

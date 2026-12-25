@@ -4,7 +4,7 @@ export type BotMessageLocale = Extract<Locale, "zh-CN" | "en-US">;
 
 type MessageValues = Record<string, string | number | undefined>;
 
-const DEFAULT_BOT_MESSAGE_LOCALE: BotMessageLocale = "zh-CN";
+const DEFAULT_BOT_MESSAGE_LOCALE: BotMessageLocale = "en-US";
 
 const messages = {
   "zh-CN": {

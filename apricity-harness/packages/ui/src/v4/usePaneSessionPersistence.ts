@@ -148,7 +148,7 @@ export function usePaneSessionPersistence({
       .catch((error: unknown) => {
         // 断线、超时不等于 task 已删除；保留目标交给原连接恢复流程处理。
         if (!cancelled)
-          logger.warn("[usePaneSessionPersistence] 验证恢复会话失败", { workspaceKey, error });
+          logger.warn("[usePaneSessionPersistence] Failed to verify restored session", { workspaceKey, error });
       });
     return () => {
       cancelled = true;

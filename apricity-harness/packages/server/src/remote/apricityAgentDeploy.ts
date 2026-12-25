@@ -126,7 +126,7 @@ async function shouldSkipApricityAgentDeploy(params: {
   }
 
   params.loggers.log(
-    `[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: 制品 SHA ${params.expectedArtifactSha256} 已部署，跳过`,
+    `[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: artifact SHA ${params.expectedArtifactSha256} already deployed, skipping`,
   );
   return true;
 }
@@ -159,7 +159,7 @@ export async function deployApricityAgentRuntime(
   const runtime = APRICITY_AGENT_RUNTIME;
   const componentId = provider;
   if (!isSelectedApricityAgentComponent(componentId, options.selectedResourcePackageIds)) {
-    loggers.log(`[apricity-agent-deploy] ${provider}: 未选择资源包 ${componentId}，跳过检查和部署`);
+    loggers.log(`[apricity-agent-deploy] ${provider}: asset bundle ${componentId} not selected, skipping check and deploy`);
     return;
   }
 
@@ -167,7 +167,7 @@ export async function deployApricityAgentRuntime(
   // 一个调用远端 node 执行 apricity.cjs 的壳脚本。
   const binaryName = runtime.resolveEntrySegments(env.platform).at(-1);
   if (!binaryName) {
-    loggers.logWarn(`[apricity-agent-deploy] ${provider}: 无法解析 agent 入口名称，跳过部署`);
+    loggers.logWarn(`[apricity-agent-deploy] ${provider}: failed to resolve agent entry name, skipping deploy`);
     return;
   }
 
@@ -204,7 +204,7 @@ export async function deployApricityAgentRuntime(
       (await options.installer.resolveComponentSha256?.(componentId)) ?? null;
   } catch (error) {
     loggers.logWarn(
-      `[apricity-agent-deploy] ${provider}: 读取 manifest SHA 失败，将重新部署: ${String(error)}`,
+      `[apricity-agent-deploy] ${provider}: failed to read manifest SHA, redeploying: ${String(error)}`,
     );
   }
 
@@ -226,7 +226,7 @@ export async function deployApricityAgentRuntime(
     return;
   }
 
-  loggers.log(`[apricity-agent-deploy] ${provider}: 开始部署 v${runtime.version}...`);
+  loggers.log(`[apricity-agent-deploy] ${provider}: starting deploy v${runtime.version}...`);
   // 缺少远端 plugin 只表示安装不完整，不等于 App 版本变化。
   // 同 App 版本修复 plugin 时应复用已校验的组件 cache；只有强制部署边界才重新下载制品。
   const forceRefreshRuntimeAsset = Boolean(options.force);
@@ -287,5 +287,5 @@ export async function deployApricityAgentRuntime(
       platformArch: options.platformArch,
     });
   }
-  loggers.log(`[apricity-agent-deploy] ${provider}: 部署完成 v${runtime.version}`);
+  loggers.log(`[apricity-agent-deploy] ${provider}: deploy completed v${runtime.version}`);
 }

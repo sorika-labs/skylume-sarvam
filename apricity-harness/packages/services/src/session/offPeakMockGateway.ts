@@ -728,7 +728,7 @@ function buildForegroundSubagentScenarioResponse(
 ): AnthropicMockResponse | undefined {
   if (stage === "session-title") {
     return anthropicMockResponse({
-      content: [{ type: "text", text: '{"title":"E2E 闲时后台验证"}' }],
+      content: [{ type: "text", text: '{"title":"E2E Off-Peak Background Verification"}' }],
       stopReason: "end_turn",
     });
   }

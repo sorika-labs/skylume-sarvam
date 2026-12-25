@@ -106,7 +106,7 @@ export function createProcessProbe(options: CreateProcessProbeOptions = {}): Pro
       return reportFailure(error instanceof Error ? error.message : String(error));
     }
     if (outcome === PROBE_TIMED_OUT) {
-      return reportFailure(`采样超过 ${PROCESS_PROBE_SAMPLE_TIMEOUT_MS} 毫秒`);
+      return reportFailure(`Sample exceeded ${PROCESS_PROBE_SAMPLE_TIMEOUT_MS} ms`);
     }
     consecutiveFailures = 0;
     return outcome;

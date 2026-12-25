@@ -23,7 +23,7 @@ export function createCliProviderRefreshReporter(
   return {
     onBuiltinRefreshError(error: unknown) {
       stderr.write(
-        `Apricity Built-in 刷新失败: ${error instanceof Error ? error.message : "unknown error"}\n`,
+        `Apricity Built-in refresh failed: ${error instanceof Error ? error.message : "unknown error"}\n`,
       );
     },
     onBuiltinRefreshResult(event: ApricityBuiltinRefreshEvent) {
@@ -143,7 +143,7 @@ async function resolveBundledApricityBuiltinProviderConfig(input: {
   }
 
   const entrypoint = input.entrypoint?.trim();
-  if (!entrypoint) throw new Error("无法定位 CLI Apricity Built-in Provider Config：缺少入口路径");
+  if (!entrypoint) throw new Error("Unable to locate CLI Apricity Built-in Provider Config: missing entrypoint path");
   // 全局 bin 可以是软链接，随包配置必须相对真实入口定位。
   const entryDirectory = dirname(realpathSync(resolve(entrypoint)));
   const candidates = [
@@ -152,7 +152,7 @@ async function resolveBundledApricityBuiltinProviderConfig(input: {
   ];
   const candidate = candidates.find((filePath) => existsSync(filePath));
   if (candidate) return candidate;
-  throw new Error(`无法定位 CLI Apricity Built-in Provider Config：${candidates.join(", ")}`);
+  throw new Error(`Unable to locate CLI Apricity Built-in Provider Config: ${candidates.join(", ")}`);
 }
 
 function getSeaProviderConfigAssets(): SeaProviderConfigAssets | undefined {

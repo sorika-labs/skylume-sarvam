@@ -95,7 +95,7 @@ export function WorktreeBranchPicker({
         (next) => {
           if (!disposed) setRefs(next);
         },
-        (error: unknown) => logger.warn("[worktree] 读取分支候选失败", { error }),
+        (error: unknown) => logger.warn("[worktree] Failed to load branch candidates", { error }),
       );
     return () => {
       disposed = true;

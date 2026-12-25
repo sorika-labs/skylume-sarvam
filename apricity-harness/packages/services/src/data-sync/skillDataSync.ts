@@ -306,7 +306,7 @@ export function createSkillDataSyncMethods(options: {
         // 修复：还原失败时异常原来直接抛出，finally 删除临时目录，备份（原内容）随之丢失。
         // 现在保留临时目录，该项失败并在原因中写明备份位置，交给用户手动恢复。
         params.keepTempRoot();
-        logger.error(undefined, "技能覆盖失败且还原备份失败，已保留备份", {
+        logger.error(undefined, "Skill overwrite and backup restore both failed; keeping backup", {
           target: existing.directoryPath,
           backupPath,
           error: message,

@@ -341,7 +341,7 @@ export function ModelProviderSection({
       if (!providerId) {
         // 未知 ID 不能只静默忽略：pending 指令不消费的话，外部输入错误会困住导航。
         // 仅显示错误，保留当前可操作页面和持久连接，后续合法导航/手动选择可恢复。
-        logger.warn("[ModelProviderSection] 无法打开目标供应商", { providerId: target.providerId });
+        logger.warn("[ModelProviderSection] Unable to open target provider", { providerId: target.providerId });
         setInvalidProviderTarget(true);
         setTemplatePickerOpen(false);
         return true;
@@ -727,7 +727,7 @@ export function ModelProviderSection({
     // 这是首次水合校正，不是由详情 status 驱动的状态机。
     // 同一 provider/OAuth 组合只执行一次，checking 与最终状态来回切换不能重启刷新。
     void syncCodingPlanProviderOnce(selectedNavItem).catch((error) => {
-      logger.warn("[ModelProviderSection] 自动同步 Coding Plan provider 失败", {
+      logger.warn("[ModelProviderSection] Failed to auto-sync Coding Plan provider", {
         providerId: selectedNavItem.presetId,
         error,
       });
@@ -752,7 +752,7 @@ export function ModelProviderSection({
           refreshCodingPlanEntitlements();
         }
       } catch (error) {
-        logger.error("[ModelProviderSection] 保存模型供应商失败", error);
+        logger.error("[ModelProviderSection] Failed to save model provider", error);
         throw error;
       }
     },
@@ -792,7 +792,7 @@ export function ModelProviderSection({
     ) => {
       setPresetSubscriptionProviderId(presetId);
       setCodingPlanStatusSyncProviderId(presetId);
-      logger.info("[ModelProviderSection] 请求通过统一登录入口登录并连接 Coding Plan", {
+      logger.info("[ModelProviderSection] Requesting unified sign-in to connect Coding Plan", {
         presetId,
         providerId,
         providerName,
@@ -812,7 +812,7 @@ export function ModelProviderSection({
             availability = await oauthService.refreshAccountProfile();
             setAccountAvailability(availability);
           } catch (error) {
-            logger.warn("[ModelProviderSection] 补关联失败，保留当前登录", {
+            logger.warn("[ModelProviderSection] Failed to link account, keeping current sign-in", {
               name: error instanceof Error ? error.name : "unknown",
             });
           }
@@ -829,7 +829,7 @@ export function ModelProviderSection({
         const provider = availability?.loginProvider;
         requestLoginEntry(provider && isZaiOAuthProvider(provider) ? provider : undefined);
       })().catch((error) =>
-        logger.warn("[ModelProviderSection] 连接套餐失败", {
+        logger.warn("[ModelProviderSection] Failed to connect plan", {
           name: error instanceof Error ? error.name : "unknown",
         }),
       );
@@ -846,7 +846,7 @@ export function ModelProviderSection({
       setCodingPlanDisconnectProviderId(presetId);
       setCodingPlanStatusSyncProviderId(presetId);
       try {
-        logger.info("[ModelProviderSection] 请求解绑 Coding Plan provider", {
+        logger.info("[ModelProviderSection] Requesting disconnect of Coding Plan provider", {
           presetId,
           providerId,
           providerName,
@@ -874,7 +874,7 @@ export function ModelProviderSection({
         // unlink 前的 React 闭包里仍可能保留旧 Start/Coding provider key。
         // 解绑按钮只等待本地 logout 和 provider 列表刷新；权益 hook 会在新 provider 快照落地后清空旧状态。
       } catch (error) {
-        logger.error("[ModelProviderSection] 解绑 Coding Plan provider 失败", {
+        logger.error("[ModelProviderSection] Failed to disconnect Coding Plan provider", {
           presetId,
           providerId,
           providerName,
@@ -942,7 +942,7 @@ export function ModelProviderSection({
               refreshPlanSnapshots: false,
             });
           } catch (error) {
-            logger.warn("[ModelProviderSection] 重试同步 Coding Plan provider 失败", {
+            logger.warn("[ModelProviderSection] Retry sync of Coding Plan provider failed", {
               providerId: item.presetId,
               error,
             });
@@ -988,7 +988,7 @@ export function ModelProviderSection({
           // 设置落盘或后续 provider 同步失败时必须允许同项重试。
           codingPlanStatusSyncAttemptsRef.current.set(planSyncAttemptKey, "failed");
         }
-        logger.warn("[ModelProviderSection] 保存模型供应商连接方式失败", {
+        logger.warn("[ModelProviderSection] Failed to save model provider connection mode", {
           familyId: familySpec.id,
           error,
         });
@@ -1139,7 +1139,7 @@ export function ModelProviderSection({
           try {
             await oauthService.refreshAccountProfile();
           } catch (error) {
-            logger.warn("[ModelProviderSection] 补关联失败，继续刷新已有套餐", {
+            logger.warn("[ModelProviderSection] Failed to link account, continuing to refresh existing plans", {
               name: error instanceof Error ? error.name : "unknown",
             });
           }
@@ -1150,7 +1150,7 @@ export function ModelProviderSection({
           });
           await refreshCodingPlanEntitlements();
         })().catch((error) =>
-          logger.warn("[ModelProviderSection] 刷新套餐失败", {
+          logger.warn("[ModelProviderSection] Failed to refresh plans", {
             name: error instanceof Error ? error.name : "unknown",
           }),
         );
@@ -1225,7 +1225,7 @@ export function ModelProviderSection({
           onCodingPlanLogin={handleCodingPlanLogin}
           onRetryCodingPlan={() => {
             // 取 Key 失败不等于登录失效；沿用 Host 手动刷新，不清除 OAuth 或重新登录。
-            logger.info("[ModelProviderSection] 重试获取套餐状态");
+            logger.info("[ModelProviderSection] Retrying plan status fetch");
             return refresh().then(() =>
               refreshCodingPlanEntitlements({ force: true, reason: "manual" }),
             );

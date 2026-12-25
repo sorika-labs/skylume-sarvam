@@ -738,19 +738,19 @@ async function readRawApricityConfigFile(): Promise<ApricityConfigFile | null> {
     // 旧读取器把所有失败当作文件不存在，Importer 会因此永久提交空 Personal 配置。
     // 只有 ENOENT 允许初始化空配置；其余错误交给 Repository 保留磁盘并报告失败。
     if (code === "ENOENT") return null;
-    throw new Error(`旧 Provider 配置读取失败 stage=io path=${filePath} code=${code ?? "unknown"}`);
+    throw new Error(`Failed to read legacy Provider config stage=io path=${filePath} code=${code ?? "unknown"}`);
   }
   let json: unknown;
   try {
     json = JSON.parse(raw) as unknown;
   } catch {
     // JSON/Zod 原始错误可能包含 API Key 等输入值；不能写入日志或通过 cause 向外传递。
-    throw new Error(`旧 Provider 配置解析失败 stage=json path=${filePath}`);
+    throw new Error(`Failed to parse legacy Provider config stage=json path=${filePath}`);
   }
   const parsed = apricityConfigFileSchema.safeParse(json);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path.map(String).join(".").slice(0, 256) ?? "";
-    throw new Error(`旧 Provider 配置校验失败 stage=schema path=${filePath} field=${field}`);
+    throw new Error(`Failed to validate legacy Provider config stage=schema path=${filePath} field=${field}`);
   }
   return parsed.data;
 }

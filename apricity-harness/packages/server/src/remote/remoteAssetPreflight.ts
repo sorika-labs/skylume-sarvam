@@ -16,7 +16,7 @@ interface RemoteAssetPreflightLoggers {
 }
 
 const REMOTE_TAR_MISSING_ERROR =
-  "远端服务器缺少 tar，无法解压 Apricity Source Server。请安装 tar 后重试。";
+  "Remote server is missing tar and cannot extract Apricity Source Server. Please install tar and retry.";
 
 export async function detectRemoteTarTool(
   backend: IRemoteBackend,
@@ -52,7 +52,7 @@ export async function detectRemoteAssetTools(
 
   if (!download) {
     throw new Error(
-      "远端服务器缺少 curl 或 wget，无法直接下载 Apricity 远程资源。请安装 curl/wget，或切回“本地下载后上传”。",
+      "Remote server is missing curl or wget and cannot download Apricity remote assets directly. Please install curl/wget, or switch back to \"download locally and upload\".",
     );
   }
   if (!tar) {
@@ -60,7 +60,7 @@ export async function detectRemoteAssetTools(
   }
   if (!sha256) {
     throw new Error(
-      "远端服务器缺少 sha256sum、shasum 或 openssl，无法校验 Apricity 远程资源。请安装其中一个校验工具，或切回“本地下载后上传”。",
+      "Remote server is missing sha256sum, shasum, or openssl and cannot verify Apricity remote assets. Please install one of these checksum tools, or switch back to \"download locally and upload\".",
     );
   }
 

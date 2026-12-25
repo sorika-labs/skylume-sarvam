@@ -108,7 +108,7 @@ export function useMarketPluginUi(target: MarketPluginUiTarget) {
                 })
                 .then((result) => result.plugins.find((plugin) => plugin.id === pluginId))
                 .catch((error: unknown) => {
-                  logger.warn("[plugins] 查询插件生效状态失败", { pluginId, error: String(error) });
+                  logger.warn("[plugins] Failed to query plugin activation status", { pluginId, error: String(error) });
                   return undefined;
                 })
             : undefined;
@@ -124,7 +124,7 @@ export function useMarketPluginUi(target: MarketPluginUiTarget) {
           } else toast(intl.formatMessage({ id: "settings.plugins.store.ui.unavailable" }));
         }
       } catch (error) {
-        logger.warn("[plugins] 打开插件界面失败", { pluginId, error: String(error) });
+        logger.warn("[plugins] Failed to open plugin UI", { pluginId, error: String(error) });
         toast(error instanceof Error ? error.message : String(error), { variant: "warning" });
       }
     },

@@ -162,7 +162,7 @@ export function ResponsiveBrowserViewport({
       } catch {
         // capture 可能已被系统或浏览器撤销；状态已先清理，lostpointercapture 重入不会续拖。
       }
-      logger.debug("[browser-use] 结束自由尺寸拖拽", {
+      logger.debug("[browser-use] Ended free-size drag", {
         pointerId: drag.pointerId,
         reason,
       });
@@ -272,7 +272,7 @@ export function ResponsiveBrowserViewport({
     };
     const rect = canvas.getBoundingClientRect();
     updateCanvasSize({ width: rect.width, height: rect.height });
-    logger.debug("[browser-use] 重测自由尺寸 Fit 画布", {
+    logger.debug("[browser-use] Remeasuring free-size Fit canvas", {
       desktopZoomFactor,
       height: rect.height,
       width: rect.width,

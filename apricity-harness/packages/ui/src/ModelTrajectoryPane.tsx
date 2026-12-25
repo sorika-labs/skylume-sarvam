@@ -155,7 +155,7 @@ export function ModelTrajectoryPane({
         return;
       }
 
-      logger.warn("[ModelTrajectoryPane] 打开调用轨迹目录失败", {
+      logger.warn("[ModelTrajectoryPane] Failed to open model trajectory directory", {
         taskId,
         path: sourceDirectory,
         sourceFiles: sourceFiles ?? [],
@@ -163,7 +163,7 @@ export function ModelTrajectoryPane({
       });
       toast(intl.formatMessage({ id: "appHeader.openInFileManagerFailed" }));
     } catch (openError) {
-      logger.warn("[ModelTrajectoryPane] 打开调用轨迹目录失败", {
+      logger.warn("[ModelTrajectoryPane] Failed to open model trajectory directory", {
         taskId,
         path: sourceDirectory,
         sourceFiles: sourceFiles ?? [],

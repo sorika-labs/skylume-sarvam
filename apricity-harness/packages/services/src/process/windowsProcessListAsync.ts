@@ -128,7 +128,7 @@ export async function verifyWindowsProcessIdentityAsync(
           if (isHardCimUnavailable(error)) windowsCimCapability = "identity-unavailable";
           warn(
             options,
-            `Windows root 身份 PowerShell 复核失败 pid=${identity.pid}:`,
+            `Windows root identity PowerShell verification failed pid=${identity.pid}:`,
             error ?? stderr,
           );
           resolve(false);
@@ -188,13 +188,13 @@ export async function readWindowsProcessListAsync(
       (error, stdout, stderr) => {
         if (error || !stdout) {
           if (isHardCimUnavailable(error)) windowsCimCapability = "identity-unavailable";
-          warn(options, "查询 Windows runtime 进程表失败（异步）:", error ?? stderr);
+          warn(options, "Failed to query Windows runtime process table (async):", error ?? stderr);
           resolve([]);
           return;
         }
         const identities = parseWindowsProcessList(stdout);
         if (identities.length === 0)
-          warn(options, "PowerShell 未返回可解析的 Windows runtime 进程表");
+          warn(options, "PowerShell did not return a parseable Windows runtime process table");
         if (identities.length > 0) windowsCimCapability = "cim";
         resolve(identities);
       },

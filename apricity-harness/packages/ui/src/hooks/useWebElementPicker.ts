@@ -79,7 +79,7 @@ export function useWebElementPicker({
     try {
       await executeJsRef.current(buildCancelWebElementPickerScript());
     } catch (error) {
-      logger.debug("[UnifiedBrowserView] 取消网页元素选择失败", {
+      logger.debug("[UnifiedBrowserView] Failed to cancel web element picker", {
         error: error instanceof Error ? error.message : String(error),
       });
     }
@@ -89,7 +89,7 @@ export function useWebElementPicker({
     const runId = activePickerRunRef.current + 1;
     activePickerRunRef.current = runId;
     setIsPicking(true);
-    logger.info("[UnifiedBrowserView] 开始网页元素选择");
+    logger.info("[UnifiedBrowserView] Starting web element picker");
 
     try {
       const result = await executeJsRef.current(
@@ -100,12 +100,12 @@ export function useWebElementPicker({
       }
 
       if (!isWebElementPickerScriptResult(result)) {
-        logger.warn("[UnifiedBrowserView] 网页元素选择返回了无法识别的结果");
+        logger.warn("[UnifiedBrowserView] Web element picker returned an unrecognized result");
         return;
       }
 
       if (result.status === "cancelled") {
-        logger.info("[UnifiedBrowserView] 网页元素选择已取消");
+        logger.info("[UnifiedBrowserView] Web element picker canceled");
         return;
       }
 
@@ -115,17 +115,17 @@ export function useWebElementPicker({
         workspaceIdentity,
       });
       if (!payload) {
-        logger.warn("[UnifiedBrowserView] 网页元素上下文无效，已丢弃");
+        logger.warn("[UnifiedBrowserView] Invalid web element context, discarded");
         return;
       }
 
       dispatchWebElementContextAddToChat(payload);
-      logger.info("[UnifiedBrowserView] 网页元素上下文已加入聊天", {
+      logger.info("[UnifiedBrowserView] Added web element context to chat", {
         tagName: payload.tagName,
         url: sanitizeUrlForLog(payload.pageUrl),
       });
     } catch (error) {
-      logger.warn("[UnifiedBrowserView] 网页元素选择失败", {
+      logger.warn("[UnifiedBrowserView] Web element picker failed", {
         error: error instanceof Error ? error.message : String(error),
       });
       throw error;

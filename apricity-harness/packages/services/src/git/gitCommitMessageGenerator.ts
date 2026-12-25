@@ -75,7 +75,7 @@ export class GitCommitMessageGenerator {
       conversationContext: params.conversationContext,
     });
 
-    this.options.logger?.info(undefined, "开始生成 Git 提交消息", {
+    this.options.logger?.info(undefined, "Generating Git commit message", {
       workspacePath: params.workspacePath,
       workspaceIdentity: params.workspaceIdentity,
       providerId: selection.providerId,
@@ -96,7 +96,7 @@ export class GitCommitMessageGenerator {
     if (!validation.ok) {
       // 模型可能重复 prompt 或返回解释性长文本，直接塞给 UI 会让错误提示失控。
       // 这里只保留短 preview 给用户，完整模型调用细节由 agent runtime 的模型日志记录。
-      this.options.logger?.debug(undefined, "模型生成的 Git 提交消息不合规", {
+      this.options.logger?.debug(undefined, "Model-generated Git commit message does not comply with rules", {
         workspacePath: params.workspacePath,
         providerId: selection.providerId,
         model: selection.modelId,
@@ -104,7 +104,7 @@ export class GitCommitMessageGenerator {
         preview: validation.preview,
       });
       throw new GitCommitMessageGenerationError(
-        "模型没有返回可用的 Conventional Commit 提交消息。",
+        "The model did not return a usable Conventional Commit message.",
         "invalid-output",
         validation.preview,
       );
@@ -129,7 +129,7 @@ export class GitCommitMessageGenerator {
     const providerId = currentModel?.providerId?.trim();
     const options = currentModel?.options;
     if (!providerId || !modelId) {
-      throw new GitCommitMessageGenerationError("未读取到当前模型。", "model-unavailable");
+      throw new GitCommitMessageGenerationError("Current model could not be resolved.", "model-unavailable");
     }
     return {
       providerId,
@@ -164,7 +164,7 @@ export class GitCommitMessageGenerator {
         throw error;
       }
       throw new GitCommitMessageGenerationError(
-        "模型请求失败。",
+        "Model request failed.",
         "request-failed",
         error instanceof Error ? error.message : String(error),
       );
@@ -350,7 +350,7 @@ function stripGeneratedCommitMessageDecorations(value: string): string {
 
 function normalizeModelText(value: unknown): string {
   if (typeof value !== "string" || !value.trim()) {
-    throw new Error("模型响应缺少文本内容。");
+    throw new Error("Model response is missing text content.");
   }
   return value.trim();
 }

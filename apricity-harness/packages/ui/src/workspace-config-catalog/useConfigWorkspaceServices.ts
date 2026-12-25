@@ -46,7 +46,7 @@ export function useConfigWorkspaceServicesResolution(
           if (current) setBinding({ services: sourceServices, workspaceKey });
         },
         (error) => {
-          if (current) logger.error("[workspace-config-catalog] 绑定配置目录身份失败", error);
+          if (current) logger.error("[workspace-config-catalog] Failed to bind config directory identity", error);
         },
       );
     return () => {
@@ -57,7 +57,7 @@ export function useConfigWorkspaceServicesResolution(
     if (workspace.rpcReady || !sourceId || !platform?.requestSourceSettingsAttachment) return;
     void ensureSourceSettingsServices(sourceId, platform.requestSourceSettingsAttachment).catch(
       (error) => {
-        logger.error("[workspace-config-catalog] 请求远端配置 attachment 失败", error);
+        logger.error("[workspace-config-catalog] Failed to request remote config attachment", error);
       },
     );
   }, [workspace.rpcReady, sourceId, platform]);

@@ -179,11 +179,11 @@ function readPresentation(row: TaskIndexRow): ApricityTaskMeta {
     }
     logger.warn(
       undefined,
-      `读取 task index meta_json 非法 taskId=${row.task_id}`,
+      `Invalid task index meta_json taskId=${row.task_id}`,
       parsed.error.flatten(),
     );
   } catch (error) {
-    logger.warn(undefined, `读取 task index meta_json 失败 taskId=${row.task_id}`, error);
+    logger.warn(undefined, `Failed to read task index meta_json taskId=${row.task_id}`, error);
   }
 
   return {
@@ -605,7 +605,7 @@ export class TaskIndexRepo {
       }
       db.exec("COMMIT");
       if (migrated > 0) {
-        logger.info(undefined, `已迁移 legacy ACP task_id 到 Apricity session id 数量=${migrated}`);
+        logger.info(undefined, `Migrated legacy ACP task_id entries to Apricity session IDs count=${migrated}`);
       }
     } catch (error) {
       db.exec("ROLLBACK");
@@ -708,7 +708,7 @@ export class TaskIndexRepo {
 
   private getDatabase(): DatabaseSyncInstance {
     if (!this.db) {
-      throw new Error("task index sqlite 尚未初始化");
+      throw new Error("task index sqlite is not initialized");
     }
     return this.db;
   }
@@ -903,7 +903,7 @@ export class TaskIndexRepo {
 
       const persisted = this.getTaskRow(record.meta);
       if (!persisted) {
-        throw new Error(`task index 写入后缺少 task: ${record.meta.taskId}`);
+        throw new Error(`task index is missing task after write: ${record.meta.taskId}`);
       }
       this.admitTaskGroup(rowToMeta(persisted), persisted.archived === 1, persisted.deleted === 1);
       if (ownTransaction) database.exec("COMMIT");
@@ -1073,7 +1073,7 @@ export class TaskIndexRepo {
           .run(workspaceKey(params), params.taskId, params.expectedUnreadAt);
         const row = this.getTaskRow(params);
         if (!row || row.deleted === 1)
-          throw new Error(`task index 中不存在 task: ${params.taskId}`);
+          throw new Error(`Task does not exist in task index: ${params.taskId}`);
         db.exec("COMMIT");
         return { meta: rowToMeta(row), cleared: Number(updated.changes) > 0 };
       } catch (error) {
@@ -1135,7 +1135,7 @@ export class TaskIndexRepo {
       try {
         const row = this.getTaskRow(params);
         if (!row || row.deleted === 1)
-          throw new Error(`task index 中不存在 task: ${params.taskId}`);
+          throw new Error(`Task does not exist in task index: ${params.taskId}`);
         const hasUnread = "unreadAt" in params.patch;
         // marker 的 watermark 在清除后仍保留；旧手机 CAS 不能清除同毫秒内的新未读。
         const unread =

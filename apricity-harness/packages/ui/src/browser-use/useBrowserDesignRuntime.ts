@@ -83,7 +83,7 @@ export function useBrowserDesignRuntime({
       );
       return reply.ok ? reply.result : null;
     } catch (error) {
-      logger.debug("[BrowserDesign] 设计运行时命令失败", {
+      logger.debug("[BrowserDesign] Design runtime command failed", {
         command: command.type,
         error: error instanceof Error ? error.message : String(error),
       });
@@ -133,7 +133,7 @@ export function useBrowserDesignRuntime({
         })
         .catch((error: unknown) => {
           // dom-ready 之前 guest 还不能执行脚本；等下一次 dom-ready 再装。
-          logger.debug("[BrowserDesign] 设计运行时注入失败", {
+          logger.debug("[BrowserDesign] Design runtime injection failed", {
             error: error instanceof Error ? error.message : String(error),
           });
         });

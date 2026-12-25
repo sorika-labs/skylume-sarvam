@@ -44,7 +44,7 @@ export function useBotGroupTask(
           setProvider(configured && isFeishuBotProvider(configured) ? configured : undefined);
         }
       } catch (error) {
-        if (!disposed) logger.warn("读取群任务同步状态失败", { error: String(error) });
+        if (!disposed) logger.warn("Failed to load group task sync status", { error: String(error) });
       }
     };
     setContext(null);
@@ -84,7 +84,7 @@ export function useBotGroupTask(
             : current,
         );
       } catch (error) {
-        logger.warn("重发群结果失败", { error: String(error) });
+        logger.warn("Failed to resend group result", { error: String(error) });
       } finally {
         setBusyId(null);
       }
@@ -118,7 +118,7 @@ export function useBotGroupTask(
             : current,
         );
       } catch (error) {
-        logger.warn("核对群结果失败", { error: String(error) });
+        logger.warn("Failed to verify group result", { error: String(error) });
       } finally {
         setBusyId(null);
       }
@@ -140,7 +140,7 @@ export function useBotGroupTask(
           messageId,
         });
       } catch (error) {
-        logger.warn("重试话题材料失败", { error: String(error) });
+        logger.warn("Failed to retry thread material", { error: String(error) });
       } finally {
         setBusyId(null);
       }

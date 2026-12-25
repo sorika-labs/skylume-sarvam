@@ -251,7 +251,7 @@ export function TaskSearchDialog({
 
     const snippetCount = visibleResults.filter((result) => result.searchSnippet?.trim()).length;
     logger.info(
-      `[TaskSearchDialog] 搜索结果 query=${JSON.stringify(trimmedQuery)} items=${visibleResults.length} snippets=${snippetCount} firstSnippet=${JSON.stringify(visibleResults[0]?.searchSnippet?.slice(0, 80) ?? "")}`,
+      `[TaskSearchDialog] Search results query=${JSON.stringify(trimmedQuery)} items=${visibleResults.length} snippets=${snippetCount} firstSnippet=${JSON.stringify(visibleResults[0]?.searchSnippet?.slice(0, 80) ?? "")}`,
     );
   }, [open, trimmedQuery, visibleResults]);
 

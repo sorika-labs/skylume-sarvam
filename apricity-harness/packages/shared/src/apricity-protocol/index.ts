@@ -2616,7 +2616,7 @@ export const apricityWorkspaceGenerateTextParamsSchema = z
   })
   .strict()
   .refine((value) => value.prompt !== undefined || value.messages !== undefined, {
-    message: "prompt 或 messages 至少需要提供一个",
+    message: "At least one of prompt or messages must be provided",
   });
 export const apricityWorkspaceGenerateTextResultSchema = z
   .object({

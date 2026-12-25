@@ -995,7 +995,7 @@ export function PreviewPane({
           return;
         }
 
-        logger.error(`[PreviewPane] 读取文件失败 path=${fileSource.path}:`, readError);
+        logger.error(`[PreviewPane] Failed to read file path=${fileSource.path}:`, readError);
         setError(
           isPreviewPaneMissingFileError(readError)
             ? intl.formatMessage({ id: "codeViewer.fileMissing" })
@@ -1044,7 +1044,7 @@ export function PreviewPane({
           return;
         }
 
-        logger.error(`[PreviewPane] 读取图片预览失败 path=${imageSource.path}:`, previewError);
+        logger.error(`[PreviewPane] Failed to load image preview path=${imageSource.path}:`, previewError);
         setError(
           isPreviewPaneMissingFileError(previewError)
             ? intl.formatMessage({ id: "codeViewer.fileMissing" })
@@ -1128,7 +1128,7 @@ export function PreviewPane({
       })
       .catch((previewError: unknown) => {
         if (disposed || generation !== mediaPreviewGenerationRef.current) return;
-        logger.error("[PreviewPane] 读取媒体预览失败", {
+        logger.error("[PreviewPane] Failed to load media preview", {
           path: mediaSource.path,
           error: previewError instanceof Error ? previewError.message : String(previewError),
         });
@@ -1299,7 +1299,7 @@ export function PreviewPane({
           return;
         }
 
-        logger.error(`[PreviewPane] 读取 PDF 预览失败 path=${path}:`, previewError);
+        logger.error(`[PreviewPane] Failed to load PDF preview path=${path}:`, previewError);
         setError(
           isPreviewPaneMissingFileError(previewError)
             ? intl.formatMessage({ id: "codeViewer.fileMissing" })
@@ -1346,7 +1346,7 @@ export function PreviewPane({
           return;
         }
 
-        logger.error("[PreviewPane] 读取 Office 文件预览失败", {
+        logger.error("[PreviewPane] Failed to load Office file preview", {
           path: source.path,
           error: previewError instanceof Error ? previewError.message : String(previewError),
         });
@@ -1474,14 +1474,14 @@ export function PreviewPane({
         }
 
         if (isPptxPreviewIncompleteFileError(previewError)) {
-          logger.warn("[PreviewPane] PPTX 文件读取不完整，已阻止解析残缺数据", {
+          logger.warn("[PreviewPane] Incomplete PPTX file read, aborting parse of truncated data", {
             path,
             expectedBytes: previewError.expectedBytes,
             actualBytes: previewError.actualBytes,
             observedFileSize: previewError.observedFileSize,
           });
         } else {
-          logger.error(`[PreviewPane] 读取 PPTX 预览失败 path=${path}:`, previewError);
+          logger.error(`[PreviewPane] Failed to load PPTX preview path=${path}:`, previewError);
         }
         // 旧 Host 的 8MB base64 通道会把绝对路径拼进英文超限错误；原样展示既误导
         // 用户又泄漏远端目录。这里保留真实的 8MB 兼容边界，并对其它错误只展示文件名。

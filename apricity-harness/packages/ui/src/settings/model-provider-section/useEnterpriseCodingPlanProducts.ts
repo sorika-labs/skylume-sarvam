@@ -208,7 +208,7 @@ export function useEnterpriseCodingPlanProducts({
             error: message,
           }));
           if (!isRemoteWorkspaceDisconnectedError(pricingError)) {
-            logger.warn("[useEnterpriseCodingPlanProducts] 读取企业实时定价失败", {
+            logger.warn("[useEnterpriseCodingPlanProducts] Failed to load enterprise live pricing", {
               authenticated,
               error: message,
             });
@@ -232,7 +232,7 @@ export function useEnterpriseCodingPlanProducts({
           staticResult.status === "rejected" &&
           !isRemoteWorkspaceDisconnectedError(staticResult.reason)
         ) {
-          logger.warn("[useEnterpriseCodingPlanProducts] 读取团队静态配置失败，回退实时 pricing", {
+          logger.warn("[useEnterpriseCodingPlanProducts] Failed to load team static config, falling back to live pricing", {
             authenticated,
             error: normalizeErrorMessage(staticResult.reason),
           });
@@ -242,7 +242,7 @@ export function useEnterpriseCodingPlanProducts({
         // 远端 workspace 壳层会早于 attachment 绑定短暂渲染；此时断连代理报错是
         // 可预期的初始化等待态，不应伪装成 pricing 故障。真实 RPC 错误仍保留 warn。
         if (!isRemoteWorkspaceDisconnectedError(error)) {
-          logger.warn("[useEnterpriseCodingPlanProducts] 读取企业 Coding Plan 套餐失败", {
+          logger.warn("[useEnterpriseCodingPlanProducts] Failed to load enterprise Coding Plan plans", {
             authenticated,
             error: message,
           });

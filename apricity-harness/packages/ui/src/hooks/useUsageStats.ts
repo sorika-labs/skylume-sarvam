@@ -140,7 +140,7 @@ export function useUsageStats(
         return;
       }
       const message = getErrorMessage(error);
-      logger.warn("[useUsageStats] 读取 usage 统计失败", {
+      logger.warn("[useUsageStats] Failed to load usage stats", {
         dataSource,
         range,
         preferredProviderId,
@@ -220,7 +220,7 @@ export function useAppUsageStats(range: AppUsageRange) {
         return;
       }
       const message = getErrorMessage(error);
-      logger.warn("[useAppUsageStats] 读取本地使用统计失败", {
+      logger.warn("[useAppUsageStats] Failed to load local usage stats", {
         range,
         timeZone,
         error: message,
@@ -355,7 +355,7 @@ export function useCodingPlanUsageStats(
           return;
         }
         const message = getErrorMessage(error);
-        logger.warn("[useCodingPlanUsageStats] 读取 Coding Plan 使用统计失败", {
+        logger.warn("[useCodingPlanUsageStats] Failed to load Coding Plan usage stats", {
           range,
           preferredProviderId,
           timeZone,

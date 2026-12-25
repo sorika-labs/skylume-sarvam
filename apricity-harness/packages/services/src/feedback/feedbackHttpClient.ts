@@ -345,7 +345,7 @@ export class FeedbackHttpClient {
     };
     const startedAt = Date.now();
     let requestAttemptCount = 1;
-    this.logger.info(undefined, "反馈 HTTP 请求开始", logContext);
+    this.logger.info(undefined, "Feedback HTTP request started", logContext);
     let response: Response;
     try {
       response = await requestWithHandshakeRetry(
@@ -356,7 +356,7 @@ export class FeedbackHttpClient {
           }),
         ({ attempt, error, nextAttempt }) => {
           requestAttemptCount = nextAttempt;
-          this.logger.warn(undefined, "反馈 HTTP 建连失败，准备重试", {
+          this.logger.warn(undefined, "Feedback HTTP connection failed; preparing retry", {
             ...logContext,
             attempt,
             nextAttempt,
@@ -367,7 +367,7 @@ export class FeedbackHttpClient {
         },
       );
     } catch (error) {
-      this.logger.warn(undefined, "反馈 HTTP 请求网络失败", {
+      this.logger.warn(undefined, "Feedback HTTP network request failed", {
         ...logContext,
         durationMs: Date.now() - startedAt,
         attemptCount: requestAttemptCount,
@@ -379,7 +379,7 @@ export class FeedbackHttpClient {
     const durationMs = Date.now() - startedAt;
     if (!response.ok) {
       const message = await readResponseError(response);
-      this.logger.warn(undefined, "反馈 HTTP 请求失败", {
+      this.logger.warn(undefined, "Feedback HTTP request failed", {
         ...logContext,
         durationMs,
         status: response.status,
@@ -389,7 +389,7 @@ export class FeedbackHttpClient {
       throw new Error(message);
     }
     if (response.status === 204) {
-      this.logger.info(undefined, "反馈 HTTP 请求成功", {
+      this.logger.info(undefined, "Feedback HTTP request succeeded", {
         ...logContext,
         durationMs,
         status: response.status,
@@ -400,7 +400,7 @@ export class FeedbackHttpClient {
     try {
       responseJson = await response.json();
     } catch (error) {
-      this.logger.warn(undefined, "反馈 HTTP 响应解析失败", {
+      this.logger.warn(undefined, "Failed to parse feedback HTTP response", {
         ...logContext,
         durationMs,
         status: response.status,
@@ -410,7 +410,7 @@ export class FeedbackHttpClient {
     }
     try {
       const result = unwrapFeedbackResponse<T>(responseJson);
-      this.logger.info(undefined, "反馈 HTTP 请求成功", {
+      this.logger.info(undefined, "Feedback HTTP request succeeded", {
         ...logContext,
         durationMs,
         status: response.status,
@@ -418,7 +418,7 @@ export class FeedbackHttpClient {
       });
       return result;
     } catch (error) {
-      this.logger.warn(undefined, "反馈 HTTP 请求业务失败", {
+      this.logger.warn(undefined, "Feedback HTTP request returned business error", {
         ...logContext,
         durationMs,
         status: response.status,
@@ -729,7 +729,7 @@ function buildDetailEvents(createdAt: string, comments: FeedbackComment[]): Feed
     {
       id: 1,
       type: "created",
-      summary: "已提交",
+      summary: "Submitted",
       created_at: createdAt,
     },
   ];
@@ -737,7 +737,7 @@ function buildDetailEvents(createdAt: string, comments: FeedbackComment[]): Feed
     events.push({
       id: index + 2,
       type: comment.is_staff ? "staff_replied" : "user_replied",
-      summary: comment.is_staff ? "客服已回复" : "用户补充了反馈",
+      summary: comment.is_staff ? "Support replied" : "User added feedback",
       payload: { comment_id: comment.id },
       created_at: comment.created_at,
     });

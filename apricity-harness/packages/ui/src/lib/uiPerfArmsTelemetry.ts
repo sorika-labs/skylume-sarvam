@@ -69,10 +69,10 @@ function emit(payload: ArmsCustomEventPayload): void {
   };
   try {
     void Promise.resolve(armsReporter.reportArmsCustomEvent(sanitized)).catch((error) => {
-      logger.warn("[ui-perf] ARMS 上报失败", { name: payload.name, error });
+      logger.warn("[ui-perf] ARMS report failed", { name: payload.name, error });
     });
   } catch (error) {
-    logger.warn("[ui-perf] ARMS 上报异常", { name: payload.name, error });
+    logger.warn("[ui-perf] ARMS report threw an error", { name: payload.name, error });
   }
 }
 
@@ -114,14 +114,14 @@ export function reportUiLaunchToInput(timings: LaunchToInputTimings): void {
   };
   // 哨兵:异常总时长(时钟跳变/进程挂起)整批丢弃。
   if (total < 0 || total > LAUNCH_TO_INPUT_SANITY_MAX_MS) {
-    logger.warn("[ui-perf] launch_to_input 总时长异常,丢弃", { total });
+    logger.warn("[ui-perf] Abnormal launch_to_input total duration, discarding", { total });
     return;
   }
   // 任一段为负(主进程 T0–T3 与渲染进程 T4–T6 间跨进程时钟偏移)则整批丢弃,
   // 否则 sum(6 段) != total,破坏看板依赖的恒等式。与总时长哨兵保持全有或全无。
   const negativeStage = Object.entries(stageMs).find(([, ms]) => ms < 0);
   if (negativeStage) {
-    logger.warn("[ui-perf] launch_to_input 某段为负(跨进程时钟偏移/回拨),整批丢弃", {
+    logger.warn("[ui-perf] Negative launch_to_input segment (cross-process clock skew/rollback), discarding batch", {
       stage: negativeStage[0],
       ms: negativeStage[1],
     });

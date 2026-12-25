@@ -71,7 +71,7 @@ export async function checkWorktreeRemoval(
   try {
     cli = await ports.runtime.releaseSessionsUnder(target.worktreeRoot);
   } catch (error) {
-    log.warn(undefined, "删除 worktree 前卸载会话失败，保留 worktree", {
+    log.warn(undefined, "Failed to unload session before deleting worktree; keeping worktree", {
       worktreeRoot: target.worktreeRoot,
       error: String(error),
     });

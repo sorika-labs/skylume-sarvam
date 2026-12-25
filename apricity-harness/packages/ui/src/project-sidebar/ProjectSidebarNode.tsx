@@ -22,7 +22,7 @@ import { useApricityStoreWithDefault } from "@/store/StoreProvider.js";
 
 export function runProjectAction(body: () => Promise<void>) {
   void body().catch((cause) => {
-    logger.error("[project-sidebar] 操作失败", cause);
+    logger.error("[project-sidebar] Action failed", cause);
     toast(String(cause));
   });
 }

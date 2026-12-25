@@ -182,7 +182,7 @@ function resolveBrowserNoticeStorage(): GlobalNoticeStorage {
     const storage = window.localStorage;
     if (storage) return storage;
   } catch (error) {
-    logger.warn("[global-notice] localStorage 不可用，改用内存存储", {
+    logger.warn("[global-notice] localStorage unavailable, falling back to in-memory storage", {
       error: describeError(error),
     });
   }
@@ -195,7 +195,7 @@ export const browserGlobalNoticeStore =
     : createGlobalNoticeStore({
         storage: resolveBrowserNoticeStorage(),
         onPersistError: (error) =>
-          logger.warn("[global-notice] 通知持久化失败，仅保留内存态", {
+          logger.warn("[global-notice] Failed to persist notices, keeping in memory only", {
             error: describeError(error),
           }),
       });

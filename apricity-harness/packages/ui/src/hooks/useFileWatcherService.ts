@@ -61,7 +61,7 @@ export function useWatchedReaddir(path: string) {
 
         // 订阅变更事件，收到时自动刷新目录列表
         const sub = fileWatcherService.onDynamicChange(id)(() => {
-          logger.info(`[FileWatcher] 目录变更，自动刷新 path=${path}`);
+          logger.info(`[FileWatcher] Directory changed, refreshing path=${path}`);
           refreshRef.current();
         });
         disposables.push(sub);
@@ -69,7 +69,7 @@ export function useWatchedReaddir(path: string) {
       .catch((err) => {
         // watch 失败不影响基础功能（readdir 仍可用），仅记录日志
         if (!cancelled) {
-          logger.warn(`[FileWatcher] 监视目录失败 path=${path}:`, err);
+          logger.warn(`[FileWatcher] Failed to watch directory path=${path}:`, err);
         }
       });
 

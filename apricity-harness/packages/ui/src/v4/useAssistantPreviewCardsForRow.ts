@@ -137,7 +137,7 @@ export function useAssistantPreviewCardsForAssistantTextRow({
           );
           return;
         }
-        logger.warn("[AssistantPreviewCards] 读取本轮文件变更失败，已抑制 Markdown/HTML 卡片", {
+        logger.warn("[AssistantPreviewCards] Failed to load turn file changes, suppressing Markdown/HTML cards", {
           error: error instanceof Error ? error.message : String(error),
           rowId: target.rowId,
         });

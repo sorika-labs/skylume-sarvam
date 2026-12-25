@@ -26,7 +26,7 @@ export function useBotGroupMemberNames(context: BotContextState | null) {
       } catch (error) {
         if (!disposed) {
           setResolved(null);
-          logger.debug("读取群成员姓名失败", { error: String(error) });
+          logger.debug("Failed to load group member names", { error: String(error) });
         }
       } finally {
         loading = false;

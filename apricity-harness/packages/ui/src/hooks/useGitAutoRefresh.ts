@@ -113,7 +113,7 @@ export function useGitAutoRefresh({
       }
       debounceTimerRef.current = setTimeout(() => {
         debounceTimerRef.current = null;
-        logger.debug("[GitAutoRefresh] Git 状态变更，刷新仓库状态", {
+        logger.debug("[GitAutoRefresh] Git state changed, refreshing repository status", {
           workspacePath,
           path,
         });
@@ -148,7 +148,7 @@ export function useGitAutoRefresh({
             return;
           }
           // Git 实时刷新只是加速 UI 状态同步；监听失败时保留原有手动刷新和操作后刷新链路。
-          logger.warn("[GitAutoRefresh] 监听 Git 工作区失败", {
+          logger.warn("[GitAutoRefresh] Failed to watch Git workspace", {
             workspacePath,
             path: watchPath.path,
             recursive: watchPath.recursive,
@@ -166,7 +166,7 @@ export function useGitAutoRefresh({
       for (const registration of registrations) {
         registration.subscription.dispose();
         void registration.unwatch().catch((error) => {
-          logger.warn("[GitAutoRefresh] 停止监听 Git 工作区失败", {
+          logger.warn("[GitAutoRefresh] Failed to stop watching Git workspace", {
             workspacePath,
             error: error instanceof Error ? error.message : String(error),
           });

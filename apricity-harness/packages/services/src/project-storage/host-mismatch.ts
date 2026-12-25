@@ -27,7 +27,7 @@ export function hostMismatch(
   },
 ): Error {
   const code = HOST_MISMATCH_CODES[branch];
-  log.warn(undefined, "会话归属不符，拒绝解析会话目录", {
+  log.warn(undefined, "Session ownership mismatch; refusing to resolve session directory", {
     event: "project_storage.host_mismatch",
     branch,
     code,

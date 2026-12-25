@@ -107,11 +107,11 @@ export function resolveTurnModelAdmissionMessage(
   }
   // Bug 根因：准入曾强制要求退回目标存在，即使 Highspeed 执行模型仍可用也拒绝编辑；
   // 正确门禁是至少保留一条可创建路径，只有执行模型和退回目标都缺失时才拒绝。
-  const requestedLabel = selection ? `${selection.providerId}/${selection.modelId}` : "未声明";
+  const requestedLabel = selection ? `${selection.providerId}/${selection.modelId}` : "(unspecified)";
   const fallbackLabel = fallbackTarget
     ? `${fallbackTarget.providerId}/${fallbackTarget.modelId}`
-    : "未声明";
-  return `Provider Registry 中不存在执行 Model (${requestedLabel}) 或退回目标 Model (${fallbackLabel})`;
+    : "(unspecified)";
+  return `Neither requested Model (${requestedLabel}) nor fallback Model (${fallbackLabel}) exists in Provider Registry`;
 }
 
 export interface StartPromptTurnParamsBase {

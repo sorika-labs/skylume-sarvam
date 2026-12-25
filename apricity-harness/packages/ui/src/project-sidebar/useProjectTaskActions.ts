@@ -36,7 +36,7 @@ export function useProjectTaskActions(task: ProjectTask, refresh: () => Promise<
   );
   const report = useCallback(
     (kind: string, error: unknown) => {
-      logger.error("[project-sidebar] 任务操作失败", { ...target, kind, error });
+      logger.error("[project-sidebar] Task action failed", { ...target, kind, error });
       toast(intl.formatMessage({ id: `taskList.${kind}Failed` }));
     },
     [intl, target],

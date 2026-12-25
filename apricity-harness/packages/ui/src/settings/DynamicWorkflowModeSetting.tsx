@@ -84,7 +84,7 @@ export function DynamicWorkflowModeSetting() {
       await update(buildDynamicWorkflowModePatch(next, view.offeredMode));
     } catch (error) {
       setPending(null);
-      logger.warn("[settings] 保存动态工作流模式失败", { error: String(error) });
+      logger.warn("[settings] Failed to save dynamic workflow mode", { error: String(error) });
       toast(intl.formatMessage({ id: "settings.dynamicWorkflow.saveError" }));
     }
   };

@@ -163,7 +163,7 @@ export function ProjectComposerMenu({
   useEffect(() => {
     if (returnFocus) {
       trigger.current?.focus();
-      logger.debug("[ProjectComposerMenu] 返回聊天焦点", {
+      logger.debug("[ProjectComposerMenu] Returning focus to chat", {
         restored: document.activeElement === trigger.current,
         inert: Boolean(trigger.current?.closest("[inert]")),
       });
@@ -419,7 +419,7 @@ export function ProjectComposerMenu({
                       checked={currentProject === project}
                       disabled={disabled}
                       onSelect={() => {
-                        logger.info("[ProjectComposerMenu] 选择项目", {
+                        logger.info("[ProjectComposerMenu] Selected project", {
                           projectId: project.id,
                           hostId: project.hostId,
                         });

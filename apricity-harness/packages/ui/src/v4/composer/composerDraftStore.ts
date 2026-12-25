@@ -195,7 +195,7 @@ const warnedStorageKeys = new Set<string>();
 function warnStorageFailure(key: string, error: unknown) {
   if (warnedStorageKeys.has(key)) return;
   warnedStorageKeys.add(key);
-  logger.warn("[v4-composer-draft] 草稿持久化访问失败", {
+  logger.warn("[v4-composer-draft] Failed to access persisted draft storage", {
     error: error instanceof Error ? error.message : String(error),
     key,
   });

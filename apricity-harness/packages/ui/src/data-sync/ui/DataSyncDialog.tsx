@@ -199,7 +199,7 @@ export function DataSyncDialog(props: DataSyncDialogProps) {
     (view) => view.push === "done" || view.push === "failed",
   );
   const changeMinimized = (next: boolean) => {
-    logger.info("[DataSync] 切换最小化状态", {
+    logger.info("[DataSync] Toggled minimized state", {
       sourceServerId: props.device.sourceServerId,
       minimized: next,
       pushing: state.pushing,

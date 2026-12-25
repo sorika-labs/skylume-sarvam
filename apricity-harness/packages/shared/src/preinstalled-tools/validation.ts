@@ -23,13 +23,13 @@ export function validatePreinstalledEntries(
   const names = new Set<string>();
   for (const [index, entry] of resource.entries.entries()) {
     if (names.has(entry.name.toLowerCase()))
-      context.addIssue({ code: "custom", path: ["entries", index, "name"], message: "入口名重复" });
+      context.addIssue({ code: "custom", path: ["entries", index, "name"], message: "Duplicate entry name" });
     names.add(entry.name.toLowerCase());
     if (!resource.requiredFiles.includes(entry.target))
       context.addIssue({
         code: "custom",
         path: ["requiredFiles"],
-        message: "必需文件必须包含全部入口目标",
+        message: "Required files must include all entry targets",
       });
   }
   for (const [index, check] of (resource.runtimeChecks ?? []).entries())
@@ -37,7 +37,7 @@ export function validatePreinstalledEntries(
       context.addIssue({
         code: "custom",
         path: ["runtimeChecks", index, "entry"],
-        message: "运行检查必须引用本资源入口",
+        message: "Health check must reference an entry of this resource",
       });
 }
 export function validatePreinstalledCatalog(
@@ -55,24 +55,24 @@ export function validatePreinstalledCatalog(
   const entryOwners = new Map<string, string>();
   for (const [index, tool] of catalog.entries()) {
     if (tools.has(tool.toolId))
-      context.addIssue({ code: "custom", path: [index, "toolId"], message: "工具身份重复" });
+      context.addIssue({ code: "custom", path: [index, "toolId"], message: "Duplicate toolId" });
     tools.add(tool.toolId);
     const platforms = new Set<string>();
     for (const [resourceIndex, resource] of tool.resources.entries()) {
       const path = [index, "resources", resourceIndex];
       if (resource.toolId !== tool.toolId)
-        context.addIssue({ code: "custom", path, message: "资源必须属于当前工具" });
+        context.addIssue({ code: "custom", path, message: "Resource must belong to the current tool" });
       for (const target of resource.platforms) {
         const key = `${target.platform}-${target.arch}`;
         if (platforms.has(key))
-          context.addIssue({ code: "custom", path, message: "同一平台只能有一个资源" });
+          context.addIssue({ code: "custom", path, message: "Only one resource is allowed per platform" });
         platforms.add(key);
       }
       for (const entry of resource.entries) {
         const name = entry.name.toLowerCase();
         const owner = entryOwners.get(name);
         if (owner && owner !== tool.toolId)
-          context.addIssue({ code: "custom", path, message: "不同工具不能共用入口名" });
+          context.addIssue({ code: "custom", path, message: "Different tools cannot share an entry name" });
         entryOwners.set(name, tool.toolId);
       }
     }

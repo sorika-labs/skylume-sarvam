@@ -366,7 +366,7 @@ function resolveBundledWorkspaceApricityAgentCommand(
       : distEntrypoint;
     // 此同步 command resolver 沿用既有 existsSync 契约；显式试验不能静默回退成 JS。
     if (useBytecode && !existsSync(entrypoint)) {
-      throw new Error("桌面 Agent 字节码入口缺失，请运行 pnpm build:desktop-agent:bytecode");
+      throw new Error("Desktop Agent bytecode entry is missing; run pnpm build:desktop-agent:bytecode");
     }
     return {
       command: process.execPath,

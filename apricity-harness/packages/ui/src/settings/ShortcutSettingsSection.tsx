@@ -92,7 +92,7 @@ export function ShortcutSettingsSection({ isDesktop = false }: { isDesktop?: boo
       try {
         await update({ shortcutBindings: next });
       } catch (error) {
-        logger.error("[shortcuts] 保存快捷键绑定失败", { error: String(error) });
+        logger.error("[shortcuts] Failed to save shortcut bindings", { error: String(error) });
         setSaveFailed(true);
       } finally {
         savingRef.current = false;

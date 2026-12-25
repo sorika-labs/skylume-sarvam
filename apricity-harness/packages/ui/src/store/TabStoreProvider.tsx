@@ -54,7 +54,7 @@ export function TabStoreProvider({ children }: { children: ReactNode }) {
 export function useTabStore<T>(selector: (state: TabStoreState) => T): T {
   const store = useContext(TabStoreContext);
   if (!store) {
-    throw new Error("useTabStore 必须在 TabStoreProvider 内使用");
+    throw new Error("useTabStore must be used within TabStoreProvider");
   }
   return useStore(store, selector);
 }
@@ -71,7 +71,7 @@ export function useOptionalTabStore<T>(selector: (state: TabStoreState) => T): T
 export function useTabStoreApi(): TabStore {
   const store = useContext(TabStoreContext);
   if (!store) {
-    throw new Error("useTabStoreApi 必须在 TabStoreProvider 内使用");
+    throw new Error("useTabStoreApi must be used within TabStoreProvider");
   }
   return store;
 }

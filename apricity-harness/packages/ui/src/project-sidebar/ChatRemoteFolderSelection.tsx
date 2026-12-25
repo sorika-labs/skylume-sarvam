@@ -150,7 +150,7 @@ export function ChatRemoteFolderSelection({
       await enterProject(project);
     } catch (cause) {
       if (current()) {
-        logger.warn("[ChatRemoteFolderSelection] 所选项目准备失败", {
+        logger.warn("[ChatRemoteFolderSelection] Failed to prepare selected project", {
           hostId,
           projectId: project.id,
           cause,
@@ -187,7 +187,7 @@ export function ChatRemoteFolderSelection({
         setError(intl.formatMessage({ id: "project.legacyUpgradeRequired" }));
     } catch (cause) {
       if (current()) {
-        logger.warn("[ChatRemoteFolderSelection] 目录或项目准备失败", { hostId, cause });
+        logger.warn("[ChatRemoteFolderSelection] Failed to prepare directory or project", { hostId, cause });
         setError(formatProjectError(cause, intl.formatMessage));
       }
     } finally {

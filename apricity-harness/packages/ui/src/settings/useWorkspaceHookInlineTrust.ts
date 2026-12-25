@@ -145,7 +145,7 @@ export function useWorkspaceHookInlineTrust(input: {
           authorityKey: input.authorityKey,
         });
       } catch (cause) {
-        logger.error("[workspace-hook-trust] 行内信任命令失败", { cause });
+        logger.error("[workspace-hook-trust] Inline trust command failed", { cause });
         toast(cause instanceof Error ? cause.message : String(cause));
       } finally {
         setTrustingHookId(null);

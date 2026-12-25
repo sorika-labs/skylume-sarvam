@@ -77,10 +77,10 @@ const BUILTIN_IGNORE_LINES = [
 ];
 
 const TEMPLATE_HEADER = [
-  "# Apricity 工作区文件搜索忽略规则（.apricityignore）",
-  "# 语法与 .gitignore 一致，只影响 Apricity 的 @ 文件候选 / Command Center / 文件树搜索，",
-  "# 不影响文件树浏览、上传或 Agent 文件访问。",
-  "# 修改 .gitignore 不会自动同步到本文件；可在设置页「从 .gitignore 同步」。",
+  "# Apricity workspace file search ignore rules (.apricityignore)",
+  "# Syntax matches .gitignore. Only affects Apricity @ file suggestions, Command Center, and file tree search.",
+  "# Does not affect file tree browsing, uploads, or Agent file access.",
+  "# Changes to .gitignore do not auto-sync here; use \"Sync from .gitignore\" in Settings.",
   "",
 ];
 
@@ -91,11 +91,11 @@ const TEMPLATE_HEADER = [
  * DEFAULTS 标记之下的自定义规则区，任何按钮都不会改动。
  */
 export const WORKSPACE_FILE_SEARCH_IGNORE_SYNC_MARKER =
-  "# ===== ↑ 以上同步自 .gitignore（「从 .gitignore 同步」只重写以上部分）=====";
+  "# ===== ↑ Synced from .gitignore above (\"Sync from .gitignore\" only rewrites lines above) =====";
 export const WORKSPACE_FILE_SEARCH_IGNORE_DEFAULTS_MARKER =
-  "# ----- ↑ 以上为 Apricity 默认排除规则（自定义规则请写在本行下方，不会被同步/恢复改动）-----";
+  "# ----- ↑ Apricity default exclude rules above (add custom rules below; sync/reset preserves them) -----";
 
-const CUSTOM_SECTION_HINT = "# 自定义规则写在下方（本行提示可删除）";
+const CUSTOM_SECTION_HINT = "# Add custom rules below (this hint line may be deleted)";
 
 function buildBuiltinDefaultsSection(gitignoreContent: string | null): string {
   // 创建/恢复默认时的去重：gitignore 区已声明的规则不重复写入默认段，
@@ -298,7 +298,7 @@ export async function loadWorkspaceFileSearchIgnoreRules(
     if (gitignoreContent !== null) {
       logger?.warn(
         undefined,
-        `[workspace-file-ignore] ${reason}，降级为运行时使用 .gitignore 规则`,
+        `[workspace-file-ignore] ${reason}; falling back to runtime .gitignore rules`,
         error,
       );
       return {
@@ -308,7 +308,7 @@ export async function loadWorkspaceFileSearchIgnoreRules(
     }
     logger?.warn(
       undefined,
-      `[workspace-file-ignore] ${reason}，降级为内置默认忽略规则`,
+      `[workspace-file-ignore] ${reason}; falling back to built-in default ignore rules`,
       error,
     );
     const template = buildWorkspaceFileSearchIgnoreTemplate(null);
@@ -322,7 +322,7 @@ export async function loadWorkspaceFileSearchIgnoreRules(
   try {
     existing = await readOptionalFile(ignorePath);
   } catch (error) {
-    return degradeToInMemory(`读取 ${WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME} 失败`, error);
+    return degradeToInMemory(`Failed to read ${WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME}`, error);
   }
   if (existing !== null) {
     return { matcher: buildIgnoreMatcher(existing), source: "file" };

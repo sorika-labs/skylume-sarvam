@@ -44,7 +44,7 @@ export function ServiceProvider({
 export function useServices(): IServiceAccessor {
   const ctx = useContext(ServiceContext);
   if (!ctx) {
-    throw new Error("useServices 必须在 ServiceProvider 内使用");
+    throw new Error("useServices must be used within ServiceProvider");
   }
   return ctx;
 }

@@ -27,16 +27,16 @@ async function loadBytecode(metadata, targetModule, targetRequire) {
   const runtime = configureBytecodeRuntime();
   if (JSON.stringify(runtime) !== JSON.stringify(metadata.runtime)) {
     throw new Error(
-      "字节码运行时不匹配，请用当前 Electron 重新运行 pnpm build:desktop-agent:bytecode",
+      "Bytecode runtime mismatch; re-run pnpm build:desktop-agent:bytecode with the current Electron version",
     );
   }
   const directory = dirname(targetModule.filename);
   if (basename(metadata.bytecodeFile) !== metadata.bytecodeFile) {
-    throw new Error("无效的字节码文件名");
+    throw new Error("Invalid bytecode filename");
   }
   const cachedData = await readFile(join(directory, metadata.bytecodeFile));
   if (bytecodeDigest(cachedData) !== metadata.bytecodeSha256) {
-    throw new Error("字节码摘要不匹配，请重新构建桌面 Agent");
+    throw new Error("Bytecode digest mismatch; rebuild Desktop Agent");
   }
   // 使用 ASCII 空格而非双字节零宽字符。这里只消除明文源码，仍保留等长占位内存。
   const source = " ".repeat(metadata.sourceLength);
@@ -48,10 +48,10 @@ async function loadBytecode(metadata, targetModule, targetRequire) {
     importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
   });
   if (script.cachedDataRejected) {
-    throw new Error("V8 拒绝字节码缓存，请重新构建桌面 Agent");
+    throw new Error("V8 rejected bytecode cache; rebuild Desktop Agent");
   }
   const run = script.runInThisContext();
-  if (typeof run !== "function") throw new Error("字节码不是 CommonJS 模块");
+  if (typeof run !== "function") throw new Error("Bytecode is not a CommonJS module");
   run.call(
     targetModule.exports,
     targetModule.exports,

@@ -579,7 +579,7 @@ async function importCommandFile(
       // 跨分区（EXDEV）等硬链接失败时回退到复制。
       try {
         await link(resolve(sourcePath), targetPath);
-        log.info(undefined, "[importCommandFile] Windows 硬链接创建成功", {
+        log.info(undefined, "[importCommandFile] Created Windows hard link", {
           sourcePath,
           targetPath,
         });
@@ -587,7 +587,7 @@ async function importCommandFile(
       } catch (linkError) {
         // 记录硬链接失败原因（EXDEV 跨分区 / EACCES 权限等），便于排查
         const linkErrorCode = (linkError as NodeJS.ErrnoException)?.code;
-        log.warn(undefined, "[importCommandFile] Windows 硬链接失败，回退到复制模式", {
+        log.warn(undefined, "[importCommandFile] Windows hard link failed; falling back to copy", {
           sourcePath,
           targetPath,
           linkErrorCode,
@@ -2064,7 +2064,7 @@ async function importPluginsForAgent(
         ...(candidate.version ? { version: candidate.version } : {}),
       });
     } catch (error) {
-      log.warn(undefined, "[importPlugins] 插件导入失败", {
+      log.warn(undefined, "[importPlugins] Plugin import failed", {
         sourcePath: candidate.sourcePath,
         configPath: selectedConfigPath,
         errorMessage: (error as Error)?.message,
@@ -2156,7 +2156,7 @@ async function importMcpServersForAgent(
         status: "imported",
       });
     } catch (error) {
-      log.warn(undefined, "[importMcpServers] MCP 导入失败", {
+      log.warn(undefined, "[importMcpServers] MCP import failed", {
         name: candidate.name,
         configPath: selectedConfigPath,
         errorMessage: (error as Error)?.message,

@@ -199,7 +199,7 @@ async function readPersistentWorkspaceHookTrustDigests(
     // 测试中注入 sink。改用可注入 ServiceLogger；此为低频可恢复降级，使用 warn。
     logger.warn(
       undefined,
-      "Workspace Hook Trust store 不可读，已 fail-closed 忽略全部持久信任记录",
+      "Workspace Hook Trust store is unreadable; failing closed and ignoring all persisted trust records",
       {
         path: trustFilePath,
         error: error instanceof Error ? error.message : String(error),
@@ -213,7 +213,7 @@ async function readPersistentWorkspaceHookTrustDigests(
   if (parsedStore.status === "invalid") {
     logger.warn(
       undefined,
-      "Workspace Hook Trust store 结构不符合 schema，已 fail-closed 忽略全部持久信任记录",
+      "Workspace Hook Trust store does not match schema; failing closed and ignoring all persisted trust records",
       { path: trustFilePath },
     );
     return { digests: new Set<string>(), corrupt: true };

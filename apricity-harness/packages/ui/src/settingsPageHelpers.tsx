@@ -821,7 +821,7 @@ function ReplyLanguageSetting({ value = "" }: { value?: string }) {
       await platform.setReplyLanguage?.(next);
     } catch (error) {
       setDraft(value);
-      logger.warn("[settings] 保存回复语言失败", { error: String(error) });
+      logger.warn("[settings] Failed to save reply language", { error: String(error) });
       toast(intl.formatMessage({ id: "settings.replyLanguageSaveError" }));
     }
   };

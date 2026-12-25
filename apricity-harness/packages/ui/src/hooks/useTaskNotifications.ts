@@ -69,7 +69,7 @@ function showTaskNotification(
   try {
     platform.showTaskNotification(payload);
   } catch (error) {
-    logger.warn("[task-notification] 触发平台通知失败", {
+    logger.warn("[task-notification] Failed to send platform notification", {
       taskId: payload.taskId,
       status: payload.status,
       error,

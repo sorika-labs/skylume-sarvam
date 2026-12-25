@@ -28,7 +28,7 @@ export async function repairEmptyImportedClaudeSessionSnapshot(params: {
     onRepair: (history) => {
       logger.warn(
         undefined,
-        `[apricity-session-service] Claude 导入 session 历史异常，按 ${history.source} 回填 taskId=${params.target.sessionId}`,
+        `[apricity-session-service] Imported Claude session history is malformed; backfilling from ${history.source} taskId=${params.target.sessionId}`,
       );
     },
   });

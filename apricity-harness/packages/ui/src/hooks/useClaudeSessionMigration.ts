@@ -154,7 +154,7 @@ export function useClaudeSessionMigration(params: {
 
     try {
       logger.info(
-        `[Migration] 开始扫描 Claude 原生历史 workspaceFilter=${effectiveWorkspacePath ?? "all"} range=${range} limit=${scanLimit ?? "unlimited"}`,
+        `[Migration] Starting Claude native history scan workspaceFilter=${effectiveWorkspacePath ?? "all"} range=${range} limit=${scanLimit ?? "unlimited"}`,
       );
       const nextCandidates = await apricityTaskService.scanImportableClaudeSessions({
         workspacePath: effectiveWorkspacePath,
@@ -173,11 +173,11 @@ export function useClaudeSessionMigration(params: {
         ),
       );
       logger.info(
-        `[Migration] Claude 原生历史扫描完成 workspaceFilter=${effectiveWorkspacePath ?? "all"} count=${nextCandidates.length}`,
+        `[Migration] Claude native history scan completed workspaceFilter=${effectiveWorkspacePath ?? "all"} count=${nextCandidates.length}`,
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error("[Migration] 扫描 Claude 原生历史失败", error);
+      logger.error("[Migration] Failed to scan Claude native history", error);
       setScanError(message);
     } finally {
       setIsScanning(false);
@@ -201,7 +201,7 @@ export function useClaudeSessionMigration(params: {
 
     try {
       logger.info(
-        `[Migration] 开始导入 Claude 原生历史 workspaceFilter=${effectiveWorkspacePath ?? "all"} selected=${sessionIds.length}`,
+        `[Migration] Starting Claude native history import workspaceFilter=${effectiveWorkspacePath ?? "all"} selected=${sessionIds.length}`,
       );
       const result = await apricityTaskService.importClaudeSessions({
         workspacePath: effectiveWorkspacePath,
@@ -235,12 +235,12 @@ export function useClaudeSessionMigration(params: {
         invalidateTaskQueryCacheByScopes(importedWorkspaceScopes);
       }
       logger.info(
-        `[Migration] Claude 原生历史导入完成 workspaceFilter=${effectiveWorkspacePath ?? "all"} imported=${result.imported.length} skipped=${result.skipped.length} failed=${result.failed.length}`,
+        `[Migration] Claude native history import completed workspaceFilter=${effectiveWorkspacePath ?? "all"} imported=${result.imported.length} skipped=${result.skipped.length} failed=${result.failed.length}`,
       );
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error("[Migration] 导入 Claude 原生历史失败", error);
+      logger.error("[Migration] Failed to import Claude native history", error);
       setImportError(message);
       return null;
     } finally {

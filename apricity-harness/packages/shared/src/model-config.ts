@@ -12,7 +12,7 @@ function optionMapSchema(variableName: "reasoningLevel" | "maxOutputTokens") {
       } catch (error) {
         context.addIssue({
           code: "custom",
-          message: error instanceof Error ? error.message : "Option map 无法编译",
+          message: error instanceof Error ? error.message : "Option map failed to compile",
         });
       }
     });
@@ -25,10 +25,10 @@ export const completeEnumOptionSpecDataSchema = z
       .array(
         z
           .string()
-          .refine((value) => value.trim().length > 0, "reasoningLevel.values 必须是非空字符串"),
+          .refine((value) => value.trim().length > 0, "reasoningLevel.values must be non-empty strings"),
       )
-      .min(1, "reasoningLevel.values 不能为空")
-      .refine((values) => new Set(values).size === values.length, "reasoningLevel.values 不能重复")
+      .min(1, "reasoningLevel.values cannot be empty")
+      .refine((values) => new Set(values).size === values.length, "reasoningLevel.values cannot contain duplicates")
       .readonly(),
     map: optionMapSchema("reasoningLevel"),
   })

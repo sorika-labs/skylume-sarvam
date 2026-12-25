@@ -262,7 +262,7 @@ export function createInlinePluginDataSyncMethods(options: {
       });
       if (kept.length === 0) return failed(message);
       params.keepTempRoot();
-      logger.error(undefined, "插件覆盖失败且还原失败，已保留临时目录", {
+      logger.error(undefined, "Plugin overwrite and rollback both failed; keeping temporary directory", {
         target: existing.configuredPath,
         kept,
         error: message,

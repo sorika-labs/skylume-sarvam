@@ -1073,7 +1073,7 @@ function ConversationComposerImpl({
         editorStateJson = JSON.stringify(editorState.toJSON());
       }
     } catch (error) {
-      logger.warn(`[v4-composer] 草稿 editorState 序列化失败: ${String(error)}`);
+      logger.warn(`[v4-composer] Failed to serialize draft editorState: ${String(error)}`);
     }
     return currentText.trim()
       ? { text: currentText, ...(editorStateJson ? { editorStateJson } : {}) }
@@ -1277,7 +1277,7 @@ function ConversationComposerImpl({
           draft,
           inputApi: api,
           onEditorStateError: (error) => {
-            logger.warn(`[v4-composer] 草稿 editorState 恢复失败，退纯文本: ${String(error)}`);
+            logger.warn(`[v4-composer] Failed to restore draft editorState, falling back to plain text: ${String(error)}`);
           },
         }),
       );
@@ -1792,7 +1792,7 @@ function ConversationComposerImpl({
             return;
           }
           void settleSubmittedContent().catch((error) => {
-            logger.warn("[v4-composer] 已接纳输入的附件交接失败", error);
+            logger.warn("[v4-composer] Attachment handoff failed for accepted input", error);
           });
         });
         cleanup = () => {
@@ -1959,7 +1959,7 @@ function ConversationComposerImpl({
         if (telemetrySeed.localTtft)
           getLocalTtftObserver()?.exclude(telemetrySeed.localTtft, "failed");
         // 发送失败草稿保留在输入框（不清空），仅记录原因。
-        logger.warn(`[v4-composer] 发送失败: ${String(error)}`);
+        logger.warn(`[v4-composer] Send failed: ${String(error)}`);
         // ACK 侧失败已由 SessionPane 落定；能走到这里的是 composer 自身链路异常。
         conversationTelemetry?.settleSendResult({
           seed: telemetrySeed,
@@ -2297,7 +2297,7 @@ function ConversationComposerImpl({
         });
         setFileAttachmentPreviewOpen(true);
       } catch (error) {
-        logger.warn("[v4-composer] 读取输入框附件预览失败", error);
+        logger.warn("[v4-composer] Failed to load composer attachment preview", error);
       }
     },
     [onOpenAttachmentPreview],
@@ -3050,7 +3050,7 @@ function ConversationComposerImpl({
                       ? reconnectProject(workspaceKey)
                       : remoteController?.dispatch({ type: "reconnect-workspace", workspaceKey });
                     void request?.catch((error: unknown) =>
-                      logger.warn("[v4-composer] 项目重连失败", { error }),
+                      logger.warn("[v4-composer] Project reconnect failed", { error }),
                     );
                   }
                 : undefined

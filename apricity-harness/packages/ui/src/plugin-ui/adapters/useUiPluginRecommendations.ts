@@ -21,7 +21,7 @@ export function useUiPluginRecommendations(enabled: boolean) {
         () => {
           if (active) {
             setSnapshot({ service, recommendations: [] });
-            logger.warn("[plugin-ui] 推荐配置读取失败");
+            logger.warn("[plugin-ui] Failed to load recommendation config");
           }
         },
       );

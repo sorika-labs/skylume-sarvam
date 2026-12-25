@@ -58,12 +58,12 @@ async function correctUnusableProviderFamilyDomain(
     );
   } catch (error) {
     // CAS 冲突表示另一写入方（用户切换、退出）已先改了设置；不覆盖它，后续按最新设置继续。
-    logger.warn("[Root] 纠正 provider family 时设置已变化，按最新设置继续", {
+    logger.warn("[Root] Settings changed while correcting provider family, continuing with latest settings", {
       name: error instanceof Error ? error.name : "unknown",
     });
     return services.settingService.get();
   }
-  logger.info("[Root] 已纠正当前账号不可用的 provider family", {
+  logger.info("[Root] Corrected unavailable provider family for current account", {
     loginProvider: availability.loginProvider,
     from: current,
     to: next,
@@ -86,7 +86,7 @@ async function getUsageEntitlementSnapshotOrNull(params: {
       allowEnvApiKey: false,
     });
   } catch (error) {
-    logger.warn("[Root] 刷新登录后权益快照失败", {
+    logger.warn("[Root] Failed to refresh post-login entitlement snapshot", {
       providerId: params.providerId,
       error,
     });
@@ -132,7 +132,7 @@ async function refreshAccountProviderAccesses(params: {
       ),
     };
   } catch (error) {
-    logger.warn("[Root] 刷新 Account Provider 访问身份失败", {
+    logger.warn("[Root] Failed to refresh Account Provider access identity", {
       providerIds: params.providerIds,
       error,
     });
@@ -282,7 +282,7 @@ export async function refreshRestoredOAuthProviderFamilyAfterStartup(params: {
     try {
       await params.services.providerSettingsService.refresh("oauth-restore-entitlement");
     } catch (error) {
-      logger.warn("[Root] 启动账号刷新失败，保留原连接", { error });
+      logger.warn("[Root] Startup account refresh failed, keeping existing connection", { error });
     }
     return saved;
   }
@@ -295,7 +295,7 @@ export async function refreshRestoredOAuthProviderFamilyAfterStartup(params: {
     if (selection) await params.refreshAppSettings?.();
     return selection;
   } catch (error) {
-    logger.warn("[Root] 启动初始化连接失败", { error });
+    logger.warn("[Root] Startup connection initialization failed", { error });
     return null;
   }
 }

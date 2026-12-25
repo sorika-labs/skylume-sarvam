@@ -1129,7 +1129,7 @@ export function AutomationsSection({
 
   const handleRunNow = useCallback(
     async (automation: ApricityAutomation, source: "list" | "editor" = "list") => {
-      logger.debug("[automations] 立即运行交互开始", {
+      logger.debug("[automations] Run-now interaction started", {
         automationId: automation.automationId,
         source,
       });
@@ -1140,7 +1140,7 @@ export function AutomationsSection({
         providerSettingsView,
       });
       const result = await runAutomationNow(automation.automationId, apricityAgentService);
-      logger.debug("[automations] 立即运行交互结束", {
+      logger.debug("[automations] Run-now interaction finished", {
         automationId: automation.automationId,
         source,
         result,

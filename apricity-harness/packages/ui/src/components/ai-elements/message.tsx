@@ -740,7 +740,7 @@ class MessageResponseMarkdownBoundary extends Component<
 
   override componentDidCatch(error: unknown, errorInfo: ErrorInfo) {
     const normalizedError = normalizeMarkdownRenderError(error);
-    logger.warn("[MessageResponse] markdown 渲染失败，已降级为纯文本", {
+    logger.warn("[MessageResponse] Markdown render failed, falling back to plain text", {
       errorName: normalizedError.name,
       errorMessage: normalizedError.message,
       componentStack: errorInfo.componentStack,
@@ -1557,7 +1557,7 @@ function MessageExternalLink({
       // 交互语义：本机/私网白名单只决定左键单击的默认目标；右键的两个打开动作各自强制一个目标。
       // 菜单「打开」过去复用左键默认行为，公网链接（如飞书文档）两项都会跳系统浏览器。
       const target = resolveMessageLinkOpenTarget({ href, ...options });
-      logger.debug("[MessageExternalLink] 打开 Markdown 外链", {
+      logger.debug("[MessageExternalLink] Opening external Markdown link", {
         forceExternal: Boolean(options.forceExternal),
         forceInApp: Boolean(options.forceInApp),
         href,
@@ -1593,7 +1593,7 @@ function MessageExternalLink({
       }
       await navigator.clipboard.writeText(href);
     } catch (error) {
-      logger.warn("[MessageExternalLink] 复制链接失败", {
+      logger.warn("[MessageExternalLink] Failed to copy link", {
         error: error instanceof Error ? error.message : String(error),
       });
     }
@@ -1755,7 +1755,7 @@ function ScopedMessageFileLink({ className, fileIconSrc, fileLink, onOpen }: Mes
       if (request === query.current && currentQueryKey.current === queryKey)
         setEditors(installedEditors);
     } catch (error) {
-      logger.warn("[MessageResponse] 获取 markdown 链接打开方式失败", {
+      logger.warn("[MessageResponse] Failed to resolve open handler for Markdown link", {
         path: fileLink.path,
         error: error instanceof Error ? error.message : String(error),
       });
@@ -1783,7 +1783,7 @@ function ScopedMessageFileLink({ className, fileIconSrc, fileLink, onOpen }: Mes
       return;
     }
     if (!services) {
-      logger.warn("[MessageResponse] 无法确认 markdown 链接文件类型", {
+      logger.warn("[MessageResponse] Unable to determine file type for Markdown link", {
         editorId: editor.id,
         path: fileLink.path,
         error: "workspace-file-service-unavailable",
@@ -1804,14 +1804,14 @@ function ScopedMessageFileLink({ className, fileIconSrc, fileLink, onOpen }: Mes
           return;
         }
 
-        logger.warn("[MessageResponse] 第三方 App 打开 markdown 文件链接失败", {
+        logger.warn("[MessageResponse] Failed to open Markdown file link in external app", {
           editorId: editor.id,
           path: fileLink.path,
           error: result.error ?? "unknown-error",
         });
       })
       .catch((error) => {
-        logger.warn("[MessageResponse] 无法确认 markdown 链接文件类型", {
+        logger.warn("[MessageResponse] Unable to determine file type for Markdown link", {
           editorId: editor.id,
           path: fileLink.path,
           error: error instanceof Error ? error.message : String(error),

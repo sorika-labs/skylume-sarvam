@@ -47,7 +47,7 @@ export function createWslExecError(
     error.message;
   const exitCode = typeof error.code === "number" ? error.code : undefined;
   return Object.assign(
-    new Error(exitCode === undefined ? detail : `${detail}（退出码 ${exitCode}）`, {
+    new Error(exitCode === undefined ? detail : `${detail} (exit code ${exitCode})`, {
       cause: error,
     }),
     exitCode === undefined ? {} : { exitCode },

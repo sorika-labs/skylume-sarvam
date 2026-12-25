@@ -166,7 +166,7 @@ function WorkspaceWebRemoteControlTriggerContent({
                 "web-remote-control-entry",
               );
             }
-            logger.info("[WorkspaceWebRemoteControlTrigger] 打开 Web 远程控制弹层", {
+            logger.info("[WorkspaceWebRemoteControlTrigger] Opening Web remote control dialog", {
               workspacePath,
               workspaceIdentity: workspaceIdentity ?? "none",
               remoteSessionId: currentRemoteSessionId ?? "none",

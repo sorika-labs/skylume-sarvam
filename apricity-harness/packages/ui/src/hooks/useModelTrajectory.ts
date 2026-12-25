@@ -70,7 +70,7 @@ export function useModelTrajectory(
           return;
         }
         const message = getErrorMessage(error);
-        logger.warn("[useModelTrajectory] 读取模型调用轨迹失败", {
+        logger.warn("[useModelTrajectory] Failed to load model trajectory", {
           workspacePath,
           taskId,
           workspaceIdentity,

@@ -83,9 +83,9 @@ export function ImagePreviewContent({
     try {
       await copyPreviewImage(image);
       toast(intl.formatMessage({ id: "preview.image.copied" }));
-      logger.info("[ImagePreview] 图片已复制");
+      logger.info("[ImagePreview] Image copied");
     } catch (error) {
-      logger.warn("[ImagePreview] 复制图片失败", {
+      logger.warn("[ImagePreview] Failed to copy image", {
         error: error instanceof Error ? error.message : String(error),
       });
       toast(intl.formatMessage({ id: "preview.image.copyFailed" }));
@@ -110,7 +110,7 @@ export function ImagePreviewContent({
         toast(intl.formatMessage({ id: "markdownImage.downloadStarted" }));
       }
     } catch (error) {
-      logger.warn("[ImagePreview] 下载图片失败", {
+      logger.warn("[ImagePreview] Failed to download image", {
         error: error instanceof Error ? error.message : String(error),
       });
       toast(intl.formatMessage({ id: "markdownImage.downloadFailed" }));

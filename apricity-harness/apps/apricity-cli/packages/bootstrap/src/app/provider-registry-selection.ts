@@ -111,7 +111,7 @@ export function resolveRegistryOwnedModelSelection(
     throw createRegistrySelectionProtocolError(validation);
   }
   const resolved = resolveRegistryModelSelection(registry, selection);
-  if (!resolved) throw new Error("Registry Selection 校验与索引结果不一致");
+  if (!resolved) throw new Error("Registry Selection validation is inconsistent with index");
   return resolved;
 }
 

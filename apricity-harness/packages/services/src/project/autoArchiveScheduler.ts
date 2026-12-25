@@ -59,7 +59,7 @@ export function createTaskAutoArchiveScheduler(
     if (!policy || disposed) return [];
     const archived = (await options.repository()).archiveInactive(policy);
     if (archived.length === 0) return archived;
-    log.info(undefined, `自动归档 ${archived.length} 条任务`, {
+    log.info(undefined, `Auto-archived ${archived.length} task(s)`, {
       cutoff: policy.cutoff,
       taskIds: archived.map((task) => task.taskId),
     });
@@ -88,7 +88,7 @@ export function createTaskAutoArchiveScheduler(
 
   const scanInBackground = () => {
     void scan().catch((error) => {
-      log.warn(undefined, "自动归档扫描失败，等待下一轮", {
+      log.warn(undefined, "Auto-archive scan failed; waiting for next cycle", {
         error: error instanceof Error ? error.message : String(error),
       });
     });

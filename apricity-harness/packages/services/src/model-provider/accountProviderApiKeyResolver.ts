@@ -68,7 +68,7 @@ export class AccountProviderApiKeyResolver {
           code: 200,
           data: await fetchRemoteData(url, init),
         }),
-        observe: (event) => log.warn(undefined, "项目 Token 获取失败", event),
+        observe: (event) => log.warn(undefined, "Failed to acquire project token", event),
       });
   }
 

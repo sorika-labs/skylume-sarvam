@@ -1166,7 +1166,7 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
       const targetDir = join(commonRoot, basename(sourceDir));
       // 不覆盖已有目录
       if (await exists(targetDir)) {
-        throw new Error(`通用目录已存在同名技能: ${basename(sourceDir)}`);
+        throw new Error(`A skill with the same name already exists in the shared directory: ${basename(sourceDir)}`);
       }
       await mkdir(commonRoot, { recursive: true });
       await cp(sourceDir, targetDir, { recursive: true });
@@ -1194,7 +1194,7 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
       const inUserCommon = normalizedPath.includes(`${userCommonRoot}/`);
       const inWorkspaceCommon = normalizedPath.includes(`${workspaceCommonRoot}/`);
       if (!inUserCommon && !inWorkspaceCommon) {
-        throw new Error("该技能不在通用目录中");
+        throw new Error("This skill is not in the shared directory");
       }
       await rm(dirname(skill.path), { recursive: true, force: true });
     },
@@ -1214,7 +1214,7 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
       }
       // plugin 作用域的技能由其所属插件管理，应通过卸载插件移除，这里拒绝单独删除。
       if (skill.scope === "plugin") {
-        throw new Error("插件提供的技能不可单独删除，请卸载对应插件");
+        throw new Error("Plugin-provided skills cannot be deleted individually; uninstall the plugin instead");
       }
 
       // 用发现阶段命中的原始路径（sourcePath，未 realpath）定位技能目录项。
@@ -1228,7 +1228,7 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
       //   随后越界校验就能拦住“经由祖先软链删到受控根之外”的数据丢失路径。
       const canonicalParent = await realpath(dirname(skillDir)).catch(() => null);
       if (!canonicalParent) {
-        throw new Error(`该技能不可删除: ${skill.path}`);
+        throw new Error(`This skill cannot be deleted: ${skill.path}`);
       }
 
       // 安全护栏：删除是 `rm -rf` 目录的破坏性操作，仅允许命中受控技能根。
@@ -1251,7 +1251,7 @@ export function createSkillsService(options?: SkillsServiceOptions): ISkillsServ
       }
 
       if (!contained) {
-        throw new Error(`该技能不可删除: ${skill.path}`);
+        throw new Error(`This skill cannot be deleted: ${skill.path}`);
       }
       // 删除 `<真实父目录>/<叶子名>`：父目录已是真实路径，不会经由祖先软链穿越；
       // 叶子仍是原目录项，是软链就只删链接、是普通目录就整目录删除。

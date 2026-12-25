@@ -37,7 +37,7 @@ export function getSourceServerDisplayNameRegistry(
         for (const listener of listeners) listener();
       })
       .catch((error) => {
-        logger.warn("[sourceServerDisplayNameRegistry] 读取 Source 目录失败", {
+        logger.warn("[sourceServerDisplayNameRegistry] Failed to load Source catalog", {
           error: error instanceof Error ? error.message : String(error),
         });
       })

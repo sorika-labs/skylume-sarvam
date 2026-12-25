@@ -28,7 +28,7 @@ export function useDesktopNativeThemeSync({
       if (disposed) {
         return;
       }
-      logger.error("[Root] 同步标题栏主题失败", { titleBarTheme, error });
+      logger.error("[Root] Failed to sync titlebar theme", { titleBarTheme, error });
     });
 
     return () => {

@@ -54,7 +54,7 @@ function TelegramBotFatherQrPanel({
       })
       .catch((error: unknown) => {
         logger.error(
-          "[BotsDialog] 生成 Telegram BotFather 二维码失败",
+          "[BotsDialog] Failed to generate Telegram BotFather QR code",
           error instanceof Error ? error.message : String(error),
         );
       });

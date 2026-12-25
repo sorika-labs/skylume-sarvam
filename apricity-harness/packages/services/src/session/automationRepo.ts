@@ -320,7 +320,7 @@ export class AutomationRepo {
 
   private getDatabase(): DatabaseSyncInstance {
     if (!this.db) {
-      throw new Error("AutomationRepo 未初始化：请先 await ensureReady()");
+      throw new Error("AutomationRepo is not initialized: call await ensureReady() first");
     }
     return this.db;
   }
@@ -455,12 +455,12 @@ export class AutomationRepo {
   ): Promise<ModelSelection | undefined> {
     await this.ensureReady();
     const row = this.getRow(automationId, workspaceKey);
-    if (!row) throw new Error("Automation 不存在或不属于当前工作区");
+    if (!row) throw new Error("Automation does not exist or does not belong to the current workspace");
     const selection = readAutomationModelSelection(row);
     if (selection) return selection;
     // 迁移已把旧默认写为 JSON null。SQL NULL 是缺配置，不能借旧列决定执行默认值。
     const followsWorkspace = row.model_selection === "null";
-    if (!followsWorkspace) throw new Error("Automation 模型选择不可用，请重新选择模型与思考档位");
+    if (!followsWorkspace) throw new Error("Automation model selection is unavailable; please reselect model and reasoning level");
     return undefined;
   }
 
@@ -1310,7 +1310,7 @@ export class AutomationRepo {
       .prepare(`SELECT model_selection FROM automation_runs WHERE run_id = @run_id`)
       .get({ run_id: runId }) as Pick<AutomationRunRow, "model_selection"> | undefined;
     const fixed = row ? readSerializedModelSelection(row.model_selection) : undefined;
-    if (!fixed) throw new Error(`Automation run 不存在或无法固定模型选择: ${runId}`);
+    if (!fixed) throw new Error(`Automation run does not exist or cannot pin model selection: ${runId}`);
     return fixed;
   }
 

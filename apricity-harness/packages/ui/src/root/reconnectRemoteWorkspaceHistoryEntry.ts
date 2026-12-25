@@ -114,7 +114,7 @@ async function loadUsableProfileCredential(
     return await loadCredential(key);
   } catch (error) {
     if (!isCredentialDecryptError(error)) throw error;
-    logger.warn("[RemoteWorkspace] Profile 凭据在本机无法解密，按缺失处理");
+    logger.warn("[RemoteWorkspace] Profile credentials cannot be decrypted on this machine, treating as missing");
     return null;
   }
 }
@@ -308,7 +308,7 @@ export async function reconnectRemoteWorkspaceHistoryEntry({
         workspaceIdentity: resolvedWorkspaceIdentity,
       })
     ) {
-      logger.warn("[Root] 远程 workspace 在重连过程中已被移除，跳过恢复并回收 session", {
+      logger.warn("[Root] Remote workspace was removed during reconnect, skipping restore and reclaiming session", {
         workspacePath: resolvedWorkspacePath,
       });
       await disposeRemoteWorkspaceSession(sessionId);
@@ -322,7 +322,7 @@ export async function reconnectRemoteWorkspaceHistoryEntry({
       workspaceIdentity: resolvedWorkspaceIdentity,
     });
     if (liveOwner && liveOwner !== sessionId) {
-      logger.warn("[Root] 远程 workspace 在重连过程中已有在线 owner，让出并回收 session", {
+      logger.warn("[Root] Remote workspace gained an online owner during reconnect, yielding and reclaiming session", {
         workspacePath: resolvedWorkspacePath,
         sessionId,
         liveOwner,
@@ -372,7 +372,7 @@ export async function reconnectRemoteWorkspaceHistoryEntry({
   } catch (error) {
     const message =
       formatError?.(error) ?? (error instanceof Error ? error.message : String(error));
-    logger.warn("[Root] 手动重连远程 workspace 失败", {
+    logger.warn("[Root] Manual reconnect to remote workspace failed", {
       workspacePath: resolvedWorkspacePath,
       error: message,
     });

@@ -31,7 +31,7 @@ function holdEditorLock(locks: LockManager, editorId: string): Promise<boolean> 
         return lock ? new Promise<never>(() => {}) : undefined;
       })
       .catch((error: unknown) => {
-        logger.warn("[v4-composer-edit] 编辑器身份锁申请失败，沿用当前 editorId", error);
+        logger.warn("[v4-composer-edit] Failed to acquire editor identity lock, keeping current editorId", error);
         acquired(true);
       });
   });
@@ -44,7 +44,7 @@ async function confirmEditorIdentity(): Promise<string> {
     while (!(await holdEditorLock(locks, editorId))) {
       const previous = editorId;
       editorId = regenerateV4EditorId();
-      logger.info("[v4-composer-edit] editorId 已被另一在线页面使用，换新 id", {
+      logger.info("[v4-composer-edit] editorId is already in use by another active page, rotating id", {
         previous,
         editorId,
       });

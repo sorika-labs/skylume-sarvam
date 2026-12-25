@@ -114,7 +114,7 @@ function FeedbackBackgroundUploadJobCard({
 
   const handleOpen = () => {
     const target = getFeedbackBackgroundOpenTarget(job);
-    logger.debug("[FeedbackBackgroundUploadIndicator] 打开后台反馈卡片", {
+    logger.debug("[FeedbackBackgroundUploadIndicator] Opening background feedback card", {
       jobId: job.id,
       status: job.status,
       target: target.kind,

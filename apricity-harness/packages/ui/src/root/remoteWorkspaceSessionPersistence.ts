@@ -141,7 +141,7 @@ export function restorePersistedRemoteWorkspaceSessions({
         // 测试数据根目录或旧 data root 可能把多个 conversation backing path
         // 持久化下来；它们是同一个逻辑“无项目会话”，恢复时必须以 service 给出的
         // canonical path 为准，否则侧栏和定时任务选择器都会出现多个 default。
-        logger.warn("[Root] 跳过非 canonical conversation workspace 恢复", {
+        logger.warn("[Root] Skipping non-canonical conversation workspace restore", {
           workspacePath: persistedEntry.workspacePath,
           conversationWorkspacePath,
         });
@@ -155,7 +155,7 @@ export function restorePersistedRemoteWorkspaceSessions({
       }
 
       if (seenLocalWorkspacePaths.has(persistedEntry.workspacePath)) {
-        logger.warn("[Root] 跳过重复的本地 workspace 恢复", {
+        logger.warn("[Root] Skipping duplicate local workspace restore", {
           workspacePath: persistedEntry.workspacePath,
         });
         continue;
@@ -175,7 +175,7 @@ export function restorePersistedRemoteWorkspaceSessions({
         // Bug 根因：只标记不可用仍会激活失效项目，WorkspaceShell 不挂载 composer。
         // 恢复时直接选择已解析的无项目 cwd，保留失效入口供用户查看历史。
         shouldActivateCanonicalConversation = true;
-        logger.info("[Root] 默认项目不可用，恢复无项目草稿", {
+        logger.info("[Root] Default project unavailable, restoring projectless draft", {
           workspacePath: persistedEntry.workspacePath,
           conversationWorkspacePath,
         });
@@ -212,7 +212,7 @@ export function restorePersistedRemoteWorkspaceSessions({
     // 停用远程无项目 UI 只跳过恢复，不能删除会话数据或 canonical 历史映射。
     if (workspacePurpose === "conversation") continue;
     if (seenRemoteWorkspaceKeys.has(workspaceKey)) {
-      logger.warn("[Root] 跳过身份冲突的远程 workspace 恢复", {
+      logger.warn("[Root] Skipping remote workspace restore due to identity conflict", {
         workspacePath: persistedEntry.workspacePath,
         workspaceIdentity,
       });
@@ -264,7 +264,7 @@ export function restorePersistedRemoteWorkspaceSessions({
       const activeTab = restoredTabs[restoredActiveIndex];
       if (activeTab) {
         const activeWorkspaceKey = getRestorableWorkspaceKey(activeTab);
-        logger.info("[Root] 优先恢复 active workspace", {
+        logger.info("[Root] Prioritizing active workspace restore", {
           deferredCount: restoredTabs.length - 1,
         });
         tabStoreApi.getState().restoreTabs([activeTab], 0);
@@ -284,7 +284,7 @@ export function restorePersistedRemoteWorkspaceSessions({
               : restoredTabs.filter(
                   (restoredTab) => getRestorableWorkspaceKey(restoredTab) !== activeWorkspaceKey,
                 );
-            logger.info("[Root] 首帧后补齐 inactive workspace", {
+            logger.info("[Root] Backfilling inactive workspace after first frame", {
               count: tabsToComplete.length - (startupActiveStillOpen ? 1 : 0),
             });
             tabStoreApi.getState().completeTabRestore(tabsToComplete);
@@ -292,7 +292,7 @@ export function restorePersistedRemoteWorkspaceSessions({
         };
       }
     }
-    logger.info("[Root] 恢复组合 workspace 会话", {
+    logger.info("[Root] Restoring combined workspace sessions", {
       count: restoredTabs.length,
       activeIndex: restoredActiveIndex,
     });

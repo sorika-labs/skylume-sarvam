@@ -242,7 +242,7 @@ export function useBrowserDesignMode({
     chipQueueRef.current = chipQueueRef.current
       .then(() => task(() => chipGenerationRef.current === generation))
       .catch((error: unknown) => {
-        logger.warn("[BrowserDesign] 元素引用对账失败", {
+        logger.warn("[BrowserDesign] Element reference reconciliation failed", {
           error: error instanceof Error ? error.message : String(error),
         });
       });
@@ -263,7 +263,7 @@ export function useBrowserDesignMode({
         return await captureElement(rect);
       } catch (error) {
         // 截图只是附加信息：失败时引用照常只带文字
-        logger.warn("[BrowserDesign] 元素截图失败，只附加文字", {
+        logger.warn("[BrowserDesign] Element screenshot failed, attaching text only", {
           error: error instanceof Error ? error.message : String(error),
         });
         return null;
@@ -566,7 +566,7 @@ export function useBrowserDesignMode({
       if (controller.signal.aborted) return;
       const state = pluginStore.getState();
       if (!chipTarget || !rpcReady || state.error) {
-        logger.warn("[browser-design] 无法读取 Design 插件状态", { rpcReady, error: state.error });
+        logger.warn("[browser-design] Unable to read Design plugin status", { rpcReady, error: state.error });
         toast(intl.formatMessage({ id: "browser.design.pluginCheckFailed" }), {
           variant: "warning",
         });

@@ -22,7 +22,7 @@ export function FileTreeHtmlOpenSetting() {
     try {
       await update({ fileTreeHtmlClickOpensBrowser: enabled });
     } catch (error) {
-      logger.warn("[settings] 更新 HTML 文件打开方式失败", { error: String(error) });
+      logger.warn("[settings] Failed to update HTML file open behavior", { error: String(error) });
       toast(intl.formatMessage({ id: "settings.browser.htmlClickOpensBrowserSaveError" }));
     } finally {
       setSaving(false);

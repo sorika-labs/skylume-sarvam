@@ -10,7 +10,7 @@ const MAX_SESSION_AUTOMATION_INTERVAL = 200;
 /** 会话侧自定义重复 carrier 配对、范围或互斥校验失败。 */
 export class InvalidAutomationIntervalCarrierError extends Error {
   constructor(message: string) {
-    super(`非法的自定义重复入参：${message}`);
+    super(`Invalid custom repeat input: ${message}`);
     this.name = "InvalidAutomationIntervalCarrierError";
   }
 }
@@ -33,33 +33,33 @@ export function assertValidAutomationIntervalCarrier(input: {
   const { intervalUnit, interval, scheduleRule, relativeDelayMinutes, recurring, maxRuns } = input;
   if ((intervalUnit === undefined) !== (interval === undefined)) {
     throw new InvalidAutomationIntervalCarrierError(
-      "intervalUnit 与 interval 必须同时提交或同时省略",
+      "intervalUnit and interval must both be provided or both omitted",
     );
   }
   if (
     interval !== undefined &&
     (!Number.isInteger(interval) || interval < 1 || interval > MAX_SESSION_AUTOMATION_INTERVAL)
   ) {
-    throw new InvalidAutomationIntervalCarrierError("interval 必须是 1-200 的整数");
+    throw new InvalidAutomationIntervalCarrierError("interval must be an integer between 1 and 200");
   }
   if (intervalUnit !== undefined && relativeDelayMinutes !== undefined) {
     throw new InvalidAutomationIntervalCarrierError(
-      "intervalUnit 是周期 carrier，不能与一次性 relativeDelayMinutes 同时提交",
+      "intervalUnit is a recurring carrier and cannot be combined with one-shot relativeDelayMinutes",
     );
   }
   if (intervalUnit !== undefined && scheduleRule !== undefined) {
     throw new InvalidAutomationIntervalCarrierError(
-      "intervalUnit carrier 不能与直传 scheduleRule 同时提交",
+      "intervalUnit carrier cannot be combined with an explicit scheduleRule",
     );
   }
   // carrier 的真实语义是无限循环；若放行 recurring=false 或 maxRuns，repository 会
   // 在首次派发后按一次性 / 有限任务结束，留下 scheduleRule 与生命周期模式相互矛盾的数据。
   if (intervalUnit !== undefined && recurring === false) {
-    throw new InvalidAutomationIntervalCarrierError("intervalUnit carrier 必须使用 recurring=true");
+    throw new InvalidAutomationIntervalCarrierError("intervalUnit carrier requires recurring=true");
   }
   if (intervalUnit !== undefined && typeof maxRuns === "number") {
     throw new InvalidAutomationIntervalCarrierError(
-      "intervalUnit carrier 不能与有限 maxRuns 同时提交",
+      "intervalUnit carrier cannot be combined with a finite maxRuns",
     );
   }
 }

@@ -23,7 +23,7 @@ const maxBehindMainIndex = args.indexOf("--max-behind-main");
 const maxBehindMain =
   maxBehindMainIndex >= 0 ? Number(args[maxBehindMainIndex + 1]) : 50;
 if (!Number.isInteger(maxBehindMain) || maxBehindMain < 0) {
-  console.error("[freshness] --max-behind-main 需要一个非负整数");
+  console.error("[freshness] --max-behind-main requires a non-negative integer");
   process.exit(2);
 }
 const doFetch = !args.includes("--no-fetch");
@@ -43,7 +43,7 @@ try {
   upstream = await git("rev-parse", "--abbrev-ref", "@{upstream}");
 } catch {
   console.warn(
-    `[freshness] ${branch} 没有远端跟踪分支，跳过 behind-remote 检查（是否忘了 push -u？）`,
+    `[freshness] ${branch} has no remote tracking branch; skipping behind-remote check (did you forget push -u?)`,
   );
 }
 
@@ -52,7 +52,7 @@ if (upstream) {
   const behindRemote = Number(await git("rev-list", "--count", `HEAD..${upstream}`));
   if (behindRemote > 0) {
     failures.push(
-      `${branch} 落后 ${upstream} ${behindRemote} 个提交：先 git merge --ff-only ${upstream}`,
+      `${branch} is behind ${upstream} by ${behindRemote} commit(s): run git merge --ff-only ${upstream} first`,
     );
   }
 }
@@ -66,29 +66,29 @@ try {
   const behindMain = Number(
     await git("rev-list", "--count", `HEAD..origin/main`),
   );
-  mainReport = `相对 origin/main：ahead ${aheadMain} / behind ${behindMain}（阈值 ${maxBehindMain}）`;
+  mainReport = `vs origin/main: ahead ${aheadMain} / behind ${behindMain} (threshold ${maxBehindMain})`;
   if (behindMain > maxBehindMain) {
-    const message = `落后 origin/main ${behindMain} 个提交，超过阈值 ${maxBehindMain}`;
+    const message = `behind origin/main by ${behindMain} commit(s), exceeding threshold ${maxBehindMain}`;
     if (aheadMain === 0) {
-      failures.push(`${message}：git merge --ff-only origin/main 或重建分支`);
+      failures.push(`${message}: run git merge --ff-only origin/main or recreate the branch`);
     } else {
       console.warn(
-        `[freshness] 警告：${message}。这是特性/MR 分支（ahead ${aheadMain}），` +
-          `分叉本身正常；若要跟主线对齐请先确认 MR 状态（冻结中的 Draft MR 不要盲目 rebase）。`,
+        `[freshness] Warning: ${message}. This is a feature/MR branch (ahead ${aheadMain}), ` +
+          `so divergence is expected; confirm MR status before aligning with main (do not blindly rebase frozen Draft MRs).`,
       );
     }
   }
 } catch {
-  console.warn("[freshness] 仓库没有 origin/main，跳过 main 距离检查。");
+  console.warn("[freshness] Repository has no origin/main; skipping main distance check.");
 }
 
 if (failures.length > 0) {
-  console.error(`[freshness] 基线过期，拒绝在旧架构上开工（当前分支：${branch}）：`);
+  console.error(`[freshness] Baseline is stale; refusing to start work on outdated branch (${branch}):`);
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
 console.log(
-  `[freshness] 基线新鲜：${branch}${upstream ? `（与 ${upstream} 同步）` : ""}${
-    mainReport ? `，${mainReport}` : ""
+  `[freshness] Baseline is fresh: ${branch}${upstream ? ` (in sync with ${upstream})` : ""}${
+    mainReport ? `, ${mainReport}` : ""
   }`,
 );

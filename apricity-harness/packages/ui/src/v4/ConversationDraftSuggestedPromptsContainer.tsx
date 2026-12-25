@@ -119,10 +119,10 @@ export function ConversationDraftSuggestedPromptsContainer({
       await onboardingRecordService
         ?.updateRecordPreferences({ proactiveSuggestionsEnabled: false })
         .catch((cause: unknown) => {
-          logger.warn("[v4-suggested-prompts] 回写引导记录失败", { error: String(cause) });
+          logger.warn("[v4-suggested-prompts] Failed to write back onboarding record", { error: String(cause) });
         });
     } catch (error) {
-      logger.warn("[v4-suggested-prompts] 关闭推荐失败", { error: String(error) });
+      logger.warn("[v4-suggested-prompts] Failed to dismiss suggestions", { error: String(error) });
       toast(intl.formatMessage({ id: "chat.officeSuggestions.closeError" }));
     } finally {
       setClosing(false);
@@ -191,7 +191,7 @@ export function ConversationDraftSuggestedPromptsContainer({
             operationId: operation.operationId,
           });
         } catch (error) {
-          logger.warn("[v4-suggested-prompts] 取消旧插件操作失败，继续丢弃其迟到结果", {
+          logger.warn("[v4-suggested-prompts] Failed to cancel previous plugin operation, continuing to ignore late result", {
             operationId: operation.operationId,
             error: error instanceof Error ? error.message : String(error),
             workspaceKey,
@@ -401,7 +401,7 @@ export function ConversationDraftSuggestedPromptsContainer({
           operationId: retryOperation.operationId,
         };
         activeOperationRef.current = retryOperation;
-        logger.warn("[v4-suggested-prompts] 推荐插件安装失败，恢复确认态以便重试", {
+        logger.warn("[v4-suggested-prompts] Recommended plugin install failed, restoring confirmation state for retry", {
           error: errorMessage,
           operationId: flow.operationId,
           pluginId: flow.plugin.stableId,
@@ -511,7 +511,7 @@ export function ConversationDraftSuggestedPromptsContainer({
           restoreInstallConfirmation(toPluginMutationErrorMessage(error));
           return;
         }
-        logger.warn(`[v4-suggested-prompts] 推荐插件${kind === "install" ? "安装" : "启用"}失败`, {
+        logger.warn(`[v4-suggested-prompts] Failed to ${kind === "install" ? "install" : "enable"} recommended plugin`, {
           error: toPluginMutationErrorMessage(error),
           operationId: flow.operationId,
           pluginId: flow.plugin.stableId,
@@ -698,7 +698,7 @@ export function ConversationDraftSuggestedPromptsContainer({
         activeOperationRef.current = null;
       } catch (error) {
         if (operation.abort.signal.aborted || requestVersion !== requestVersionRef.current) return;
-        logger.warn("[v4-suggested-prompts] 推荐插件可信解析失败", {
+        logger.warn("[v4-suggested-prompts] Failed to resolve trusted recommended plugin", {
           error: error instanceof Error ? error.message : String(error),
           pluginId: plugin.stableId,
           workspaceKey,

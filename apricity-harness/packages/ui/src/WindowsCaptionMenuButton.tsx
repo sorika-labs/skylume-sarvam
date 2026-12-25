@@ -82,7 +82,7 @@ export function WindowsCaptionMenuButton({
       const payload = await platform.getUpdateState();
       setUpdateState(payload);
     } catch (error) {
-      logger.warn("[WindowsCaptionMenuButton] 同步自动更新状态失败", { error });
+      logger.warn("[WindowsCaptionMenuButton] Failed to sync auto-update status", { error });
     }
   }, [platform]);
 
@@ -96,7 +96,7 @@ export function WindowsCaptionMenuButton({
       const state = await platform.getApricityStdioTapDevState();
       setStdioTapDevState({ enabled: state.enabled, visible: state.visible });
     } catch (error) {
-      logger.warn("[WindowsCaptionMenuButton] 同步 stdio tap 状态失败", { error });
+      logger.warn("[WindowsCaptionMenuButton] Failed to sync stdio tap status", { error });
       setStdioTapDevState({ enabled: false, visible: false });
     }
   }, [platform]);

@@ -878,7 +878,7 @@ export function GitActionMenu({
     // 顶部 commit 入口改成“始终展示、异常时置灰”后，
     // 这里记录低频可用性日志，方便继续区分是仓库探测失败，
     // 还是 UI 交互本身出现了禁用/启用状态不一致。
-    logger.info("[GitActionMenu] 顶部 Git 操作入口可用性变化", {
+    logger.info("[GitActionMenu] Top Git action availability changed", {
       workspacePath,
       available: actionAvailable,
       primaryActionDisabled,
@@ -961,7 +961,7 @@ export function GitActionMenu({
         setCommitDialogLoading(false);
       } catch (error: unknown) {
         const message = getErrorMessage(error);
-        logger.warn("[GitActionMenu] 读取提交弹窗状态失败", {
+        logger.warn("[GitActionMenu] Failed to load commit dialog state", {
           workspacePath,
           error: message,
         });
@@ -995,7 +995,7 @@ export function GitActionMenu({
     async (state: GitCommitDialogState, includeUnstaged: boolean): Promise<string> => {
       const files = getCommitDialogFiles(state, includeUnstaged);
       const currentSessionFilePaths = getCurrentSessionFilePaths(state.activeTaskChangeSummary);
-      logger.info("[GitActionMenu] 开始生成提交消息", {
+      logger.info("[GitActionMenu] Starting commit message generation", {
         workspacePath,
         branchName: gitSummary.branchName,
         selectedFileCount: files.length,
@@ -1015,7 +1015,7 @@ export function GitActionMenu({
           : {}),
       });
 
-      logger.info("[GitActionMenu] 提交消息生成成功", {
+      logger.info("[GitActionMenu] Commit message generated", {
         workspacePath,
         branchName: gitSummary.branchName,
         providerId: result.providerId,
@@ -1059,7 +1059,7 @@ export function GitActionMenu({
       setCommitMessage(nextCommitMessage);
     } catch (error: unknown) {
       const message = getErrorMessage(error);
-      logger.warn("[GitActionMenu] 生成提交消息失败", {
+      logger.warn("[GitActionMenu] Failed to generate commit message", {
         workspacePath,
         branchName: gitSummary.branchName,
         error: message,
@@ -1084,7 +1084,7 @@ export function GitActionMenu({
   const pushCurrentBranch = useCallback(
     async (options?: { showToast?: boolean }) => {
       const result = await gitService.push({ workspacePath });
-      logger.info("[GitActionMenu] 推送更改成功", {
+      logger.info("[GitActionMenu] Changes pushed", {
         workspacePath,
         branchName: result.branchName,
         trackingBranchName: result.trackingBranchName,
@@ -1145,7 +1145,7 @@ export function GitActionMenu({
           setCommitMessage(nextCommitMessage);
         } catch (error: unknown) {
           const message = getErrorMessage(error);
-          logger.warn("[GitActionMenu] 生成提交消息失败", {
+          logger.warn("[GitActionMenu] Failed to generate commit message", {
             workspacePath,
             branchName: gitSummary.branchName,
             error: message,
@@ -1166,7 +1166,7 @@ export function GitActionMenu({
       let committed = false;
 
       try {
-        logger.info("[GitActionMenu] 开始提交当前更改", {
+        logger.info("[GitActionMenu] Starting commit of current changes", {
           workspacePath,
           branchName: gitSummary.branchName,
           selectedPathCount: stagePaths.length,
@@ -1192,7 +1192,7 @@ export function GitActionMenu({
           await pushCurrentBranch({ showToast: false });
         }
 
-        logger.info("[GitActionMenu] 提交当前更改成功", {
+        logger.info("[GitActionMenu] Committed current changes", {
           workspacePath,
           branchName: gitSummary.branchName,
           pushAfterCommit: Boolean(options?.pushAfterCommit),
@@ -1208,7 +1208,7 @@ export function GitActionMenu({
         onRefreshGit();
       } catch (error: unknown) {
         const message = getErrorMessage(error);
-        logger.warn("[GitActionMenu] 提交当前更改失败", {
+        logger.warn("[GitActionMenu] Failed to commit current changes", {
           workspacePath,
           error: message,
           committed,
@@ -1269,7 +1269,7 @@ export function GitActionMenu({
       onRefreshGit();
     } catch (error: unknown) {
       const message = getErrorMessage(error);
-      logger.warn("[GitActionMenu] 推送更改失败", {
+      logger.warn("[GitActionMenu] Failed to push changes", {
         workspacePath,
         error: message,
       });

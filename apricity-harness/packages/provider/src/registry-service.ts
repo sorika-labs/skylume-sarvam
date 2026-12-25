@@ -90,7 +90,7 @@ export class ProviderRegistryService {
 
   refresh(reason = "explicit"): Promise<ProviderRegistryServiceSnapshot> {
     this.#assertNotDisposed();
-    if (!this.#started) throw new Error("ProviderRegistryService 必须先 start() 再 refresh()");
+    if (!this.#started) throw new Error("ProviderRegistryService must call start() before refresh()");
     return this.#requestRefresh(reason);
   }
 
@@ -134,7 +134,7 @@ export class ProviderRegistryService {
     if (this.#disposed) return;
     this.#disposed = true;
     for (const dispose of this.#sourceDisposers.splice(0)) dispose();
-    const error = new Error("ProviderRegistryService 已 dispose");
+    const error = new Error("ProviderRegistryService has been disposed");
     for (const waiter of this.#refreshWaiters.splice(0)) waiter.reject(error);
     this.#changeListeners.clear();
     this.#errorListeners.clear();
@@ -299,7 +299,7 @@ export class ProviderRegistryService {
   }
 
   #assertNotDisposed(): void {
-    if (this.#disposed) throw new Error("ProviderRegistryService 已 dispose");
+    if (this.#disposed) throw new Error("ProviderRegistryService has been disposed");
   }
 }
 

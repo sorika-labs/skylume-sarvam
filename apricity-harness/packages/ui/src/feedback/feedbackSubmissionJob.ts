@@ -87,28 +87,28 @@ export interface StartFeedbackSubmissionJobOptions {
 type LogUploadAction = "continue";
 
 const DEFAULT_SUBMISSION_COPY: FeedbackSubmissionCopy = {
-  connectingLabel: "正在连接反馈服务",
-  connectingDetail: "创建成功后会继续上传截图和日志",
-  cancelingCreateLabel: "正在取消提交",
-  cancelingCreateDetail: "已收到取消请求，正在停止创建反馈。",
-  canceledLabel: "反馈提交已取消",
-  canceledDetail: "反馈提交已取消",
-  uploadingScreenshotLabel: "正在上传截图",
-  submittedLabel: "反馈已提交",
-  submittedDetail: "我们会尽快处理。",
-  failedLabel: "反馈提交失败",
-  networkErrorDetail: "无法连接反馈服务，请检查网络、VPN 或代理设置后重试。",
+  connectingLabel: "Connecting to feedback service",
+  connectingDetail: "Screenshots and logs will upload after creation",
+  cancelingCreateLabel: "Canceling submission",
+  cancelingCreateDetail: "Cancellation requested, stopping feedback creation.",
+  canceledLabel: "Feedback submission canceled",
+  canceledDetail: "Feedback submission canceled",
+  uploadingScreenshotLabel: "Uploading screenshots",
+  submittedLabel: "Feedback submitted",
+  submittedDetail: "We will review it shortly.",
+  failedLabel: "Feedback submission failed",
+  networkErrorDetail: "Unable to reach the feedback service. Check your network, VPN, or proxy settings and retry.",
   postCreateNetworkErrorDetail:
-    "反馈已创建，但后续材料上传失败。请打开已创建的反馈补充材料，不要重复提交。",
-  pausingLogLabel: "正在暂停日志上传",
-  pausingLogDetail: "已收到取消请求，稍等一下。",
-  exportingLogLabel: "正在导出完整日志",
-  exportingLogDetail: "会根据本机日志大小耗时数秒",
-  uploadingLogLabel: "正在上传完整日志",
-  logUploadSuccessLabel: "日志上传成功",
-  logUploadPausedLabel: "已暂停日志上传",
-  logUploadPausedDetail: "日志是定位问题的必需材料，请继续上传。",
-  preparingUploadDetail: "准备上传",
+    "Feedback was created, but uploading attachments failed. Open the existing ticket to add them instead of resubmitting.",
+  pausingLogLabel: "Pausing log upload",
+  pausingLogDetail: "Cancellation requested, please wait.",
+  exportingLogLabel: "Exporting full logs",
+  exportingLogDetail: "This may take a few seconds depending on log size",
+  uploadingLogLabel: "Uploading full logs",
+  logUploadSuccessLabel: "Log upload succeeded",
+  logUploadPausedLabel: "Log upload paused",
+  logUploadPausedDetail: "Logs are required to diagnose issues. Please resume uploading.",
+  preparingUploadDetail: "Preparing upload",
 };
 
 let nextJobSeq = 0;
@@ -177,7 +177,7 @@ export async function cancelFeedbackCreateSubmissionJob(
     const message = getErrorMessage(error);
     // cancelCreate 是跨 RPC 的 host 命令，host 断开或调用失败时不能把
     // fire-and-forget rejection 漏到全局，也不能按成功取消把后台 job 隐藏掉。
-    logger.warn("[FeedbackSubmissionJob] 取消反馈创建命令失败", {
+    logger.warn("[FeedbackSubmissionJob] Failed to cancel feedback creation command", {
       jobId: job.id,
       error: message,
     });
@@ -243,7 +243,7 @@ export function startFeedbackSubmissionJob(
 
   async function run(): Promise<{ ticketId: string }> {
     try {
-      logger.info("[FeedbackSubmissionJob] 开始后台提交反馈", { jobId });
+      logger.info("[FeedbackSubmissionJob] Starting background feedback submission", { jobId });
       const ticket = await options.feedbackService.create(options.ticketInput, {
         operationId: createOperationId,
       });
@@ -307,7 +307,7 @@ export function startFeedbackSubmissionJob(
         },
       });
       options.onCompleted?.(ticket.id);
-      logger.info("[FeedbackSubmissionJob] 后台反馈提交完成", {
+      logger.info("[FeedbackSubmissionJob] Background feedback submission completed", {
         jobId,
         ticketId: ticket.id,
       });
@@ -318,7 +318,7 @@ export function startFeedbackSubmissionJob(
         (cancelRequested || error instanceof FeedbackSubmissionCanceledError)
       ) {
         markCreateCanceled();
-        logger.info("[FeedbackSubmissionJob] 反馈提交已取消", { jobId });
+        logger.info("[FeedbackSubmissionJob] Feedback submission canceled", { jobId });
         throw new FeedbackSubmissionCanceledError(copy.canceledDetail);
       }
       const rawMessage = getErrorMessage(error);
@@ -338,7 +338,7 @@ export function startFeedbackSubmissionJob(
         },
       });
       options.onError?.(message);
-      logger.warn("[FeedbackSubmissionJob] 后台反馈提交失败", {
+      logger.warn("[FeedbackSubmissionJob] Background feedback submission failed", {
         jobId,
         error: rawMessage,
         displayError: message,

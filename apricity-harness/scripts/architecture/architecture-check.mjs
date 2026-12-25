@@ -26,7 +26,7 @@ function options(name) {
 
 if (command === "context") {
   const moduleId = args[1];
-  if (!moduleId) throw new Error("用法: pnpm architecture:context <module-id>");
+  if (!moduleId) throw new Error("Usage: pnpm architecture:context <module-id>");
   console.log(await generateContext({ cwd, moduleId }));
   process.exit(0);
 }
@@ -36,7 +36,7 @@ if (command === "adopt") {
   const roots = options("--root");
   if (!id || roots.length === 0) {
     throw new Error(
-      "用法: pnpm architecture:adopt <module-id> --root <dir> [--root <dir2>] [--layer domain|app|adapters|ui] [--owner <group>] [--requires a,b]",
+      "Usage: pnpm architecture:adopt <module-id> --root <dir> [--root <dir2>] [--layer domain|app|adapters|ui] [--owner <group>] [--requires a,b]",
     );
   }
   const summary = await adoptModule({
@@ -52,11 +52,11 @@ if (command === "adopt") {
   });
   console.log(
     [
-      `adopted: ${summary.id}${summary.registered ? "（新登记）" : "（已存在，置为 managed）"}`,
+      `adopted: ${summary.id}${summary.registered ? " (newly registered)" : " (existing, marked managed)"}`,
       `roots: ${summary.roots.join(", ")}`,
       `requires: ${summary.requires.join(", ") || "none"}`,
       `created: ${summary.created.join(", ") || "none"}`,
-      "next: 填写 contract.ts 与 CONTRACT.md，运行 pnpm architecture:check -- --changed",
+      "next: fill in contract.ts and CONTRACT.md, then run pnpm architecture:check -- --changed",
     ].join("\n"),
   );
   process.exit(0);
@@ -88,7 +88,7 @@ if (command === "baseline:update") {
     scope: result.changedClosure,
   });
   console.log(
-    `baseline updated: ${entries.length} violations${changed ? "（--changed：仅替换变更闭包内的条目）" : ""}`,
+    `baseline updated: ${entries.length} violations${changed ? " (--changed: replaced entries in changed closure only)" : ""}`,
   );
   process.exit(0);
 }

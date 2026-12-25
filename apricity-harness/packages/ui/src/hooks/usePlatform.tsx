@@ -22,7 +22,7 @@ export function PlatformProvider({
 export function usePlatform(): IPlatformService {
   const ctx = useOptionalPlatform();
   if (!ctx) {
-    throw new Error("usePlatform 必须在 PlatformProvider 内使用");
+    throw new Error("usePlatform must be used within PlatformProvider");
   }
   return ctx;
 }

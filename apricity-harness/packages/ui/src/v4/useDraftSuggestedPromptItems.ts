@@ -27,14 +27,14 @@ export function useDraftSuggestedPromptItems({
     const error = clientScenes.error;
     if (!error) return;
     if (isClientScenesBusinessError(error)) {
-      logger.warn("[v4-suggested-prompts] Client scenes 返回失败，推荐列表保持为空", {
+      logger.warn("[v4-suggested-prompts] Client scenes returned failure, keeping suggestions empty", {
         code: error.code,
         message: error.responseMessage,
         workspaceKey,
       });
       return;
     }
-    logger.warn("[v4-suggested-prompts] Client scenes 请求失败，推荐列表保持为空", {
+    logger.warn("[v4-suggested-prompts] Client scenes request failed, keeping suggestions empty", {
       error: error.message,
       workspaceKey,
     });

@@ -80,7 +80,7 @@ export function QuickPickCommandDialog({
                     onSelect={() => {
                       onOpenChange(false);
                       void Promise.resolve(command.run()).catch((error) => {
-                        logger.error("[QuickPick] 命令执行失败", {
+                        logger.error("[QuickPick] Command execution failed", {
                           commandId: command.id,
                           error,
                         });

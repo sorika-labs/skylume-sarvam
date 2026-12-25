@@ -107,7 +107,7 @@ export function useSkills(options: UseSkillsOptions): ConversationSkillCatalogSt
       .catch((error: unknown) => {
         if (cancelled || seq !== requestSeqRef.current) return;
         const message = error instanceof Error ? error.message : String(error);
-        logger.warn("[useSkills] 拉取对话 Skill catalog 失败", {
+        logger.warn("[useSkills] Failed to fetch conversation skill catalog", {
           error: message,
           requestKey,
         });

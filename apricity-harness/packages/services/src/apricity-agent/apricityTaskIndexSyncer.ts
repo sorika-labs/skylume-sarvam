@@ -327,7 +327,7 @@ export function createApricityTaskIndexSyncer(
     error: unknown,
     retryKind: TopicRetryKind,
   ): void => {
-    const message = `task index ${topic} 订阅失败 reason=${reason} workspace=${state.target.workspacePath}`;
+    const message = `Failed to subscribe to task index ${topic} reason=${reason} workspace=${state.target.workspacePath}`;
     if (retryKind === "provider-not-ready") {
       // 新用户尚未配置模型是正常等待态；每个 workspace 的两个 topic 若持续 warn，
       // 会在用户进行任何操作前先制造日志风暴。debug 在 production 构建中不会落盘。
@@ -418,7 +418,7 @@ export function createApricityTaskIndexSyncer(
     } catch (error) {
       logger.warn(
         undefined,
-        `清理 task index sessions-index 订阅失败 workspace=${state.target.workspacePath}`,
+        `Failed to clean up task index sessions-index subscription workspace=${state.target.workspacePath}`,
         error,
       );
     }
@@ -436,7 +436,7 @@ export function createApricityTaskIndexSyncer(
     } catch (error) {
       logger.warn(
         undefined,
-        `清理 task index workspace-config 订阅失败 workspace=${state.target.workspacePath}`,
+        `Failed to clean up task index workspace-config subscription workspace=${state.target.workspacePath}`,
         error,
       );
     }
@@ -520,7 +520,7 @@ export function createApricityTaskIndexSyncer(
     } catch (error) {
       logger.warn(
         undefined,
-        `回源同步 task index 行失败 reason=${reason} taskId=${target.sessionId}`,
+        `Failed to resync task index row from source reason=${reason} taskId=${target.sessionId}`,
         error,
       );
     }
@@ -604,7 +604,7 @@ export function createApricityTaskIndexSyncer(
       );
     } catch (error) {
       if (isLiveState(state))
-        logger.warn(undefined, "CLI 会话对账未完成，保留已有行和待交接意图", error);
+        logger.warn(undefined, "CLI session reconciliation incomplete; keeping existing rows and pending handoff intent", error);
     }
   }
 
@@ -623,7 +623,7 @@ export function createApricityTaskIndexSyncer(
     emitTerminalAndReady(target, summary);
     const failed = summary.phase === "error";
     const unreadSignal = resolveTerminalUnreadSignal(summary);
-    logger.debug(undefined, "task 终态未读裁决", {
+    logger.debug(undefined, "Task terminal unread decision", {
       goalStatus: summary.goalStatus ?? null,
       phase: summary.phase,
       taskId: target.sessionId,
@@ -657,7 +657,7 @@ export function createApricityTaskIndexSyncer(
       .catch((error) => {
         logger.warn(
           undefined,
-          `同步 v4 phase 终态到 task index 失败 taskId=${target.sessionId}`,
+          `Failed to sync v4 terminal phase to task index taskId=${target.sessionId}`,
           error,
         );
       });
@@ -682,7 +682,7 @@ export function createApricityTaskIndexSyncer(
       .catch((error) => {
         logger.warn(
           undefined,
-          `同步 v4 标题变更到 task index 失败 taskId=${target.sessionId}`,
+          `Failed to sync v4 title change to task index taskId=${target.sessionId}`,
           error,
         );
       });
@@ -720,7 +720,7 @@ export function createApricityTaskIndexSyncer(
         .then((meta) => {
           if (meta) emitWorkspaceTaskListChanged(broadcastTargetFrom(target), meta, "task_created");
         })
-        .catch((error) => logger.warn(undefined, "同步新会话事实失败", error));
+        .catch((error) => logger.warn(undefined, "Failed to sync new session fact", error));
       return;
     }
     const title = next.title.trim();
@@ -728,7 +728,7 @@ export function createApricityTaskIndexSyncer(
       applyTitleChange(target, next);
     } else {
       void mirrorSummary(target, next).catch((error) =>
-        logger.warn(undefined, "同步 CLI 会话事实失败", error),
+        logger.warn(undefined, "Failed to sync CLI session fact", error),
       );
     }
   }
@@ -762,7 +762,7 @@ export function createApricityTaskIndexSyncer(
     if (failedCount > 0) {
       logger.warn(
         undefined,
-        `首次 sessions-index 基线补齐 task index 失败 workspace=${resolveWorkspaceKey(state.target)} failed=${failedCount} total=${candidates.length}`,
+        `Initial sessions-index baseline backfill to task index failed workspace=${resolveWorkspaceKey(state.target)} failed=${failedCount} total=${candidates.length}`,
         firstError,
       );
     }
@@ -922,7 +922,7 @@ export function createApricityTaskIndexSyncer(
         discardIndexRecovery(state);
         logger.warn(
           undefined,
-          `task index sessions-index resync 失败，改用新鲜订阅 workspace=${state.target.workspacePath}`,
+          `task index sessions-index resync failed; falling back to fresh subscription workspace=${state.target.workspacePath}`,
           error,
         );
         void subscribeIndexTopic(state, "resync-failed", true);
@@ -983,7 +983,7 @@ export function createApricityTaskIndexSyncer(
         discardConfigRecovery(state);
         logger.warn(
           undefined,
-          `task index workspace-config resync 失败，改用新鲜订阅 workspace=${state.target.workspacePath}`,
+          `task index workspace-config resync failed; falling back to fresh subscription workspace=${state.target.workspacePath}`,
           error,
         );
         void subscribeConfigTopic(state, "resync-failed", true);
@@ -1067,7 +1067,7 @@ export function createApricityTaskIndexSyncer(
         }).catch((error) => {
           logger.warn(
             undefined,
-            `子代理历史列表索引修复失败 workspace=${resolveWorkspaceKey(state.target)}`,
+            `Failed to repair subagent history index workspace=${resolveWorkspaceKey(state.target)}`,
             error,
           );
         });
@@ -1123,7 +1123,7 @@ export function createApricityTaskIndexSyncer(
           workspaceIdentity: target.workspaceIdentity,
           taskId: delta.sessionId,
         })
-        .catch((error) => logger.warn(undefined, "同步 CLI 删除事实失败", error));
+        .catch((error) => logger.warn(undefined, "Failed to sync CLI deletion fact", error));
     }
     state.indexSeq = frame.toSeq;
     state.indexHasAppliedBase = true;
@@ -1801,7 +1801,7 @@ export function createApricityTaskIndexSyncer(
         presentation: { model: normalizedModel },
       });
     } catch (error) {
-      logger.warn(undefined, `同步 task 模型到 task index 失败 taskId=${target.sessionId}`, error);
+      logger.warn(undefined, `Failed to sync task model to task index taskId=${target.sessionId}`, error);
       return null;
     }
   }

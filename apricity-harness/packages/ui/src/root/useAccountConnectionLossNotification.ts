@@ -34,7 +34,7 @@ export function useAccountConnectionLossNotification(
       try {
         suggestion = await prepareAccountConnectionSwitch(services, event);
       } catch (error) {
-        logger.lifecycle.warn("[AccountConnection] 无法确认替代套餐，仅提示状态", { error });
+        logger.lifecycle.warn("[AccountConnection] Unable to confirm fallback plan, showing status only", { error });
       }
       if (!event.isCurrent()) return;
       const { intl: copy } = latest.current;
@@ -71,10 +71,10 @@ export function useAccountConnectionLossNotification(
             try {
               await latest.current.refreshAppSettings?.();
             } catch (error) {
-              logger.lifecycle.warn("[AccountConnection] 连接已保存，设置快照刷新失败", { error });
+              logger.lifecycle.warn("[AccountConnection] Connection saved, settings snapshot refresh failed", { error });
             }
           } catch (error) {
-            logger.lifecycle.warn("[AccountConnection] 手动切换套餐失败", { error });
+            logger.lifecycle.warn("[AccountConnection] Manual plan switch failed", { error });
             if (!event.isCurrent()) return;
             // Toast 点击会自动关闭。失败时给同一建议的显式重试，不能后台选新目标。
             id = toast(
@@ -121,7 +121,7 @@ export function useAccountConnectionLossNotification(
       .getView()
       .then(accept)
       .catch((error) => {
-        logger.lifecycle.warn("[AccountConnection] 初次读取失败，等待正常刷新", { error });
+        logger.lifecycle.warn("[AccountConnection] Initial load failed, waiting for regular refresh", { error });
       });
     return () => {
       observer.dispose();

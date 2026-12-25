@@ -516,7 +516,7 @@ export function PptxPreviewViewer({
         if (cancelled || generation !== generationRef.current) {
           return;
         }
-        logger.error("[PptxPreviewViewer] PPTX 解析失败", error);
+        logger.error("[PptxPreviewViewer] PPTX parse failed", error);
         setLoadError(true);
       });
 
@@ -600,7 +600,7 @@ export function PptxPreviewViewer({
     if (generation !== generationRef.current) {
       return;
     }
-    logger.error("[PptxPreviewViewer] PPTX 页面渲染失败", error);
+    logger.error("[PptxPreviewViewer] PPTX slide render failed", error);
     setLoadError(true);
   }, []);
   const handlePageNavigate = useCallback(
@@ -706,7 +706,7 @@ export function PptxPreviewViewer({
         })
         .catch((error: unknown) => {
           if (referenceGeneration === generationRef.current) {
-            logger.error("[PptxPreviewViewer] 创建 PPTX 元素引用失败", error);
+            logger.error("[PptxPreviewViewer] Failed to create PPTX element reference", error);
           }
         })
         .finally(() => {
@@ -758,7 +758,7 @@ export function PptxPreviewViewer({
       }
       toast(labels.exportPdfSuccess(saveResult.path));
     } catch (error) {
-      logger.error("[PptxPreviewViewer] PPTX 导出 PDF 失败", error);
+      logger.error("[PptxPreviewViewer] Failed to export PPTX as PDF", error);
       toast(labels.exportPdfFailed);
     } finally {
       printHost?.dispose();

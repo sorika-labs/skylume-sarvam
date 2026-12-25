@@ -240,7 +240,7 @@ export function CodingPlanEmbeddedWebviewDialog({
         // 注入失败时必须给出可重试状态，否则页面会停留在未登录/骨架态且用户无法恢复。
         if (generation !== authGeneration.current) return;
         setAuthError(error instanceof Error ? error.message : String(error));
-        logger.warn("[CodingPlanEmbeddedWebviewDialog] 注入购买凭据失败", {
+        logger.warn("[CodingPlanEmbeddedWebviewDialog] Failed to inject purchase credentials", {
           provider,
           error,
         });
@@ -295,7 +295,7 @@ export function CodingPlanEmbeddedWebviewDialog({
     } catch (error) {
       // 三方支付页导航 churn 中 webview 可能短暂未 attach。
       // 导航按钮只是辅助控件，同步失败不应影响支付流程。
-      logger.debug("[CodingPlanEmbeddedWebviewDialog] 同步 webview 导航状态失败", {
+      logger.debug("[CodingPlanEmbeddedWebviewDialog] Failed to sync webview navigation state", {
         error: error instanceof Error ? error.message : String(error),
       });
     }
@@ -342,7 +342,7 @@ export function CodingPlanEmbeddedWebviewDialog({
         void element
           .executeJavaScript(createCodingPlanScrollbarHideScript(), true)
           .catch((error) => {
-            logger.debug("[CodingPlanEmbeddedWebviewDialog] 隐藏 webview 滚动条失败", {
+            logger.debug("[CodingPlanEmbeddedWebviewDialog] Failed to hide webview scrollbar", {
               error: error instanceof Error ? error.message : String(error),
             });
           });
@@ -375,7 +375,7 @@ export function CodingPlanEmbeddedWebviewDialog({
           return;
         }
         const description = event.errorDescription || String(event.errorCode);
-        logger.warn("[CodingPlanEmbeddedWebviewDialog] webview 加载失败", {
+        logger.warn("[CodingPlanEmbeddedWebviewDialog] Webview failed to load", {
           provider,
           errorCode: event.errorCode,
           errorDescription: event.errorDescription,
@@ -387,7 +387,7 @@ export function CodingPlanEmbeddedWebviewDialog({
       };
       // render-process-gone: 渲染进程崩溃/OOM/被杀，webview 已无法恢复，同样进入错误态。
       const handleRenderProcessGone = (event: ElectronWebviewRenderProcessGoneEvent) => {
-        logger.warn("[CodingPlanEmbeddedWebviewDialog] webview 渲染进程崩溃", {
+        logger.warn("[CodingPlanEmbeddedWebviewDialog] Webview renderer process crashed", {
           provider,
           reason: event.details.reason,
           exitCode: event.details.exitCode,
@@ -416,13 +416,13 @@ export function CodingPlanEmbeddedWebviewDialog({
         const raw = event.args[0] as CodingPlanPurchaseCompletePayload | undefined;
         if (raw?.provider !== expectedProviderRef.current) {
           // payload 不合法，忽略，避免伪造或脏数据触发刷新。
-          logger.warn("[CodingPlanEmbeddedWebviewDialog] 收到非法的购买完成 payload", {
+          logger.warn("[CodingPlanEmbeddedWebviewDialog] Received invalid purchase completion payload", {
             channel: event.channel,
             providerMatches: raw?.provider === expectedProviderRef.current,
           });
           return;
         }
-        logger.info("[CodingPlanEmbeddedWebviewDialog] 收到官网购买完成信号，触发刷新", {
+        logger.info("[CodingPlanEmbeddedWebviewDialog] Received purchase completion signal, triggering refresh", {
           provider: raw.provider,
           timestamp: raw.timestamp,
         });

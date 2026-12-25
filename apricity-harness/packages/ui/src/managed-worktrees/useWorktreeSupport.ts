@@ -42,7 +42,7 @@ export function useWorktreeSupport(
       },
       (error: unknown) => {
         // 查询失败按不可见处理：保留原有一键分叉，不阻断对话。
-        logger.warn("[worktree] 读取 worktree 能力失败", { error });
+        logger.warn("[worktree] Failed to check worktree support", { error });
         if (!disposed) setState({ key, support: HIDDEN });
       },
     );

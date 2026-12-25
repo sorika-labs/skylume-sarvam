@@ -49,6 +49,6 @@ export class NodeModelSelectionConfigRepository {
   }
 
   #assertNotDisposed(): void {
-    if (this.#disposed) throw new Error("NodeModelSelectionConfigRepository 已 dispose");
+    if (this.#disposed) throw new Error("NodeModelSelectionConfigRepository has been disposed");
   }
 }

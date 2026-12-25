@@ -162,7 +162,7 @@ export class WSLBackend implements IRemoteBackend {
     await this.ensureAvailable();
     const resolvedInfo = await this.resolveInfo();
     if (!resolvedInfo.distroName || !resolvedInfo.userName) {
-      throw new Error("无法解析 WSL 实际 distro/user 身份");
+      throw new Error("Failed to resolve actual WSL distro/user identity");
     }
     return {
       distro: resolvedInfo.distroName,
@@ -497,7 +497,7 @@ export class WSLBackend implements IRemoteBackend {
 
   private assertNotDisposed(): void {
     if (this.disposed) {
-      throw new Error("WSL backend 已释放，无法启动新命令");
+      throw new Error("WSL backend has been disposed; cannot start a new command");
     }
   }
 
@@ -528,12 +528,12 @@ export class WSLBackend implements IRemoteBackend {
 
   private async ensureAvailable(): Promise<void> {
     if (process.platform !== "win32") {
-      throw new Error("WSL 连接仅支持在 Windows 上使用");
+      throw new Error("WSL connections are only supported on Windows");
     }
 
     const available = await isWSLAvailable((args) => this.execWslForBuffer(args));
     if (!available) {
-      throw new Error("当前系统未检测到可用的 WSL 环境");
+      throw new Error("No usable WSL environment detected on this system");
     }
   }
 
@@ -554,7 +554,7 @@ export class WSLBackend implements IRemoteBackend {
         .map((line) => line.trim())
         .lastIndexOf(WSL_IDENTITY_SENTINEL);
       if (sentinelIndex < 0) {
-        throw new Error("无法解析 WSL 身份：探测输出缺少身份标记");
+        throw new Error("Failed to resolve WSL identity: probe output is missing the identity marker");
       }
       const [reportedDistroName = "", actualUserName = "", ...homeLines] = identityLines.slice(
         sentinelIndex + 1,
@@ -570,11 +570,11 @@ export class WSLBackend implements IRemoteBackend {
         listedDistroName ?? selected?.name ?? (reportedDistroName.trim() || launchDistroName);
       const userName = actualUserName.trim() || requestedUserName;
       if (userName && !isValidWslUser(userName)) {
-        throw new Error("无法解析 WSL 身份：user 无效");
+        throw new Error("Failed to resolve WSL identity: invalid user");
       }
       const homeDir = homeLines.join("\n").trim();
       if (!homeDir) {
-        throw new Error("无法解析 WSL 用户 HOME");
+        throw new Error("Failed to resolve WSL user HOME");
       }
 
       return {
@@ -616,7 +616,7 @@ export class WSLBackend implements IRemoteBackend {
           distro.name.localeCompare(requestedDistro, undefined, { sensitivity: "base" }) === 0,
       );
       if (!matched) {
-        throw new Error(`未找到名为 ${this.options.distro} 的 WSL distro`);
+        throw new Error(`WSL distro named ${this.options.distro} was not found`);
       }
 
       return matched;

@@ -84,15 +84,15 @@ function readPosixProcessList(options: ProcessTreeTerminatorOptions): ProcessIde
     },
   );
   if (result.error) {
-    warn(options, "查询 runtime 后代进程失败（进程表查询）:", result.error);
+    warn(options, "Failed to query runtime descendant processes (process table lookup): ", result.error);
     return [];
   }
   if (result.signal === "SIGTERM" || result.signal === "SIGKILL") {
-    warn(options, `查询 runtime 后代进程失败（进程表超时） signal=${result.signal}`);
+    warn(options, `Failed to query runtime descendant processes (process table timeout) signal=${result.signal}`);
     return [];
   }
   if (result.status !== 0 || !result.stdout) {
-    warn(options, `查询 runtime 后代进程失败（进程表查询） status=${result.status ?? "unknown"}`);
+    warn(options, `Failed to query runtime descendant processes (process table lookup) status=${result.status ?? "unknown"}`);
     return [];
   }
   return parsePosixProcessList(result.stdout, includeCommand);
@@ -120,7 +120,7 @@ function readWindowsProcessList(options: ProcessTreeTerminatorOptions): readonly
   if (result.error || result.status !== 0 || !result.stdout) {
     warn(
       options,
-      `查询 Windows runtime 进程表失败 status=${result.status ?? "unknown"}:`,
+      `Failed to query Windows runtime process table status=${result.status ?? "unknown"}:`,
       result.error ?? result.stderr,
     );
     return [];

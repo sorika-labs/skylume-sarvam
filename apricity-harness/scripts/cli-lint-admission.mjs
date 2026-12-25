@@ -3,7 +3,7 @@ import { posix } from "node:path";
 /** 当前各包都是直接 oxlint；未知脚本必须显式接入，不能被枚举器悄悄漏过。 */
 export function parseLintCommand(command) {
   if (!/^oxlint(?: [\w./*-]+)*$/u.test(command) || /(?:--format| -f)(?: |$)/u.test(command))
-    throw new Error(`不支持的 CLI lint 命令：${command}`);
+    throw new Error(`Unsupported CLI lint command: ${command}`);
   return command.split(" ").slice(1);
 }
 

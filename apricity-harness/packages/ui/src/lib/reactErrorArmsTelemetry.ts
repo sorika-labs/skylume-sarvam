@@ -89,13 +89,13 @@ export function reportReactErrorToArms(params: {
     const payload = buildReactErrorArmsPayload(params);
     void Promise.resolve(armsReporter.reportArmsCustomEvent(payload)).catch((error) => {
       // 原因：ARMS 属观测链路，错误边界的 fallback 恢复流程不得因埋点失败而中断。
-      logger.warn("[react-error] ARMS 自定义事件上报失败", {
+      logger.warn("[react-error] ARMS custom event report failed", {
         scope: params.scope ?? "app",
         error: error instanceof Error ? error.message : String(error),
       });
     });
   } catch (error) {
-    logger.warn("[react-error] ARMS 自定义事件上报异常", {
+    logger.warn("[react-error] ARMS custom event report threw an error", {
       scope: params.scope ?? "app",
       error: error instanceof Error ? error.message : String(error),
     });

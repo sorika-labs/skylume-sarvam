@@ -57,7 +57,7 @@ export function createAccountProviderCredentialService(
         if (
           !isSameOAuthAccountMaterial(account, await options.loadOAuthAccountMaterial(input.family))
         ) {
-          log.warn(undefined, "项目 Token 签发期间登录态变化，丢弃结果", {
+          log.warn(undefined, "Auth state changed during project token issuance; discarding result", {
             family: input.family,
           });
           throw new Error("project_token_scope_invalidated");

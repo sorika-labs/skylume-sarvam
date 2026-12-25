@@ -158,7 +158,7 @@ function WorkflowRunSettingsForm({
       (ack) => {
         const next = describeWorkflowRunSettingsRejection(ack);
         if (next !== undefined) {
-          logger.warn("[workflow-run] 调整设置被拒绝", {
+          logger.warn("[workflow-run] Settings update rejected", {
             reasonCode: ack.reasonCode,
             runId: run.runId,
             status: ack.status,
@@ -174,7 +174,7 @@ function WorkflowRunSettingsForm({
         onClose();
       },
       (error: unknown) => {
-        logger.warn("[workflow-run] 调整设置命令失败", { runId: run.runId, error: String(error) });
+        logger.warn("[workflow-run] Settings update command failed", { runId: run.runId, error: String(error) });
         setRejection({
           reason: "generic",
           code: error instanceof Error ? error.message : String(error),

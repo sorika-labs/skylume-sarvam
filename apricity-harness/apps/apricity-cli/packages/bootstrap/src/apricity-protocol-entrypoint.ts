@@ -251,7 +251,7 @@ export async function runApricityProtocolAgent(
       disposeLate: (runtime) => runtime.dispose(),
     });
     options.lifecycle?.signal.throwIfAborted();
-    logger.info("Worker Provider Registry 已就绪", {
+    logger.info("Worker Provider Registry ready", {
       accountRevision: providerRegistryRuntime.snapshot.sourceRevisions.account,
       configRevision: providerRegistryRuntime.snapshot.sourceRevisions.config,
       event: "apricity_protocol.provider_registry.ready",

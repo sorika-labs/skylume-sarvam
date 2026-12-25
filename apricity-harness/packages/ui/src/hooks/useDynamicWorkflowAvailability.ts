@@ -62,7 +62,7 @@ export function useDynamicWorkflowUserModeSync(params: {
       try {
         await apricityAgentService.syncDynamicWorkflowUserMode(userMode ? { mode: userMode } : {});
       } catch (error) {
-        logger.warn("[dynamic-workflow] 用户选择同步到 Host 失败", {
+        logger.warn("[dynamic-workflow] Failed to sync user selection to host", {
           error: error instanceof Error ? error.message : String(error),
         });
       }
@@ -70,7 +70,7 @@ export function useDynamicWorkflowUserModeSync(params: {
       // 重建 create 与目录重读会在 Host 侧等这条队列（launch.md「When it takes effect」）。
       // 同步失败也作废：本机 Host 每次创建都读设置文件，重建拿到的仍是当前选择。
       useApricitySessionStore.getState().invalidateDraftsForDynamicWorkflowModeChange();
-      logger.info("[dynamic-workflow] 模式变化，草稿预热会话与 slash 目录已作废", {
+      logger.info("[dynamic-workflow] Mode changed, invalidating draft prewarm session and slash catalog", {
         userMode: userMode ?? null,
       });
       await reload(codingPlanSubscriptionService);

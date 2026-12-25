@@ -19,7 +19,7 @@ export type AccountProviderCredentialScope = {
  */
 export function accountProviderCredentialKey(input: AccountProviderCredentialScope): string {
   const providerId = required(input.providerId, "Provider ID");
-  const accountIdentity = required(input.accountIdentity, "账号身份");
+  const accountIdentity = required(input.accountIdentity, "account identity");
   const scope =
     input.planKind === "team-coding-plan"
       ? [
@@ -37,6 +37,6 @@ export function accountProviderCredentialKey(input: AccountProviderCredentialSco
 
 function required(value: string, label: string): string {
   const normalized = value.trim();
-  if (!normalized) throw new Error(`Account Provider 缺少${label}`);
+  if (!normalized) throw new Error(`Account Provider is missing ${label}`);
   return normalized;
 }

@@ -120,7 +120,7 @@ export function resolveAccountProviderConfigs(
     const configured = input.configuredProviders.get(providerId);
     if (!configured || configured.access?.type !== "apricity-account") return undefined;
     if (resolving.has(providerId)) {
-      throw new Error(`Account Provider 权益继承存在循环: ${providerId}`);
+      throw new Error(`Circular Account Provider entitlement inheritance detected: ${providerId}`);
     }
     resolving.add(providerId);
     const connection = connectionByProviderId.get(providerId) ?? {
@@ -177,21 +177,21 @@ function indexConnections(
   const result = new Map<ProviderId, AccountProviderConnectionResult>();
   for (const connection of connections) {
     if (result.has(connection.providerId)) {
-      throw new Error(`重复 Account Provider 连接结果: ${connection.providerId}`);
+      throw new Error(`Duplicate Account Provider connection result: ${connection.providerId}`);
     }
     const configured = configuredProviders.get(connection.providerId);
     if (!configured) {
-      throw new Error(`Account 连接指向未配置 Provider: ${connection.providerId}`);
+      throw new Error(`Account connection points to unconfigured Provider: ${connection.providerId}`);
     }
     if (!isAccountConstrainedProvider(configured)) {
-      throw new Error(`Account 连接指向非 Account Provider: ${connection.providerId}`);
+      throw new Error(`Account connection points to non-Account Provider: ${connection.providerId}`);
     }
     const sourceId = connection.entitlementSourceProviderId;
     if (sourceId === connection.providerId) {
-      throw new Error(`Account Provider 不能继承自身权益: ${connection.providerId}`);
+      throw new Error(`Account Provider cannot inherit entitlement from itself: ${connection.providerId}`);
     }
     if (sourceId && !configuredProviders.get(sourceId)) {
-      throw new Error(`Account Provider 权益母体未配置: ${connection.providerId} -> ${sourceId}`);
+      throw new Error(`Account Provider entitlement source is not configured: ${connection.providerId} -> ${sourceId}`);
     }
     result.set(connection.providerId, connection);
   }

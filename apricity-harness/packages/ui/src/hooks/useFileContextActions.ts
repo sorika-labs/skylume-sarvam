@@ -52,7 +52,7 @@ export function useFileContextActions(options: FileContextActionOptions = {}) {
 
   const copyPathText = useCallback(async (path: string) => {
     if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
-      logger.warn("[FileContextActions] 复制文件路径失败", {
+      logger.warn("[FileContextActions] Failed to copy file path", {
         path,
         error: "clipboard-unavailable",
       });
@@ -60,9 +60,9 @@ export function useFileContextActions(options: FileContextActionOptions = {}) {
     }
     try {
       await navigator.clipboard.writeText(path);
-      logger.info("[FileContextActions] 文件路径已复制", { path });
+      logger.info("[FileContextActions] Copied file path", { path });
     } catch (error) {
-      logger.warn("[FileContextActions] 复制文件路径失败", {
+      logger.warn("[FileContextActions] Failed to copy file path", {
         path,
         error: error instanceof Error ? error.message : String(error),
       });
@@ -99,7 +99,7 @@ export function useFileContextActions(options: FileContextActionOptions = {}) {
       if (result.success) {
         return;
       }
-      logger.warn("[FileContextActions] 在文件管理器中显示条目失败", {
+      logger.warn("[FileContextActions] Failed to reveal item in file manager", {
         path: target.path,
         openPath,
         error: result.error ?? "unknown-error",
@@ -129,7 +129,7 @@ export function useFileContextActions(options: FileContextActionOptions = {}) {
       if (result.success) {
         return;
       }
-      logger.warn("[FileContextActions] 定位并选中文件失败，回退到打开所在目录", {
+      logger.warn("[FileContextActions] Failed to select file, falling back to opening parent directory", {
         path: target.path,
         locatorId,
         error: result.error ?? "unknown-error",

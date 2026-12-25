@@ -48,7 +48,7 @@ function useServicesHomeDir(services: IServiceAccessor | undefined): string | un
         if (current) setSnapshot({ services, homedir: result.homedir });
       },
       (error: unknown) => {
-        if (current) logger.warn("[settings-scope] 读取设备 home 目录失败", error);
+        if (current) logger.warn("[settings-scope] Failed to read device home directory", error);
       },
     );
     return () => {
@@ -73,7 +73,7 @@ function useRemoteUserServices(sourceServerId: string | null, online: boolean) {
     let current = true;
     setFailedSourceServerId(null);
     ensureSourceSettingsServices(sourceServerId, request).catch((error: unknown) => {
-      logger.warn("[settings-scope] 申请设备配置连接失败", {
+      logger.warn("[settings-scope] Failed to request device config connection", {
         sourceServerId,
         error: error instanceof Error ? error.message : String(error),
       });

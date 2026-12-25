@@ -113,7 +113,7 @@ export function useRecommendedUiPlugins(target: {
     } catch (error) {
       if (isCurrent()) {
         const message = error instanceof Error ? error.message : String(error);
-        logger.warn("[plugin-ui] 推荐插件操作失败", { pluginId: item.id, message });
+        logger.warn("[plugin-ui] Recommended plugin action failed", { pluginId: item.id, message });
         setFailure({ context, message });
       }
     }
@@ -132,7 +132,7 @@ export function useRecommendedUiPlugins(target: {
       );
     } catch (error) {
       if (!isCurrent()) return undefined;
-      logger.warn("[plugin-ui] 推荐面板读取失败", { pluginId, message: String(error) });
+      logger.warn("[plugin-ui] Failed to load recommendation panel", { pluginId, message: String(error) });
       return null;
     }
   };

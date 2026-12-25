@@ -198,7 +198,7 @@ export function useGroupedDrag({
       setPreview(null);
       return;
     }
-    logger.debug("[task-groups] 旧版手势提交单节点", command);
+    logger.debug("[task-groups] Legacy gesture committed single node", command);
     pendingPreview.current = next;
     setPreview(next);
     // 按这次手势的身份收口，旧命令迟到不能清除后来手势的预览。

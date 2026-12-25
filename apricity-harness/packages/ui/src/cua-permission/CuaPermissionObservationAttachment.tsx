@@ -194,7 +194,7 @@ export function CuaPermissionObservationAttachment() {
               if (typeof oldest === "string") handled.delete(oldest);
             }
           } catch (error: unknown) {
-            if (!disposed) logger.warn("CUA 权限引导失败", { error });
+            if (!disposed) logger.warn("CUA permission guidance failed", { error });
           } finally {
             pending.delete(key);
           }

@@ -133,7 +133,7 @@ export class ChunkStream {
   skip(byteCount: number): void {
     const discarded = this.read(byteCount);
     if (!discarded) {
-      throw new Error(`ChunkStream.skip(${byteCount}) 超出可读范围`);
+      throw new Error(`ChunkStream.skip(${byteCount}) exceeds readable range`);
     }
   }
 
@@ -288,7 +288,7 @@ export class SocketProtocol implements IMessagePassingProtocol {
 
       const body = this.chunkStream.read(length);
       if (!body) {
-        throw new Error("SocketProtocol 读取到完整帧长度后 body 不应为空");
+        throw new Error("SocketProtocol body must not be empty after reading full frame length");
       }
 
       if (type === ProtocolMessageType.Regular) {

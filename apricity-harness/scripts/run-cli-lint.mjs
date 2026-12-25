@@ -38,7 +38,7 @@ async function main() {
       const args = [...parseLintCommand(manifest.scripts.lint), "--format", "json"];
       // 沿用各包解析出的 oxlint 版本、cwd 和原参数；包级配置仍由 oxlint 自己读取。
       const pnpm = process.env.npm_execpath;
-      if (!pnpm) throw new Error("请通过 pnpm lint 运行 CLI lint");
+      if (!pnpm) throw new Error("Run CLI lint via pnpm lint");
       let result;
       try {
         result = await exec(process.execPath, [pnpm, "exec", "oxlint", ...args], {
@@ -51,20 +51,20 @@ async function main() {
       }
       const report = JSON.parse(result.stdout);
       if (!Array.isArray(report.diagnostics))
-        throw new Error(`${manifest.name}: 无法解析 oxlint 结果`);
+        throw new Error(`${manifest.name}: unable to parse oxlint output`);
       const groups = classifyLintDiagnostics(report.diagnostics, {
         pristine,
         relativeDirectory: relative(root, cwd).replaceAll("\\", "/"),
       });
       // 非诊断性失败不能被“零错误”误判为成功。
       if (result.code === 1 && !report.diagnostics.some((item) => item.severity === "error"))
-        throw new Error(`${manifest.name}: oxlint 异常退出：${result.stderr}`);
+        throw new Error(`${manifest.name}: oxlint exited abnormally: ${result.stderr}`);
       for (const item of [...groups.errors, ...groups.warnings])
         console.log(
           `${manifest.name}: ${item.severity} ${item.filename} ${item.code}: ${item.message}`,
         );
       if (groups.accepted.length)
-        console.log(`${manifest.name}: 接纳 ${groups.accepted.length} 项原样上游 max-lines 存量`);
+        console.log(`${manifest.name}: accepted ${groups.accepted.length} pristine upstream max-lines diagnostic(s)`);
       errors += groups.errors.length;
       warnings += groups.warnings.length;
       accepted += groups.accepted.length;

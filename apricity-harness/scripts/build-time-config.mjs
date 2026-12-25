@@ -17,7 +17,7 @@ async function readPrivateDefaults(path) {
   try {
     const parsed = JSON.parse(await readFile(path, "utf8"));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new Error(`构建期私有默认配置必须是 JSON 对象：${path}`);
+      throw new Error(`Build-time private default config must be a JSON object: ${path}`);
     }
     return parsed;
   } catch (error) {

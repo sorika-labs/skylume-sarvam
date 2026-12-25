@@ -102,9 +102,13 @@ export const NON_RETRYABLE_WORKSPACE_PREPARE_ERROR_PATTERNS = [
   "未正确安装",
   "binary not found",
   "not installed",
+  "not properly installed",
   "initialize 前进程已退出",
+  "process exited before initialize",
   "initialize 超时",
+  "initialize timed out",
   "进程启动失败",
+  "process failed to start",
   "optional dependency was not installed",
   "Cannot find package '@openai/codex-",
   "Missing optional dependency @openai/codex-",
@@ -113,6 +117,7 @@ export const NON_RETRYABLE_WORKSPACE_PREPARE_ERROR_PATTERNS = [
   "Please fix the configuration file(s)",
   "Expected property name or '}' in JSON",
   "已暂停自动重试",
+  "auto-retry paused",
 ] as const;
 
 /**
@@ -120,7 +125,10 @@ export const NON_RETRYABLE_WORKSPACE_PREPARE_ERROR_PATTERNS = [
  *
  * session/new 超时属于 agent 自身启动/登录卡住，和 MCP 无关，降级也没用。
  */
-export const NON_MCP_FALLBACK_EXTRA_ERROR_PATTERNS = ["session/new 超时"] as const;
+export const NON_MCP_FALLBACK_EXTRA_ERROR_PATTERNS = [
+  "session/new 超时",
+  "session/new timed out",
+] as const;
 
 const OPENCODE_RUNTIME_CRASH_ERROR_PATTERNS = [
   "opencode runtime 崩溃",

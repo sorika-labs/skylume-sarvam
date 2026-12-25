@@ -37,7 +37,7 @@ export class V4RowTranslationError extends Error {
   readonly reasonCode = "fault.command.executionFailed";
 
   constructor(command: string, targetRowId: number) {
-    super(`${command} targetRowId ${targetRowId} 无法解析到 transcript messageId`);
+    super(`${command} targetRowId ${targetRowId} could not be resolved to a transcript messageId`);
     this.name = "V4RowTranslationError";
   }
 }
@@ -48,7 +48,7 @@ export class V4ForkTargetNotLatestSegmentError extends Error {
 
   constructor(targetRowId: number) {
     super(
-      `forkAssistant targetRowId ${targetRowId} 不是所属轮的最后一段 assistant（fork 只挂轮尾段）`,
+      `forkAssistant targetRowId ${targetRowId} is not the final assistant segment of its turn (fork only attaches to turn tail)`,
     );
     this.name = "V4ForkTargetNotLatestSegmentError";
   }
@@ -59,7 +59,7 @@ export class V4ForkTargetGuardError extends Error {
     readonly reasonCode: string,
     targetRowId: number,
   ) {
-    super(`forkAssistant targetRowId ${targetRowId} 被稳定目标解析器拒绝: ${reasonCode}`);
+    super(`forkAssistant targetRowId ${targetRowId} was rejected by the stable target resolver: ${reasonCode}`);
     this.name = "V4ForkTargetGuardError";
   }
 }
@@ -69,7 +69,7 @@ export class V4EditTargetNotLatestError extends Error {
   readonly reasonCode = "guard.latestQueryEditOnly";
 
   constructor(targetRowId: number) {
-    super(`editUserQuery targetRowId ${targetRowId} 不是最后一轮 real user query`);
+    super(`editUserQuery targetRowId ${targetRowId} is not the latest real user query`);
     this.name = "V4EditTargetNotLatestError";
   }
 }
@@ -79,7 +79,7 @@ export class V4RetryTargetNotLatestError extends Error {
   readonly reasonCode = "guard.latestAssistantRetryOnly";
 
   constructor(targetRowId: number) {
-    super(`retryTurn targetRowId ${targetRowId} 不是最后一轮 assistant 回复`);
+    super(`retryTurn targetRowId ${targetRowId} is not the latest assistant reply`);
     this.name = "V4RetryTargetNotLatestError";
   }
 }

@@ -44,7 +44,7 @@ export function useStartPlanRecommendation(
         if ((await services.settingService.get()).startPlanRecommendationDismissed)
           return selection;
       } catch (error) {
-        logger.warn("[StartRecommendation] 无法读取推荐偏好，继续原选择", { error });
+        logger.warn("[StartRecommendation] Failed to read recommendation preference, keeping current selection", { error });
         return selection;
       }
       let dismissed = false;
@@ -76,7 +76,7 @@ export function useStartPlanRecommendation(
         try {
           await services.settingService.update({ startPlanRecommendationDismissed: true });
         } catch (error) {
-          logger.warn("[StartRecommendation] 保存推荐偏好失败", { error });
+          logger.warn("[StartRecommendation] Failed to save recommendation preference", { error });
           toast(intl.formatMessage({ id: "startPlan.recommendation.preferenceSaveFailed" }));
         }
       }

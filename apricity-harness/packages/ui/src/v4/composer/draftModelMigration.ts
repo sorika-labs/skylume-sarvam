@@ -151,6 +151,6 @@ function writeStorageJson(key: string, value: unknown): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
-    logger.lifecycle.warn("[draft-model-migration] 迁移标记写入失败", { key, error });
+    logger.lifecycle.warn("[draft-model-migration] Failed to write migration marker", { key, error });
   }
 }

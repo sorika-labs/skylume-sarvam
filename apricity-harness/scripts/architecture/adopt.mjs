@@ -31,8 +31,8 @@ function templates({ id, requires, layer }) {
   const name = camel(id);
   return {
     "module.ts": `/**
- * ${id} 模块清单（architecture-governance managed 模块）。
- * 层：${layer}。修改 requires 时同步更新 architecture-policy.yaml（检查器会校验两者一致）。
+ * ${id} module manifest (architecture-governance managed module).
+ * Layer: ${layer}. Keep architecture-policy.yaml in sync when editing requires (verified by checker).
  */
 export const ${name}Module = {
   id: "${id}",
@@ -42,29 +42,29 @@ export const ${name}Module = {
 } as const;
 `,
     "contract.ts": `/**
- * ${id} 对外契约：调用方要想正确调用就必须知道的一切都写在这里；其余对外不可见。
- * 每个方法注释写清：前置/后置条件、幂等性、发出哪些事件、是否等待持久化。
+ * ${id} public contract: everything callers must know lives here; everything else is private.
+ * Document each method's pre/post-conditions, idempotency, emitted events, and persistence guarantees.
  */
 export type ${name[0].toUpperCase() + name.slice(1)}Id = string & { readonly __brand: "${name[0].toUpperCase() + name.slice(1)}Id" };
 
 export interface ${name[0].toUpperCase() + name.slice(1)}Contract {
-  // TODO(${id}): 一个意图一个方法，不超过 8 个。
+  // TODO(${id}): One method per intent, at most 8 methods.
 }
 `,
     "contract.example.ts": `/**
- * ${id} 标准调用示例：agent 靠模仿写代码，这里放的就是该模仿的那份。
+ * ${id} canonical usage example for callers and agents to follow.
  */
 import type { ${name[0].toUpperCase() + name.slice(1)}Contract } from "./contract.js";
 
 export function example${name[0].toUpperCase() + name.slice(1)}(_contract: ${name[0].toUpperCase() + name.slice(1)}Contract): void {
-  // TODO(${id}): 展示最常见的一次完整调用。
+  // TODO(${id}): Demonstrate the most common complete call.
 }
 `,
     "CONTRACT.md": `# ${id}
 
-一页以内。只写类型与测试表达不了的三样：模块存在的意图、不变量、与其它模块的交集在哪个 hook 点处理。
+Keep under one page. Only record what types and tests cannot express: module intent, invariants, and cross-module hook points.
 
-不变量：
+Invariants:
 
 - TODO
 `,
@@ -80,19 +80,19 @@ export async function adoptModule({
   requires = [],
   publicEntrypoints = null,
 }) {
-  if (!id || !/^[a-z][a-z0-9-]*$/.test(id)) throw new Error(`模块 id 非法: ${id}`);
-  if (!Array.isArray(roots) || roots.length === 0) throw new Error("必须提供至少一个 --root");
+  if (!id || !/^[a-z][a-z0-9-]*$/.test(id)) throw new Error(`Invalid module id: ${id}`);
+  if (!Array.isArray(roots) || roots.length === 0) throw new Error("At least one --root is required");
   const absoluteRoots = roots.map((root) => path.resolve(cwd, root));
   for (const root of absoluteRoots) {
     const stat = await fs.stat(root).catch(() => null);
-    if (!stat?.isDirectory()) throw new Error(`root 不是目录: ${root}`);
+    if (!stat?.isDirectory()) throw new Error(`root is not a directory: ${root}`);
   }
 
   const policyPath = path.join(cwd, "architecture-policy.yaml");
   const doc = parseDocument(await fs.readFile(policyPath, "utf8"));
   const modules = doc.get("modules");
   if (!modules || typeof modules.items === "undefined")
-    throw new Error("architecture-policy.yaml 缺少 modules 序列");
+    throw new Error("architecture-policy.yaml is missing the modules sequence");
   const existing = modules.items.find((item) => item.get?.("id") === id);
   const primaryRoot = posix(path.relative(cwd, absoluteRoots[0]));
   const entrypoints = publicEntrypoints ?? [
@@ -158,7 +158,7 @@ export async function adoptModule({
       layers: { [layer]: "." },
       ...(owner ? { owner } : {}),
     });
-    node.commentBefore = ` ${id}：由 architecture:adopt 登记`;
+    node.commentBefore = ` ${id}: registered by architecture:adopt`;
     modules.add(node);
     registered = true;
   }

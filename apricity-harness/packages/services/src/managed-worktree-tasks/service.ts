@@ -160,7 +160,7 @@ export function createManagedWorktreeServices(ports: ManagedWorktreeServicePorts
   function fail(state: CreationState, error: ManagedWorktreeError): void {
     state.record.phase = "failed";
     state.record.error = error;
-    log.warn(undefined, "worktree 创建失败", {
+    log.warn(undefined, "Failed to create worktree", {
       creationId: state.record.id,
       kind: state.record.kind,
       code: error.code,
@@ -227,7 +227,7 @@ export function createManagedWorktreeServices(ports: ManagedWorktreeServicePorts
     try {
       cli = await ports.runtime.releaseSessionsUnder(worktreePath);
     } catch (error) {
-      log.warn(undefined, "卸载残留 worktree 中的会话失败", {
+      log.warn(undefined, "Failed to unload session in leftover worktree", {
         creationId: state.record.id,
         error: String(error),
       });
@@ -260,7 +260,7 @@ export function createManagedWorktreeServices(ports: ManagedWorktreeServicePorts
     await unloadFailedSessionsIn(state, path);
     const result = await ports.git.remove({ path, force: true });
     if (!result.ok && result.error.code !== "not-managed")
-      log.warn(undefined, "清理残留 worktree 失败，保留给设置页处理", {
+      log.warn(undefined, "Failed to clean up leftover worktree; leaving it for Settings", {
         creationId: state.record.id,
         code: result.error.code,
       });
@@ -280,7 +280,7 @@ export function createManagedWorktreeServices(ports: ManagedWorktreeServicePorts
     try {
       return await ports.agent.queryCommandResult(target);
     } catch (error) {
-      log.warn(undefined, "查询会话命令结果失败", { error: String(error) });
+      log.warn(undefined, "Failed to query session command result", { error: String(error) });
       throw new Error(COMMAND_UNCONFIRMED_ERROR);
     }
   }
@@ -362,7 +362,7 @@ export function createManagedWorktreeServices(ports: ManagedWorktreeServicePorts
   }
 
   function settleStarted(state: CreationState, sessionId: string): void {
-    log.info(undefined, "worktree 任务已启动", {
+    log.info(undefined, "worktree task started", {
       creationId: state.record.id,
       kind: state.record.kind,
       sessionId,

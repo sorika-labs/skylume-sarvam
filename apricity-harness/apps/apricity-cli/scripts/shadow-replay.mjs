@@ -126,7 +126,7 @@ for (const session of sessions) {
     }
     if (missingTexts > 0) {
       totals.assistantTextMissing += 1;
-      report.problems.push(`assistant text 缺失 ${missingTexts}/${expectedTexts.length}`);
+      report.problems.push(`assistant text missing ${missingTexts}/${expectedTexts.length}`);
     }
 
     // goal verify 守恒：part ∪ entry 的 lifecycle key 数 vs goalVerify marker 行数。
@@ -181,7 +181,7 @@ for (const session of sessions) {
     const actualUsers = rows.filter((row) => row.kind === "userInput").length;
     if (actualUsers < expectedUsers) {
       totals.userInputMismatch += 1;
-      report.problems.push(`userInput 行 ${actualUsers}/${expectedUsers}`);
+      report.problems.push(`userInput rows ${actualUsers}/${expectedUsers}`);
     }
 
     // 可寻址性守恒：shadow replay 不能只证明“文本还在”。每条 transcript row 的
@@ -233,17 +233,17 @@ for (const session of sessions) {
     }
     if (entityTargetProblems > 0) {
       totals.entityTargetMismatch += 1;
-      report.problems.push(`entity/target 不可寻址 ${entityTargetProblems}`);
+      report.problems.push(`entity/target not addressable ${entityTargetProblems}`);
     }
     if (actionProblems > 0) {
       totals.actionAddressabilityMismatch += 1;
-      report.problems.push(`row.actions resolver 不等价 ${actionProblems}`);
+      report.problems.push(`row.actions resolver mismatch ${actionProblems}`);
     }
 
     if (report.problems.length === 0) totals.clean += 1;
   } catch (error) {
     totals.crashed += 1;
-    report.problems.push(`重放崩溃: ${error?.message ?? error}`);
+    report.problems.push(`replay crashed: ${error?.message ?? error}`);
   }
   if (report.problems.length > 0) {
     offenders.push(report);
@@ -255,17 +255,17 @@ for (const session of sessions) {
 
 store.close();
 
-console.log("\n── 影子重放对账报告 ──");
-console.log(`源 DB: ${sourceDbPath}${dbPath === sourceDbPath ? "" : "（已复制到临时副本重放）"}`);
-console.log(`会话: ${totals.sessions}（干净 ${totals.clean}）`);
-console.log(`重放崩溃: ${totals.crashed}`);
-console.log(`assistant text 缺失: ${totals.assistantTextMissing}`);
-console.log(`userInput 行不足: ${totals.userInputMismatch}`);
-console.log(`goalVerify marker 缺失: ${totals.goalVerifyMissing}`);
-console.log(`entity/target 不可寻址: ${totals.entityTargetMismatch}`);
-console.log(`row.actions resolver 不等价: ${totals.actionAddressabilityMismatch}`);
+console.log("\n── Shadow Replay Reconciliation Report ──");
+console.log(`Source DB: ${sourceDbPath}${dbPath === sourceDbPath ? "" : " (copied to temp file for replay)"}`);
+console.log(`Sessions: ${totals.sessions} (clean ${totals.clean})`);
+console.log(`Replay crashes: ${totals.crashed}`);
+console.log(`Missing assistant text: ${totals.assistantTextMissing}`);
+console.log(`Missing userInput rows: ${totals.userInputMismatch}`);
+console.log(`Missing goalVerify markers: ${totals.goalVerifyMissing}`);
+console.log(`Unaddressable entity/target: ${totals.entityTargetMismatch}`);
+console.log(`row.actions resolver mismatches: ${totals.actionAddressabilityMismatch}`);
 if (offenders.length > 0 && !args.verbose) {
-  console.log(`\n问题会话（前 20，--verbose 看全量）：`);
+  console.log(`\nProblematic sessions (first 20; pass --verbose for all):`);
   for (const report of offenders.slice(0, 20)) {
     console.log(`  ${report.sessionId}: ${report.problems.join("; ")}`);
   }

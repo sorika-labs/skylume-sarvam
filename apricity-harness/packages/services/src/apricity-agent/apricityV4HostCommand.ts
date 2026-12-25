@@ -63,11 +63,11 @@ export function createHostCommandEnvelope<T extends CommandType>(
 ): CommandEnvelope {
   if (COMMANDS_REQUIRING_BASE_REVISION.has(input.type) && input.baseRevision === undefined) {
     throw new Error(
-      `command ${input.type} 是 CAS 命令，必须携带 baseRevision（10-protocol-spec §6.4）`,
+      `command ${input.type} is a CAS command and must include baseRevision (10-protocol-spec §6.4)`,
     );
   }
   if (ROW_TARGETING_COMMANDS.has(input.type) && !input.baseLogEpoch) {
-    throw new Error(`command ${input.type} 是 row target 命令，必须携带 baseLogEpoch`);
+    throw new Error(`command ${input.type} is a row target command and must include baseLogEpoch`);
   }
   // 会话 ID 恢复 UUID v4；在信封首次构造时分配，避免重试重新生成并预留另一条任务。
   const payload =
@@ -172,6 +172,6 @@ export async function sendHostCasCommandV4<T extends CommandType>(input: {
       status: "stale",
       revisionAtDecision: baseRevision,
     },
-    `${input.contextMessage}（连续 stale，放弃重试）`,
+    `${input.contextMessage} (repeated stale responses; giving up)`,
   );
 }

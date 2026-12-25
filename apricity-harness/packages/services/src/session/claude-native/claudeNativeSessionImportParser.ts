@@ -346,7 +346,7 @@ export function parseClaudeNativeSessionRecords(params: {
 
   if (messages.length === 0) {
     throw new Error(
-      `[claude-native] Claude 原生 session ${params.sessionId} 没有可导入的可见消息`,
+      `[claude-native] native Claude session ${params.sessionId} has no importable visible messages`,
     );
   }
 

@@ -176,14 +176,14 @@ export async function waitForProcessTreeTermination(
       forceWaitTimer = setTimeout(() => {
         const remainingPids = collectRemainingPids();
         if (remainingPids.length > 0) {
-          warn(options, `runtime 进程树强制回收后仍有残留 pid=${remainingPids.join(",")}`);
+          warn(options, `Runtime process tree still has leftover processes after force cleanup pid=${remainingPids.join(",")}`);
         }
         settle(remainingPids);
       }, waitAfterForceMs);
     };
     const scheduleWindowsCleanupDeadline = () => {
       if (!isWindows || cleanupDeadlineTimer || settled) return;
-      debug(options, "Windows runtime 进程树 cleanup deadline scheduled", {
+      debug(options, "Windows runtime process tree cleanup deadline scheduled", {
         forceAfterMs,
         hasWindowsTaskkillTargets,
         waitAfterForceMs,
@@ -195,13 +195,13 @@ export async function waitForProcessTreeTermination(
       cleanupDeadlineTimer = setTimeout(() => {
         const remainingPids = collectRemainingPids();
         if (remainingPids.length > 0) {
-          warn(options, `runtime 进程树绝对 deadline 后仍有残留 pid=${remainingPids.join(",")}`);
+          warn(options, `Runtime process tree still has leftover processes after hard deadline pid=${remainingPids.join(",")}`);
         }
         settle(remainingPids);
       }, windowsCleanupDeadlineMs);
     };
     const onForceCleanup = (result: ForceCleanupResult) => {
-      debug(options, "Windows runtime 进程树 force cleanup completed", {
+      debug(options, "Windows runtime process tree force cleanup completed", {
         trackedPids: result.identities.map((identity) => identity.pid),
         unverifiedRootPid: result.unverifiedRootPid,
       });
@@ -231,7 +231,7 @@ export async function waitForProcessTreeTermination(
         // runner 自身有 timeout 且 runWindowsTaskkill 会把 rejection 归一化；无论命令结果，
         // flight settle 后都重新观察 OS/ChildProcess 事实，最终失败仍由绝对 deadline 决定。
         void flight.then(() => {
-          debug(options, "Windows runtime 进程树 graceful cleanup flight settled");
+          debug(options, "Windows runtime process tree graceful cleanup flight settled");
           settleIfTreeExited();
           if (!settled) startTreePolling();
         });

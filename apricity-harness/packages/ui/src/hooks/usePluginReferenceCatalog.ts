@@ -177,7 +177,7 @@ export function usePluginReferenceCatalog(
         const message = error instanceof Error ? error.message : String(error);
         // fail closed：查询失败时 Picker 显示错误态，不回退到其它 authority 的数据。
         if (!options?.suppressErrorLog) {
-          logger.warn("[usePluginReferenceCatalog] 拉取 Plugin 引用 catalog 失败", {
+          logger.warn("[usePluginReferenceCatalog] Failed to fetch plugin reference catalog", {
             error: message,
             requestKey,
           });

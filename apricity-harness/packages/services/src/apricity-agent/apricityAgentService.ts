@@ -1349,7 +1349,7 @@ async function respondOffPeakInternalError(
   workspace: ApricityAgentWorkspaceTarget,
   error: unknown,
 ): Promise<void> {
-  logger.warn(undefined, "Off-peak 协议请求处理失败", {
+  logger.warn(undefined, "Failed to handle off-peak protocol request", {
     method: request.method,
     workspaceKey: resolveWorkspaceKey(workspace),
     errorName: error instanceof Error ? error.name : typeof error,
@@ -1488,7 +1488,7 @@ export function createApricityAgentService(
     providerRuntimeHeadersCancelledEmitters
       .get(resolveWorkspaceKey(workspace))
       ?.fire({ requestId, sessionId, workspace });
-    logger.info(undefined, "请求校验已取消", {
+    logger.info(undefined, "Request validation canceled", {
       requestId,
       sessionId,
       workspaceKey: resolveWorkspaceKey(workspace),
@@ -1826,7 +1826,7 @@ export function createApricityAgentService(
         headersApplied: true,
         requestAuth,
       });
-      logger.info(undefined, "Apricity provider runtime headers 已应用", {
+      logger.info(undefined, "Applied Apricity provider runtime headers", {
         modelId: params.pending.request.modelSelection.modelId,
         providerId: params.pending.request.providerId,
         requestId: params.pending.request.requestId,
@@ -1836,7 +1836,7 @@ export function createApricityAgentService(
     } catch (error) {
       if (pendingProviderRuntimeHeaders.get(params.key) !== params.pending) return;
       const errorMessage = error instanceof Error ? error.message : String(error);
-      logger.warn(undefined, "Apricity provider runtime headers 应用失败", {
+      logger.warn(undefined, "Failed to apply Apricity provider runtime headers", {
         modelId: params.pending.request.modelSelection.modelId,
         providerId: params.pending.request.providerId,
         requestId: params.pending.request.requestId,
@@ -1932,7 +1932,7 @@ export function createApricityAgentService(
       const cause = error instanceof Error ? error.cause : undefined;
       const loggedError =
         cause === undefined ? errorMessage : describeVerificationConfigError(cause);
-      logger.warn(undefined, "Apricity provider runtime headers 应用失败", {
+      logger.warn(undefined, "Failed to apply Apricity provider runtime headers", {
         modelId: pending.request.modelSelection.modelId,
         providerId: pending.request.providerId,
         requestId: pending.request.requestId,
@@ -1973,7 +1973,7 @@ export function createApricityAgentService(
     }
     // 远端 Host transport 仍存活但设置 responder 不返回时，旧 pending
     // 没有终止条件，会阻塞 Session 生命周期。超时只结束本次请求，不重试或降级。
-    logger.warn(undefined, "运行时偏好请求等待 Host 响应超时", {
+    logger.warn(undefined, "Timed out waiting for Host response to runtime preference request", {
       event: "apricity_agent.runtime_preferences.host_response_timeout",
       module: "services.apricity_agent",
       requestId,
@@ -1991,7 +1991,7 @@ export function createApricityAgentService(
         },
       })
       .catch((error: unknown) => {
-        logger.debug(undefined, "运行时偏好超时响应发送失败", {
+        logger.debug(undefined, "Failed to send runtime preference timeout response", {
           error: error instanceof Error ? error.message : String(error),
           requestId,
           scope: pending.request.scope,
@@ -2005,14 +2005,14 @@ export function createApricityAgentService(
       reason: "model_selection_changed",
       snapshot: createProviderReadinessSnapshotFromSelectionView(view),
     }).catch((error) => {
-      logger.warn(undefined, "model selection readiness 热同步失败", {
+      logger.warn(undefined, "Failed to hot-sync model selection readiness", {
         message: error instanceof Error ? error.message : String(error),
       });
     });
   });
   let accountProviderConfigUnsubscribe = accountProviderConfigSource?.onDidChange((reason) => {
     void handleAccountProviderConfigChanged(reason).catch((error) => {
-      logger.warn(undefined, "account provider config 热同步失败", {
+      logger.warn(undefined, "Failed to hot-sync account provider config", {
         message: error instanceof Error ? error.message : String(error),
         reason,
       });
@@ -2052,10 +2052,10 @@ export function createApricityAgentService(
             apricityProviderUpdateAccountConfigResultSchema,
           );
           if (result.receivedRevision !== snapshot.revision) {
-            throw new Error("Account Config 接收回执版本与交付版本不一致");
+            throw new Error("Account Config receipt version does not match delivered version");
           }
           accountConfigReceivedRevisionByClient.set(params.client, result.receivedRevision);
-          logger.info(undefined, "account provider config 已交付到 Apricity agent", {
+          logger.info(undefined, "Delivered account provider config to Apricity agent", {
             providerCount: result.providerCount,
             reason: params.reason,
             receivedRevision: result.receivedRevision,
@@ -2187,7 +2187,7 @@ export function createApricityAgentService(
             workspace,
             refreshRegistry: true,
           });
-          logger.info(undefined, "provider/model 就绪后已启动等待中的 Apricity agent", {
+          logger.info(undefined, "Started waiting Apricity agent after provider/model became ready", {
             providerCount: event.snapshot.providerCount,
             reason: event.reason,
             revision: event.snapshot.revision,
@@ -2711,7 +2711,7 @@ export function createApricityAgentService(
           if (parsed.success) {
             processResourceSampleEmitter.fire({ ...parsed.data, lane });
           } else {
-            logger.debug(undefined, "丢弃无效 Apricity CLI 资源样本", {
+            logger.debug(undefined, "Dropping invalid Apricity CLI resource sample", {
               issues: parsed.error.issues.map((issue) => ({
                 code: issue.code,
                 path: issue.path.join("."),
@@ -2729,7 +2729,7 @@ export function createApricityAgentService(
         if (message.method === apricityProtocolNotifications.mcpResourceSamples) {
           const parsed = apricityMcpResourceSamplesSchema.safeParse(message.params);
           if (parsed.success) mcpResourceSamplesEmitter.fire(parsed.data);
-          else logger.debug(undefined, "丢弃无效 MCP 资源样本");
+          else logger.debug(undefined, "Dropping invalid MCP resource sample");
           return;
         }
 
@@ -2738,7 +2738,7 @@ export function createApricityAgentService(
           if (parsed.success) {
             mcpTelemetryEmitter.fire(parsed.data);
           } else {
-            logger.debug(undefined, "丢弃无效 Apricity CLI MCP 遥测事件", {
+            logger.debug(undefined, "Dropping invalid Apricity CLI MCP telemetry event", {
               issues: parsed.error.issues.map((issue) => ({
                 code: issue.code,
                 path: issue.path.join("."),
@@ -2753,7 +2753,7 @@ export function createApricityAgentService(
           if (parsed.success) {
             pluginOperationProgressEmitters.get(parsed.data.operationId)?.fire(parsed.data);
           } else {
-            logger.warn(undefined, "丢弃无效 Apricity Protocol 插件操作进度", {
+            logger.warn(undefined, "Dropping invalid Apricity Protocol plugin operation progress", {
               issues: parsed.error.issues.map((issue) => ({
                 code: issue.code,
                 message: issue.message,
@@ -2771,7 +2771,7 @@ export function createApricityAgentService(
             // 避免把两条独立事件流的 sequenceNumber/seq 混为同一顺序域。
             cuaOperationTurnTracker?.accept(workspace, parsed.data);
           } else {
-            logger.warn(undefined, "丢弃无效 Apricity Protocol Computer Use operation event", {
+            logger.warn(undefined, "Dropping invalid Apricity Protocol Computer Use operation event", {
               issues: parsed.error.issues.map((issue) => ({
                 code: issue.code,
                 message: issue.message,
@@ -2794,7 +2794,7 @@ export function createApricityAgentService(
                 : {};
             logger.warn(
               typeof rawParams.traceId === "string" ? rawParams.traceId : undefined,
-              "丢弃无效 Apricity Protocol session event",
+              "Dropping invalid Apricity Protocol session event",
               {
                 eventId: rawParams.eventId,
                 issues: parsed.error.issues.map((issue) => ({
@@ -2832,7 +2832,7 @@ export function createApricityAgentService(
           if (parsed.success) {
             if (!collectRemoteConversationFact(workspace, parsed.data))
               getConversationTelemetryFactEmitter(workspace).fire(parsed.data);
-          } else logger.debug(undefined, "丢弃无效会话接纳遥测通知");
+          } else logger.debug(undefined, "Dropping invalid session intake telemetry notification");
           return;
         }
         if (message.method === V4_NOTIFICATIONS.turnFailureTelemetry) {
@@ -2840,7 +2840,7 @@ export function createApricityAgentService(
           if (parsed.success) {
             if (!collectRemoteConversationFact(workspace, parsed.data))
               getConversationTelemetryFactEmitter(workspace).fire(parsed.data);
-          } else logger.debug(undefined, "丢弃无效失败轮归因遥测通知");
+          } else logger.debug(undefined, "Dropping invalid failed-turn attribution telemetry notification");
           return;
         }
         if (contextComposition.handleNotification(workspace, message)) return;
@@ -2861,7 +2861,7 @@ export function createApricityAgentService(
               getConversationTelemetryFactEmitter(workspace).fire(parsed.data);
           } else {
             // 严格丢弃未知字段，避免 CLI runtime 新字段未经审计穿透到 renderer reporter。
-            logger.warn(undefined, "丢弃无效 v4 conversation telemetry fact", {
+            logger.warn(undefined, "Dropping invalid v4 conversation telemetry fact", {
               issues: parsed.error.issues.map((issue) => ({
                 code: issue.code,
                 message: issue.message,
@@ -2876,7 +2876,7 @@ export function createApricityAgentService(
           const parsed = offPeakLifecycleNotificationSchema.safeParse(message.params);
           if (parsed.success) getOffPeakLifecycleEmitter(workspace).fire(parsed.data);
           else
-            logger.warn(undefined, "丢弃无效闲时生命周期通知", {
+            logger.warn(undefined, "Dropping invalid off-peak lifecycle notification", {
               workspaceKey: resolveWorkspaceKey(workspace),
             });
           return;
@@ -2917,7 +2917,7 @@ export function createApricityAgentService(
             });
           } else if (!parsed.success) {
             // 原因：权限观察会触发 renderer 副作用，未知字段必须 fail closed，不能宽松透传。
-            logger.warn(undefined, "丢弃无效 v4 CUA 权限观察", {
+            logger.warn(undefined, "Dropping invalid v4 CUA permission observation", {
               issues: parsed.error.issues.map((issue) => ({
                 code: issue.code,
                 message: issue.message,
@@ -2938,7 +2938,7 @@ export function createApricityAgentService(
             if (indexParsed.success) {
               getSessionsIndexFrameEmitter(workspace).fire(indexParsed.data);
             } else {
-              logger.warn(undefined, "丢弃无效 v4 sessions-index frame", {
+              logger.warn(undefined, "Dropping invalid v4 sessions-index frame", {
                 issues: indexParsed.error.issues.map((issue) => ({
                   code: issue.code,
                   message: issue.message,
@@ -2954,7 +2954,7 @@ export function createApricityAgentService(
             if (configParsed.success) {
               getWorkspaceConfigFrameEmitter(workspace).fire(configParsed.data);
             } else {
-              logger.warn(undefined, "丢弃无效 v4 workspace-config frame", {
+              logger.warn(undefined, "Dropping invalid v4 workspace-config frame", {
                 issues: configParsed.error.issues.map((issue) => ({
                   code: issue.code,
                   message: issue.message,
@@ -2969,7 +2969,7 @@ export function createApricityAgentService(
           if (parsed.success) {
             getConversationFrameEmitter(workspace).fire(parsed.data);
           } else {
-            logger.warn(undefined, "丢弃无效 v4 conversation frame", {
+            logger.warn(undefined, "Dropping invalid v4 conversation frame", {
               issues: parsed.error.issues.map((issue) => ({
                 code: issue.code,
                 message: issue.message,
@@ -3046,7 +3046,7 @@ export function createApricityAgentService(
             data?.workspace)
         ) {
           if (request.method === apricityProtocolMethods.interactionRequestOfficialMcpAuthHeaders) {
-            logger.warn(request.trace?.traceId, "官方 MCP 身份头请求未通过工作区路由", {
+            logger.warn(request.trace?.traceId, "Official MCP identity header request failed workspace routing", {
               lane,
               stage: "workspace-routing",
               code: -32602,
@@ -3087,7 +3087,7 @@ export function createApricityAgentService(
             }
             await client.respond(request.id, configuration);
           })().catch((error) =>
-            logger.debug(undefined, "Subagent 配置响应发送失败", { error: String(error) }),
+            logger.debug(undefined, "Failed to send Subagent config response", { error: String(error) }),
           );
           return;
         }
@@ -3139,7 +3139,7 @@ export function createApricityAgentService(
         }
         if (request.method === apricityProtocolMethods.sessionRequestRuntimePreferences) {
           const reportResponseFailure = (error: unknown): void => {
-            logger.debug(undefined, "运行时偏好响应发送失败", {
+            logger.debug(undefined, "Failed to send runtime preference response", {
               error: error instanceof Error ? error.message : String(error),
               workspaceKey: resolveWorkspaceKey(workspace),
             });
@@ -3216,7 +3216,7 @@ export function createApricityAgentService(
             ),
             workspaceKey: resolveWorkspaceKey(workspace),
           });
-          logger.info(undefined, "运行时偏好请求已转发给 Host", {
+          logger.info(undefined, "Forwarded runtime preference request to Host", {
             event: "apricity_agent.runtime_preferences.host_request_dispatched",
             module: "services.apricity_agent",
             requestId,
@@ -3307,7 +3307,7 @@ export function createApricityAgentService(
             request: parsed.data,
           };
           pendingProviderRuntimeHeaders.set(pendingKey, pending);
-          logger.info(request.trace?.traceId, "收到 Apricity provider runtime headers 请求", {
+          logger.info(request.trace?.traceId, "Received Apricity provider runtime headers request", {
             modelId: parsed.data.modelSelection.modelId,
             providerId: parsed.data.providerId,
             requestId: parsed.data.requestId,
@@ -3321,7 +3321,7 @@ export function createApricityAgentService(
           // 记录，不能再补发第二个响应。
           void routeProviderRuntimeHeadersRequest(pendingKey, pending, workspace).catch(
             (error: unknown) => {
-              logger.warn(undefined, "Apricity provider runtime headers 响应发送失败", {
+              logger.warn(undefined, "Failed to send Apricity provider runtime headers response", {
                 modelId: parsed.data.modelSelection.modelId,
                 providerId: parsed.data.providerId,
                 requestId: parsed.data.requestId,
@@ -3371,7 +3371,7 @@ export function createApricityAgentService(
               : { detail: "validator_missing", trusted: false };
             if (!trust.trusted) {
               // 只记录非敏感的请求上下文；凭据未被读取，自然也无从泄露。
-              logger.warn(request.trace?.traceId, "官方 MCP 身份头请求未通过 host 侧可信校验", {
+              logger.warn(request.trace?.traceId, "Official MCP identity header request failed host trust validation", {
                 detail: trust.detail ?? "unknown",
                 mcpKey,
                 consumer,
@@ -3412,7 +3412,7 @@ export function createApricityAgentService(
                   authWorkspace.workspaceKey,
                 );
                 const logIssuance = firstIssuance ? logger.info : logger.debug;
-                logIssuance(request.trace?.traceId, "官方 MCP 身份头已解析", {
+                logIssuance(request.trace?.traceId, "Resolved official MCP identity header", {
                   lane,
                   firstIssuance,
                   ...summarizeOfficialMcpIdentityHeaders(result.headers),
@@ -3424,7 +3424,7 @@ export function createApricityAgentService(
                   targetOrigin: parsed.data.targetOrigin,
                 });
               } else {
-                logger.info(request.trace?.traceId, "官方 MCP 身份头不可用", {
+                logger.info(request.trace?.traceId, "Official MCP identity header unavailable", {
                   mcpKey,
                   consumer,
                   pluginId: parsed.data.pluginId,
@@ -3438,7 +3438,7 @@ export function createApricityAgentService(
             } catch (error: unknown) {
               // 解析异常按不可用返回而非 respondError：adapter 只按可枚举 reason 分流，
               // 且此处绝不能让 MCP 退化成匿名请求。凭证原文不进日志。
-              logger.warn(request.trace?.traceId, "官方 MCP 身份头解析失败", {
+              logger.warn(request.trace?.traceId, "Failed to resolve official MCP identity header", {
                 error: error instanceof Error ? error.message : String(error),
                 mcpKey,
                 consumer,
@@ -3947,7 +3947,7 @@ export function createApricityAgentService(
     };
   } {
     const workspaceKey = resolveWorkspaceKey(params.workspace);
-    const error = new Error("当前没有可用的模型供应商和模型，请先登录或配置 API Key。") as Error & {
+    const error = new Error("No model provider or model is currently available. Please sign in or configure an API key first.") as Error & {
       code: typeof APRICITY_AGENT_PROVIDER_NOT_READY_CODE;
       data: {
         providerCount: number;
@@ -4006,7 +4006,7 @@ export function createApricityAgentService(
     }
     const workspaceKey = resolveWorkspaceKey(params);
     activeClientsByWorkspaceKey.delete(workspaceKey);
-    logger.warn(undefined, "复用的 Apricity Protocol client 已 disposed，清理 stale entry", {
+    logger.warn(undefined, "Reused Apricity Protocol client is disposed; clearing stale entry", {
       workspaceKey,
       workspacePath: params.workspacePath,
     });
@@ -4120,7 +4120,7 @@ export function createApricityAgentService(
         // 策略同步是尽力而为的能力分发，失败方向是 fail-closed（CLI 缺省不注册工具），
         // 超时/暂时性 IPC 错误不得阻断客户端就绪；-32601 是旧 CLI 的正常降级。
         if (!isProtocolMethodNotFoundError(error)) {
-          logger.warn(undefined, "Off-Peak 工具策略同步失败，CLI 维持缺省关闭", {
+          logger.warn(undefined, "Failed to sync Off-Peak tool policy; CLI will keep it disabled by default", {
             workspaceKey,
             errorMessage: error instanceof Error ? error.message : String(error),
           });
@@ -4188,7 +4188,7 @@ export function createApricityAgentService(
     } finally {
       delete entry.interactionPreferencesReady;
     }
-    logger.info(undefined, "为只读会话控制面启动 Apricity agent", {
+    logger.info(undefined, "Starting Apricity agent for read-only session control plane", {
       workspaceKey,
       workspacePath: params.workspacePath,
     });
@@ -4247,8 +4247,8 @@ export function createApricityAgentService(
         logger.info(
           undefined,
           active
-            ? "provider/model 尚未就绪，Apricity agent 保持只读"
-            : "provider/model 尚未就绪，Apricity agent 保持未启动",
+            ? "provider/model not ready yet; keeping Apricity agent read-only"
+            : "provider/model not ready yet; keeping Apricity agent stopped",
           {
             providerCount: readinessSnapshot?.providerCount ?? 0,
             revision: readinessSnapshot?.revision ?? null,
@@ -4268,7 +4268,7 @@ export function createApricityAgentService(
     processManager.markReady(params, entry.client);
     entry.workspace = params;
     waitingWorkspaceStartups.delete(workspaceKey);
-    logger.info(undefined, "provider/model 就绪，允许 Apricity agent 模型执行", {
+    logger.info(undefined, "provider/model ready; enabling Apricity agent model execution", {
       modelId: readiness.modelId,
       providerId: readiness.providerId,
       revision: readinessSnapshot.revision,
@@ -4497,7 +4497,7 @@ export function createApricityAgentService(
         // 读取抛错说明不了服务端意图，与 provider 的请求失败同一裁决：按需加载提供。
         // 过去返回 undefined 再在 gate 回落 disabled，离线启动的 Host 会关掉工作流入口和工具；
         // 不用 alwaysOn 是因为它让每个新会话首轮就注册十个工作流工具，太占上下文。
-        logger.warn(undefined, "动态工作流灰度读取失败，按需加载处理", {
+        logger.warn(undefined, "Failed to read dynamic workflow rollout flag; defaulting to on-demand loading", {
           errorMessage: error instanceof Error ? error.message : String(error),
         });
         return createDynamicWorkflowClientConfig(DYNAMIC_WORKFLOW_MODE_ON_FETCH_FAILURE, "default");
@@ -4514,7 +4514,7 @@ export function createApricityAgentService(
       return normalizeDynamicWorkflowMode(await read());
     } catch (error) {
       // 设置读失败不能把功能关掉，也不能阻断建会话：按「跟随服务端」处理。
-      logger.warn(undefined, "动态工作流用户选择读取失败，按跟随服务端处理", {
+      logger.warn(undefined, "Failed to read user dynamic workflow selection; defaulting to follow server", {
         errorMessage: error instanceof Error ? error.message : String(error),
       });
       return undefined;
@@ -4563,7 +4563,7 @@ export function createApricityAgentService(
         // 与 Off-Peak 同判据：-32601 是旧 CLI 的正常降级（其 z.object 也会丢掉 session flag，
         // 整体退回 disabled）；其它错误只记 warn，不阻断客户端就绪。
         if (!isProtocolMethodNotFoundError(error)) {
-          logger.warn(undefined, "动态工作流策略同步失败，CLI 维持原策略", {
+          logger.warn(undefined, "Failed to sync dynamic workflow policy; CLI will keep the previous policy", {
             workspaceKey,
             errorMessage: error instanceof Error ? error.message : String(error),
           });
@@ -4687,13 +4687,13 @@ export function createApricityAgentService(
     async initialize(params: ApricityAgentWorkspaceTarget): Promise<ApricityAgentInitializeResult> {
       const workspaceKey = resolveWorkspaceKey(params);
       const startedAt = Date.now();
-      logger.info(undefined, "开始初始化 Apricity agent", {
+      logger.info(undefined, "Initializing Apricity agent", {
         workspaceKey,
         workspacePath: params.workspacePath,
       });
       try {
         const client = await getClient(params);
-        logger.info(undefined, "Apricity agent 初始化完成", {
+        logger.info(undefined, "Apricity agent initialized", {
           durationMs: Date.now() - startedAt,
           transportKind: client.transportKind === "websocket" ? "websocket" : "stdio",
           workspaceKey,
@@ -4710,7 +4710,7 @@ export function createApricityAgentService(
         const providerNotReady = isProviderNotReadyError(error);
         logger[providerNotReady ? "info" : "warn"](
           undefined,
-          providerNotReady ? "Apricity agent 等待 provider/model 就绪" : "Apricity agent 初始化失败",
+          providerNotReady ? "Apricity agent waiting for provider/model readiness" : "Failed to initialize Apricity agent",
           {
             durationMs: Date.now() - startedAt,
             message: error instanceof Error ? error.message : String(error),
@@ -4742,7 +4742,7 @@ export function createApricityAgentService(
       // 无关，所以选择记下即返回；CLI 重发仍走各自的串行链，不等它。
       for (const entry of activeClientsByWorkspaceKey.values()) {
         enqueueDynamicWorkflowPolicySync(entry).catch((error: unknown) => {
-          logger.warn(undefined, "动态工作流策略重发失败", {
+          logger.warn(undefined, "Failed to resend dynamic workflow policy", {
             workspaceKey: resolveWorkspaceKey(entry.workspace),
             errorMessage: error instanceof Error ? error.message : String(error),
           });
@@ -4798,7 +4798,7 @@ export function createApricityAgentService(
         refreshRegistry: true,
       });
       const sessionTraceId = params.sessionTraceId;
-      logger.info(sessionTraceId, "开始请求 Apricity Protocol session/create", {
+      logger.info(sessionTraceId, "Requesting Apricity Protocol session/create", {
         hasInitialModel: params.model !== undefined,
         hasInitialThoughtLevel: params.thoughtLevel !== undefined,
         initialModel: formatModelSelectionForLog(params.model),
@@ -4819,7 +4819,7 @@ export function createApricityAgentService(
           sessionTraceId ? { trace: { traceId: sessionTraceId } } : undefined,
         );
         rememberSessionTrace({ ...params, sessionId: snapshot.session.sessionId }, snapshot);
-        logger.info(sessionTraceId, "Apricity Protocol session/create 完成", {
+        logger.info(sessionTraceId, "Apricity Protocol session/create completed", {
           durationMs: Date.now() - startedAt,
           messageCount: snapshot.messages.length,
           modelCurrent: formatModelSelectionForLog(snapshot.settings.model.current),
@@ -4834,7 +4834,7 @@ export function createApricityAgentService(
       } catch (error) {
         const compatFields = getSessionCreateCompatFields(error);
         if (compatFields.length === 0) {
-          logger.warn(sessionTraceId, "Apricity Protocol session/create 失败", {
+          logger.warn(sessionTraceId, "Apricity Protocol session/create failed", {
             durationMs: Date.now() - startedAt,
             message: error instanceof Error ? error.message : String(error),
             persistence: params.persistence,
@@ -4843,7 +4843,7 @@ export function createApricityAgentService(
           });
           throw error;
         }
-        logger.warn(sessionTraceId, "Apricity Protocol session/create 命中新旧协议兼容重试", {
+        logger.warn(sessionTraceId, "Apricity Protocol session/create triggered legacy protocol compatibility retry", {
           compatFields,
           durationMs: Date.now() - startedAt,
           workspaceKey: resolveWorkspaceKey(params),
@@ -4863,7 +4863,7 @@ export function createApricityAgentService(
         );
         rememberSessionTrace({ ...params, sessionId: snapshot.session.sessionId }, snapshot);
         if (!compatFields.includes("thoughtLevel") || !params.thoughtLevel) {
-          logger.info(sessionTraceId, "Apricity Protocol session/create 兼容重试完成", {
+          logger.info(sessionTraceId, "Apricity Protocol session/create compatibility retry completed", {
             durationMs: Date.now() - startedAt,
             sessionId: snapshot.session.sessionId,
             snapshotTraceId: snapshot.session.traceId ?? null,
@@ -4890,7 +4890,7 @@ export function createApricityAgentService(
         );
         logger.info(
           sessionTraceId,
-          "Apricity Protocol session/create 兼容重试后设置 thoughtLevel 完成",
+          "Set thoughtLevel after Apricity Protocol session/create compatibility retry",
           {
             durationMs: Date.now() - startedAt,
             sessionId: snapshot.session.sessionId,
@@ -4921,7 +4921,7 @@ export function createApricityAgentService(
       const offPeakToolEnabled = isOffPeakToolSupported(params);
       // 冷恢复同样按 Host 的灰度判定下发，否则恢复出来的会话会丢掉工作流工具簇。
       const dynamicWorkflowFlags = await resolveDynamicWorkflowSessionFlags(client);
-      logger.info(cachedTraceId, "开始请求 Apricity Protocol session/resume", {
+      logger.info(cachedTraceId, "Requesting Apricity Protocol session/resume", {
         mcpServerCount: getMcpServerCount(params),
         mcpServerNames: getMcpServerNames(params),
         modelHint: params.model ?? null,
@@ -4936,7 +4936,7 @@ export function createApricityAgentService(
           apricitySessionStateSnapshotSchema,
         );
         const sessionTraceId = rememberSessionTrace(params, snapshot) ?? cachedTraceId;
-        logger.info(sessionTraceId, "Apricity Protocol session/resume 完成", {
+        logger.info(sessionTraceId, "Apricity Protocol session/resume completed", {
           durationMs: Date.now() - startedAt,
           messageCount: snapshot.messages.length,
           modelCurrent: formatModelSelectionForLog(snapshot.settings.model.current),
@@ -4950,7 +4950,7 @@ export function createApricityAgentService(
       } catch (error) {
         const compatFields = getSessionResumeCompatFields(error);
         if (compatFields.length === 0) {
-          logger.warn(cachedTraceId, "Apricity Protocol session/resume 失败", {
+          logger.warn(cachedTraceId, "Apricity Protocol session/resume failed", {
             durationMs: Date.now() - startedAt,
             message: error instanceof Error ? error.message : String(error),
             sessionId: params.sessionId,
@@ -4959,7 +4959,7 @@ export function createApricityAgentService(
           });
           throw error;
         }
-        logger.warn(cachedTraceId, "Apricity Protocol session/resume 命中新旧协议兼容重试", {
+        logger.warn(cachedTraceId, "Apricity Protocol session/resume triggered legacy protocol compatibility retry", {
           compatFields,
           durationMs: Date.now() - startedAt,
           sessionId: params.sessionId,
@@ -4975,7 +4975,7 @@ export function createApricityAgentService(
           apricitySessionStateSnapshotSchema,
         );
         const sessionTraceId = rememberSessionTrace(params, snapshot) ?? cachedTraceId;
-        logger.info(sessionTraceId, "Apricity Protocol session/resume 兼容重试完成", {
+        logger.info(sessionTraceId, "Apricity Protocol session/resume compatibility retry completed", {
           durationMs: Date.now() - startedAt,
           sessionId: params.sessionId,
           snapshotTraceId: snapshot.session.traceId ?? null,
@@ -5219,7 +5219,7 @@ export function createApricityAgentService(
 
     async readWorkspacePresentation(params: ApricityAgentReadWorkspacePresentationParams) {
       const startedAt = Date.now();
-      logger.info(undefined, "开始请求 Apricity Protocol workspace/readPresentation", {
+      logger.info(undefined, "Requesting Apricity Protocol workspace/readPresentation", {
         workspaceKey: resolveWorkspaceKey(params),
         workspacePath: params.workspacePath,
       });
@@ -5251,7 +5251,7 @@ export function createApricityAgentService(
             // 当前 client 并重试一次，避免把生命周期竞态直接暴露给用户。
             logger.warn(
               undefined,
-              "workspace/readPresentation 命中已关闭 transport，重新获取 Agent",
+              "workspace/readPresentation hit a closed transport; reacquiring Agent",
               {
                 workspaceKey: resolveWorkspaceKey(params),
                 workspacePath: params.workspacePath,
@@ -5268,7 +5268,7 @@ export function createApricityAgentService(
         if (!presentation) {
           throw new Error("Apricity Protocol workspace/readPresentation did not return a result");
         }
-        logger.info(undefined, "Apricity Protocol workspace/readPresentation 完成", {
+        logger.info(undefined, "Apricity Protocol workspace/readPresentation completed", {
           durationMs: Date.now() - startedAt,
           slashCommandCount: presentation.slashCommands.length,
           workspaceKey: resolveWorkspaceKey(params),
@@ -5276,7 +5276,7 @@ export function createApricityAgentService(
         });
         return presentation;
       } catch (error) {
-        logger.warn(undefined, "Apricity Protocol workspace/readPresentation 失败", {
+        logger.warn(undefined, "Apricity Protocol workspace/readPresentation failed", {
           durationMs: Date.now() - startedAt,
           message: error instanceof Error ? error.message : String(error),
           workspaceKey: resolveWorkspaceKey(params),
@@ -5341,7 +5341,7 @@ export function createApricityAgentService(
           // 旧 Agent 不认识 status-only 时，省略 mode 重试会退回默认 connect，
           // 重新执行 replace 收敛并可能断开 UI 显式下发但旧 Agent 配置中不存在的 MCP；
           // 稳定错误码会跨 host RPC 保留，供 UI 停止不可能成功的轮询。
-          logger.warn(undefined, "旧 Agent 不支持 MCP status-only，跳过会改变连接集合的兼容重试", {
+          logger.warn(undefined, "Legacy Agent does not support MCP status-only; skipping compatibility retry that would alter connections", {
             workspaceKey: resolveWorkspaceKey(params),
             workspacePath: params.workspacePath,
           });
@@ -5356,7 +5356,7 @@ export function createApricityAgentService(
           if (omitMcpServers && params.mcpServers?.some((server) => server.scope === "workspace")) {
             throw new Error("workspace_mcp_trust_unavailable");
           }
-          logger.warn(undefined, "MCP 状态列表命中新旧协议兼容重试", {
+          logger.warn(undefined, "MCP status list triggered legacy protocol compatibility retry", {
             omittedKeys: [...(omitMode ? ["mode"] : []), ...(omitMcpServers ? ["mcpServers"] : [])],
             workspaceKey: resolveWorkspaceKey(params),
             workspacePath: params.workspacePath,
@@ -5369,7 +5369,7 @@ export function createApricityAgentService(
         if (!isProtocolRequestTimeout(error, apricityProtocolMethods.mcpList)) {
           throw error;
         }
-        logger.warn(undefined, "MCP 状态列表请求超时，重启无响应 agent 后重试一次", {
+        logger.warn(undefined, "MCP status list request timed out; restarting unresponsive agent and retrying once", {
           workspaceKey: resolveWorkspaceKey(params),
           workspacePath: params.workspacePath,
           message: error instanceof Error ? error.message : String(error),
@@ -5398,7 +5398,7 @@ export function createApricityAgentService(
         if (!isProtocolRequestTimeout(error, apricityProtocolMethods.pluginsList)) {
           throw error;
         }
-        logger.warn(undefined, "插件列表请求超时，重启无响应 agent 后重试一次", {
+        logger.warn(undefined, "Plugin list request timed out; restarting unresponsive agent and retrying once", {
           workspaceKey: resolveWorkspaceKey(params),
           workspacePath: params.workspacePath,
           message: error instanceof Error ? error.message : String(error),
@@ -6246,7 +6246,7 @@ export function createApricityAgentService(
           .catch((error: unknown) => {
             // 取消是 best-effort 控制面操作，失败不能覆盖调用方原本的 AbortError；
             // 保留 debug 轨迹用于区分“本地停止等待”和“CLI 已收到取消”。
-            logger.debug(undefined, "workspace 模型请求取消通知失败", {
+            logger.debug(undefined, "Failed to send workspace model request cancel notification", {
               operationId,
               workspaceKey: resolveWorkspaceKey(params),
               error: error instanceof Error ? error.message : String(error),
@@ -6324,7 +6324,7 @@ export function createApricityAgentService(
         ...params,
         ...(browserAmbientContext ? { browserAmbientContext } : {}),
       };
-      logger.info(logTraceId, "Apricity Agent session/send 开始", {
+      logger.info(logTraceId, "Apricity Agent session/send started", {
         attachmentCount: params.attachments?.length ?? 0,
         hasBrowserAmbientContext: browserAmbientContext !== undefined,
         inputId: params.inputId,
@@ -6362,7 +6362,7 @@ export function createApricityAgentService(
         }
         const compatFields = getSessionSendCompatFields(error);
         if (compatFields.length > 0) {
-          logger.warn(logTraceId, "Apricity Agent session/send 命中新旧协议兼容重试", {
+          logger.warn(logTraceId, "Apricity Agent session/send triggered legacy protocol compatibility retry", {
             compatFields,
             durationMs: Date.now() - startedAt,
             sessionId: params.sessionId,
@@ -6376,7 +6376,7 @@ export function createApricityAgentService(
           );
           return result;
         }
-        logger.warn(logTraceId, "Apricity Agent session/send 失败", {
+        logger.warn(logTraceId, "Apricity Agent session/send failed", {
           durationMs: Date.now() - startedAt,
           error: error instanceof Error ? error.message : String(error),
           inputId: params.inputId,
@@ -6394,7 +6394,7 @@ export function createApricityAgentService(
       const startedAt = Date.now();
       const client = await getClient(params);
       const sessionTraceId = getSessionTraceId(params);
-      logger.info(sessionTraceId ?? params.inputId, "Apricity Protocol session/compact 开始", {
+      logger.info(sessionTraceId ?? params.inputId, "Apricity Protocol session/compact started", {
         inputId: params.inputId,
         sessionId: params.sessionId,
         workspaceKey: resolveWorkspaceKey(params),
@@ -6420,7 +6420,7 @@ export function createApricityAgentService(
         });
         return result;
       } catch (error) {
-        logger.warn(sessionTraceId ?? params.inputId, "Apricity Protocol session/compact 失败", {
+        logger.warn(sessionTraceId ?? params.inputId, "Apricity Protocol session/compact failed", {
           durationMs: Date.now() - startedAt,
           error: error instanceof Error ? error.message : String(error),
           inputId: params.inputId,
@@ -6435,7 +6435,7 @@ export function createApricityAgentService(
     async goalSession(params: ApricityAgentGoalParams) {
       const startedAt = Date.now();
       const client = await getClient(params);
-      logger.info(params.inputId, "开始请求 Apricity Protocol session/goal", {
+      logger.info(params.inputId, "Requesting Apricity Protocol session/goal", {
         action: params.action,
         hasObjective: Boolean(params.objective?.trim()),
         sessionId: params.sessionId,
@@ -6454,7 +6454,7 @@ export function createApricityAgentService(
           },
           apricitySessionGoalResultSchema,
         );
-        logger.info(params.inputId, "Apricity Protocol session/goal 完成", {
+        logger.info(params.inputId, "Apricity Protocol session/goal completed", {
           action: params.action,
           durationMs: Date.now() - startedAt,
           messageCount: result.snapshot.messages.length,
@@ -6467,7 +6467,7 @@ export function createApricityAgentService(
         });
         return result;
       } catch (error) {
-        logger.warn(params.inputId, "Apricity Protocol session/goal 失败", {
+        logger.warn(params.inputId, "Apricity Protocol session/goal failed", {
           action: params.action,
           durationMs: Date.now() - startedAt,
           message: error instanceof Error ? error.message : String(error),
@@ -6531,7 +6531,7 @@ export function createApricityAgentService(
     async setModel(params: ApricityAgentSetModelParams) {
       const startedAt = Date.now();
       const client = await getClient(params);
-      logger.info(undefined, "开始请求 Apricity Protocol session/setModel", {
+      logger.info(undefined, "Requesting Apricity Protocol session/setModel", {
         expectedRevision: params.expectedRevision ?? null,
         persistAsWorkspaceLastUsed: params.persistAsWorkspaceLastUsed ?? null,
         requestedModel: formatModelSelectionForLog(params.model),
@@ -6550,7 +6550,7 @@ export function createApricityAgentService(
           },
           apricitySessionStateSnapshotSchema,
         );
-        logger.info(undefined, "Apricity Protocol session/setModel 完成", {
+        logger.info(undefined, "Apricity Protocol session/setModel completed", {
           durationMs: Date.now() - startedAt,
           requestedModel: formatModelSelectionForLog(params.model),
           sessionId: params.sessionId,
@@ -6560,7 +6560,7 @@ export function createApricityAgentService(
         });
         return snapshot;
       } catch (error) {
-        logger.warn(undefined, "Apricity Protocol session/setModel 失败", {
+        logger.warn(undefined, "Apricity Protocol session/setModel failed", {
           durationMs: Date.now() - startedAt,
           message: error instanceof Error ? error.message : String(error),
           requestedModel: formatModelSelectionForLog(params.model),
@@ -6605,7 +6605,7 @@ export function createApricityAgentService(
     ): Promise<void> {
       const pending = takePendingSessionRuntimePreferences(params.requestId);
       if (!pending) {
-        logger.warn(undefined, "运行时偏好响应找不到 pending 请求", {
+        logger.warn(undefined, "No pending request found for runtime preference response", {
           event: "apricity_agent.runtime_preferences.response_without_pending",
           module: "services.apricity_agent",
           requestId: params.requestId,
@@ -6621,7 +6621,7 @@ export function createApricityAgentService(
         workspaceKey: pending.workspaceKey,
       };
       if (params.resolution.status === "failed") {
-        logger.warn(undefined, "Host 返回运行时偏好失败", {
+        logger.warn(undefined, "Host returned runtime preference failure", {
           ...responseContext,
           error: params.resolution.message,
         });
@@ -6649,7 +6649,7 @@ export function createApricityAgentService(
           );
         }
       } catch (error) {
-        logger.warn(undefined, "Host 返回运行时偏好格式非法", {
+        logger.warn(undefined, "Host returned malformed runtime preference response", {
           ...responseContext,
           error: error instanceof Error ? error.message : String(error),
         });
@@ -6661,7 +6661,7 @@ export function createApricityAgentService(
       }
       // 发送失败表示 transport 已关闭，不能误判为偏好校验失败并发送第二个响应。
       await pending.client.respond(pending.protocolRequestId, preferences);
-      logger.info(undefined, "运行时偏好响应已回传 Agent", responseContext);
+      logger.info(undefined, "Forwarded runtime preference response back to Agent", responseContext);
     },
 
     onDynamicWorkspaceProviderRuntimeHeadersCancelled(params: ApricityAgentWorkspaceTarget) {
@@ -6717,7 +6717,7 @@ export function createApricityAgentService(
       } catch (error) {
         if (pendingProviderRuntimeHeaders.get(key) !== pending) return;
         pendingProviderRuntimeHeaders.delete(key);
-        logger.warn(undefined, "Apricity provider runtime headers 应用失败", {
+        logger.warn(undefined, "Failed to apply Apricity provider runtime headers", {
           modelId: pending.request.modelSelection.modelId,
           providerId: pending.request.providerId,
           requestId: pending.request.requestId,
@@ -6766,9 +6766,9 @@ export function createApricityAgentService(
         workspaceKey: resolveWorkspaceKey(pending.request.workspace),
       };
       if (requestAuth) {
-        logger.info(undefined, "Apricity provider runtime headers 已应用", logContext);
+        logger.info(undefined, "Applied Apricity provider runtime headers", logContext);
       } else {
-        logger.warn(undefined, "Apricity provider runtime headers 应用失败", logContext);
+        logger.warn(undefined, "Failed to apply Apricity provider runtime headers", logContext);
       }
     },
 
@@ -6934,7 +6934,7 @@ export function createApricityAgentService(
               // 彻底失败时打 warn 让问题可观测，而不是无声失效。
               console.warn(
                 formatLogPrefix("apricity-agent", process.pid),
-                "session 订阅建立失败，已达最大重试次数，放弃",
+                "Failed to establish session subscription; max retries reached, giving up",
                 {
                   sessionId: params.sessionId,
                   workspaceKey: resolveWorkspaceKey(params),
@@ -7058,7 +7058,7 @@ export function createApricityAgentService(
         .catch((error) => {
           // desktop-continuous 的 V4 冷订阅绕过 task adapter，旧 session 没有
           // Agent durable selection 时也就丢了 task-local thought。索引读取失败仍允许只读恢复。
-          logger.warn(undefined, "读取 V4 cold resume thought hint 失败，继续无 hint 订阅", {
+          logger.warn(undefined, "Failed to read V4 cold resume thought hint; continuing subscription without hint", {
             error: error instanceof Error ? error.message : String(error),
             event: "v4.conversation.subscribe.resume_thought_hint_failed",
             sessionId: params.sessionId,
@@ -7834,7 +7834,7 @@ export function createApricityAgentService(
         } catch (error) {
           // 归属证明只用于升级迁移；task index 不可用时仍要让已有完整
           // identity 的 3.4 会话走严格查询，不能让兼容读取故障变成整个列表不可用。
-          logger.warn(undefined, "读取远端历史任务归属证明失败，继续按严格 identity 订阅", {
+          logger.warn(undefined, "Failed to read remote legacy task ownership proof; continuing with strict identity subscription", {
             error: error instanceof Error ? error.message : String(error),
             event: "sessions_index.legacy_remote_allowlist_read_failed",
             workspaceIdentity: params.workspaceIdentity,
@@ -7862,7 +7862,7 @@ export function createApricityAgentService(
         } catch (error) {
           logger.warn(
             undefined,
-            "读取 worktree 任务列表失败，sessions-index 不含这些任务的冷摘要",
+            "Failed to read worktree task list; sessions-index will omit cold summaries for these tasks",
             {
               error: error instanceof Error ? error.message : String(error),
               event: "sessions_index.worktree_task_ids_read_failed",

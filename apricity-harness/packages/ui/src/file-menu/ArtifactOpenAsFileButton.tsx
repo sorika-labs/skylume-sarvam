@@ -116,7 +116,7 @@ function OpenAsFileSplitButton({
 
   const reportFailure = useCallback(
     (action: string, error: unknown) => {
-      logger.warn("[workflow-artifacts] 作为文件打开失败", {
+      logger.warn("[workflow-artifacts] Failed to open artifact as file", {
         action,
         artifactId,
         error: error instanceof Error ? error.message : String(error),
@@ -177,7 +177,7 @@ function OpenAsFileSplitButton({
       })
       .catch((error: unknown) => {
         if (request !== query.current || currentKey.current !== key) return;
-        logger.warn("[workflow-artifacts] 获取打开方式失败", { error: String(error) });
+        logger.warn("[workflow-artifacts] Failed to fetch open-with options", { error: String(error) });
         setApplicationQuery({ key, apps: [] });
       });
   }, [ensureLocalPath, key, platform]);
@@ -296,7 +296,7 @@ function ArtifactSaveButton({
       const messageId = fileSaveSuccessMessageId(result, platform.canOpenLocalFiles);
       if (messageId) toast(intl.formatMessage({ id: messageId }));
     } catch (error) {
-      logger.warn("[workflow-artifacts] 保存产物副本失败", { error: String(error) });
+      logger.warn("[workflow-artifacts] Failed to save artifact copy", { error: String(error) });
       toast(
         intl.formatMessage({
           id:

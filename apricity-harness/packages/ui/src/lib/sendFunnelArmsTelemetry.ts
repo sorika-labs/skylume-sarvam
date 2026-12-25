@@ -42,10 +42,10 @@ function emit(payload: ArmsCustomEventPayload): void {
   }
   try {
     void Promise.resolve(armsReporter.reportArmsCustomEvent(payload)).catch((error) => {
-      logger.warn("[send-funnel] ARMS 上报失败", { name: payload.name, error });
+      logger.warn("[send-funnel] ARMS report failed", { name: payload.name, error });
     });
   } catch (error) {
-    logger.warn("[send-funnel] ARMS 上报异常", { name: payload.name, error });
+    logger.warn("[send-funnel] ARMS report threw an error", { name: payload.name, error });
   }
 }
 

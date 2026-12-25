@@ -139,7 +139,7 @@ export function SavedWorkflowDetailView({
       .catch((error: unknown) => {
         if (cancelled) return;
         const message = error instanceof Error ? error.message : String(error);
-        logger.warn("[SavedWorkflows] 读取工作流详情失败", { name, error: message });
+        logger.warn("[SavedWorkflows] Failed to load workflow details", { name, error: message });
         setLoadState({ status: "failed", reason: message });
       });
     return () => {

@@ -170,7 +170,7 @@ export function TaskGroupedView({
     [tasks, organization.structure],
   );
   const report = (error: unknown, messageId = "taskGroup.updateFailed") => {
-    logger.error("[task-groups] 分组操作失败", error);
+    logger.error("[task-groups] Group action failed", error);
     toast(intl.formatMessage({ id: messageId }));
   };
   const action = (work: () => Promise<unknown>, messageId?: string) => {

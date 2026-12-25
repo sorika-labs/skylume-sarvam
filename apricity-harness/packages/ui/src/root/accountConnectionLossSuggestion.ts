@@ -125,7 +125,7 @@ export async function prepareAccountConnectionSwitch(
           await services.providerSettingsService.refresh("account-connection-switched");
         } catch (error) {
           // 写入已完成，刷新失败不能把结果伪装成未保存；后续正常刷新继续收敛。
-          logger.lifecycle.warn("[AccountConnection] 连接已保存，刷新暂未完成", { error });
+          logger.lifecycle.warn("[AccountConnection] Connection saved, refresh not yet completed", { error });
         }
         return "switched";
       } finally {

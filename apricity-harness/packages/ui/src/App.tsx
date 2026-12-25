@@ -349,7 +349,7 @@ export function App({
     const sidePaneTabCount = sidePaneState?.tabs.length ?? 0;
     if (!isSidePaneCollapsed) {
       logger.info(
-        `[App] 新建任务时收起右侧面板 workspace=${workspaceAbsPath} tabs=${sidePaneTabCount}`,
+        `[App] Collapsing side pane for new task workspace=${workspaceAbsPath} tabs=${sidePaneTabCount}`,
       );
     }
     // scope effect 可能在同一轮更新展开态，不能用本次渲染的旧值跳过新草稿收起。
@@ -1260,7 +1260,7 @@ export function App({
           else handleOpenGitReview(source);
         })
         .catch((error) => {
-          logger.warn("[composer-status] 读取文件差异失败", { error });
+          logger.warn("[composer-status] Failed to load file diff", { error });
           if (gitNavigationScope.current === scope && gitNavigationRequest.current === request)
             handleOpenGitReview(source);
         });

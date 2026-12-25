@@ -18,7 +18,7 @@ export function PluginAutoRecommendationSetting() {
     try {
       await update({ pluginAutoRecommendationEnabled: enabled });
     } catch (error) {
-      logger.warn("[settings] 保存插件自动推荐失败", { error: String(error) });
+      logger.warn("[settings] Failed to save plugin auto-recommendation setting", { error: String(error) });
       toast(intl.formatMessage({ id: "settings.pluginAutoRecommendationSaveError" }));
     } finally {
       setSaving(false);

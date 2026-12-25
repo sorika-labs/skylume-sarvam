@@ -213,7 +213,7 @@ export function WorkspaceFileTreeRowView({
     if (result.success) {
       return;
     }
-    logger.warn("[WorkspaceFileTree] 打开文件树条目失败", {
+    logger.warn("[WorkspaceFileTree] Failed to open file tree entry", {
       editorId: editor.id,
       path: row.path,
       error: result.error ?? "unknown-error",

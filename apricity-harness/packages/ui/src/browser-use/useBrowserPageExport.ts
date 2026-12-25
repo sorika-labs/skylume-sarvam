@@ -50,7 +50,7 @@ export function useBrowserPageExport({
         if (result.status === "saved") {
           toast(intl.formatMessage({ id: "browser.export.success" }, { path: result.path }));
         } else if (result.status === "failed") {
-          logger.warn("[browser-use] 导出页面失败", { error: result.error, kind });
+          logger.warn("[browser-use] Failed to export page", { error: result.error, kind });
           toast(intl.formatMessage({ id: "browser.export.failed" }));
         }
       } finally {

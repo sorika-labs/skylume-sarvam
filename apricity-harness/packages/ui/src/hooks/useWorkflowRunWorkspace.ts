@@ -78,7 +78,7 @@ export function useWorkflowRunWorkspace(options: {
         return;
       }
       const message = caught instanceof Error ? caught.message : String(caught);
-      logger.warn("[workflow-workspace] 读取工作区清单失败", { error: message, runId, sessionId });
+      logger.warn("[workflow-workspace] Failed to load workspace manifest", { error: message, runId, sessionId });
       setError(message);
     }
   }, [runId, sessionId, workflowRunWorkspace]);

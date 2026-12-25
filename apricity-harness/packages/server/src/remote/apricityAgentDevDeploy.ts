@@ -271,12 +271,12 @@ async function shouldSkipDevelopmentApricityAgentDeploy(params: {
     );
   } catch {
     params.loggers.logWarn(
-      `[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: 远端 bundle SHA 不匹配或无法校验，重新上传`,
+      `[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: remote bundle SHA mismatch or unverifiable, re-uploading`,
     );
     return false;
   }
 
-  params.loggers.log(`[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: 开发态 apricity.cjs 未变化，跳过`);
+  params.loggers.log(`[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: dev apricity.cjs unchanged, skipping`);
   return true;
 }
 
@@ -345,11 +345,11 @@ async function uploadDevelopmentOfficialPluginPackages(params: {
         await waitForClose(cleanupStream);
       } catch (error) {
         params.loggers.logWarn(
-          `[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: 清理 owner staging 失败 (${ownerSuffix}): ${String(error)}`,
+          `[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: failed to clean owner staging (${ownerSuffix}): ${String(error)}`,
         );
       }
     };
-    params.loggers.log(`[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: 开发态上传官方插件资源`);
+    params.loggers.log(`[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: uploading official plugin assets (dev)`);
     try {
       await params.backend.upload(archivePath, remoteArchivePath);
       await repairLegacyRemoteOfficialPluginDirectoryPermissions({
@@ -432,7 +432,7 @@ export async function deployDevelopmentApricityAgentRuntime(
   // 本地修改 apps/apricity-cli 后，远端测试仍运行滞后的发布包。这里改为上传 dev 启动时刚构建的
   // dist/apricity.cjs，并用远端已部署的 node 包一层 wrapper 启动，保证 agent 仍运行在目标机器内。
   loggers.log(
-    `[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: 开发态上传本地 apricity.cjs ${devVersion.slice(0, 12)}`,
+    `[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: uploading local apricity.cjs (dev) ${devVersion.slice(0, 12)}`,
   );
   const mkdirStream = await backend.exec(`mkdir -p ${quotePosixPathArg(params.remoteProviderDir)}`);
   await waitForClose(mkdirStream);
@@ -475,7 +475,7 @@ export async function deployDevelopmentApricityAgentRuntime(
   }
   await waitForClose(markerStream);
   loggers.log(
-    `[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: 开发态部署完成 ${devVersion.slice(0, 12)}`,
+    `[apricity-agent-deploy] ${APRICITY_AGENT_PROVIDER}: dev deploy completed ${devVersion.slice(0, 12)}`,
   );
   return true;
 }
