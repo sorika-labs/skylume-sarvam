@@ -299,13 +299,13 @@ async function runPipelineJob(
       }
     }
 
-    // Stage 2: EXACT word-level transcript locked to clip.mp4 audio
+    // Stage 2: Prefer YouTube captions when available; otherwise exact word-level Sarvam saaras:v4 ASR
     project.progressPct = 42;
     project.currentStepLabel = manualTranscript
       ? "Timing provided transcript snippet..."
-      : fs.existsSync(clipPath)
-        ? "Aligning exact word-by-word timestamps with Sarvam saaras:v4..."
-        : "Fetching YouTube captions for selected window...";
+      : project.sourceType === "youtube"
+        ? "Checking YouTube captions for selected window..."
+        : "Aligning exact word-by-word timestamps with Sarvam saaras:v4...";
     updateStage(project, "transcript", { status: "running" });
     addLog(project, project.currentStepLabel);
     saveIndex();
@@ -322,9 +322,65 @@ async function runPipelineJob(
         detail: `Timed ${alignedWords.length} word(s) proportionally across ${project.durationSec}s.`,
       });
       addLog(project, `Loaded manual transcript (${alignedWords.length} words).`);
+    } else if (project.sourceType === "youtube" && resolvedTools.ytdlp) {
+      // PRIMARY for YouTube: grab YouTube captions first if available (fast & zero ASR cost)
+      const prefLang =
+        project.targetLanguage.toLowerCase().includes("hindi") ||
+        project.targetLanguage.toLowerCase().includes("hinglish")
+          ? "hi"
+          : "en";
+      const ytCues = await fetchYouTubeCaptions(
+        resolvedTools,
+        project.sourceUrl,
+        workDir,
+        project.startSec,
+        project.endSec,
+        prefLang
+      );
+      if (ytCues.length > 0) {
+        for (const c of ytCues) {
+          alignedWords.push(...distributeWordsProportionally(c.text, c.startSec, c.endSec));
+        }
+        transcriptCount = ytCues.length;
+        updateStage(project, "transcript", {
+          status: "completed",
+          detail: `Using ${ytCues.length} YouTube caption line(s) (shifted to 00:00).`,
+        });
+        addLog(project, `Using ${ytCues.length} YouTube caption line(s) for this window.`);
+      } else if (fs.existsSync(clipPath) && process.env.SARVAM_API_KEY?.trim()) {
+        // Fallback when YouTube returns 429 or has no captions: exact word-level Sarvam saaras:v4 ASR
+        project.currentStepLabel =
+          "YouTube captions unavailable — syncing exact words with Sarvam saaras:v4...";
+        addLog(project, project.currentStepLabel);
+        saveIndex();
+        const asrMode =
+          project.targetLanguage.toLowerCase() === "hinglish" ? "translit" : "transcribe";
+        const asr = await transcribeClipWithSarvamWords(resolvedTools, clipPath, workDir, asrMode);
+        detectedLang = asr.languageCode;
+        if (asr.words.length > 0) {
+          alignedWords = asr.words;
+          transcriptCount = asr.words.length;
+          updateStage(project, "transcript", {
+            status: "completed",
+            detail: `YouTube captions unavailable — synced ${asr.words.length} exact word(s) via Sarvam saaras:v4${detectedLang ? ` (${detectedLang})` : ""}.`,
+          });
+          addLog(project, `Word-level Sarvam ASR fallback complete (${asr.words.length} words).`);
+        } else {
+          updateStage(project, "transcript", {
+            status: "ready",
+            detail: "No captions or speech detected in this window.",
+          });
+          addLog(project, "No captions or speech detected.");
+        }
+      } else {
+        updateStage(project, "transcript", {
+          status: "ready",
+          detail: "No YouTube captions available (or rate-limited by YouTube).",
+        });
+        addLog(project, "No YT captions available (or YouTube 429 rate-limited).");
+      }
     } else if (fs.existsSync(clipPath) && process.env.SARVAM_API_KEY?.trim()) {
-      // PRIMARY for exact word-to-word sync: Sarvam saaras:v4 directly on the trimmed audio frame!
-      // When Hinglish is selected, use native mode="translit" for crisp Roman Hinglish word timestamps.
+      // Local upload: Sarvam saaras:v4 exact word-level timestamps directly on trimmed audio
       const asrMode =
         project.targetLanguage.toLowerCase() === "hinglish" ? "translit" : "transcribe";
       const asr = await transcribeClipWithSarvamWords(resolvedTools, clipPath, workDir, asrMode);
@@ -337,26 +393,6 @@ async function runPipelineJob(
           detail: `Synced ${asr.words.length} exact word timestamp(s) via Sarvam saaras:v4${detectedLang ? ` (${detectedLang})` : ""}.`,
         });
         addLog(project, `Word-level sync complete (${asr.words.length} words, exact timestamps).`);
-      } else if (project.sourceType === "youtube" && resolvedTools.ytdlp) {
-        const ytCues = await fetchYouTubeCaptions(
-          resolvedTools,
-          project.sourceUrl,
-          workDir,
-          project.startSec,
-          project.endSec
-        );
-        for (const c of ytCues) {
-          alignedWords.push(...distributeWordsProportionally(c.text, c.startSec, c.endSec));
-        }
-        transcriptCount = ytCues.length;
-        updateStage(project, "transcript", {
-          status: ytCues.length > 0 ? "completed" : "ready",
-          detail:
-            ytCues.length > 0
-              ? `Fallback: aligned ${ytCues.length} YouTube caption line(s).`
-              : "No spoken words detected in this window.",
-        });
-        addLog(project, ytCues.length > 0 ? `Fell back to ${ytCues.length} YT caption lines.` : "No speech detected.");
       } else {
         updateStage(project, "transcript", {
           status: "ready",
@@ -364,26 +400,6 @@ async function runPipelineJob(
         });
         addLog(project, "No speech detected in trimmed audio.");
       }
-    } else if (project.sourceType === "youtube" && resolvedTools.ytdlp) {
-      const ytCues = await fetchYouTubeCaptions(
-        resolvedTools,
-        project.sourceUrl,
-        workDir,
-        project.startSec,
-        project.endSec
-      );
-      for (const c of ytCues) {
-        alignedWords.push(...distributeWordsProportionally(c.text, c.startSec, c.endSec));
-      }
-      transcriptCount = ytCues.length;
-      updateStage(project, "transcript", {
-        status: ytCues.length > 0 ? "completed" : "ready",
-        detail:
-          ytCues.length > 0
-            ? `Extracted ${ytCues.length} YouTube caption line(s) (shifted to 00:00).`
-            : "No YouTube captions found in this window.",
-      });
-      addLog(project, ytCues.length > 0 ? `Extracted ${ytCues.length} YT caption lines.` : "No YT captions found.");
     }
     project.rawTranscriptCount = transcriptCount;
 

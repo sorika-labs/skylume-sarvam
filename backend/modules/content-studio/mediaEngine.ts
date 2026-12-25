@@ -77,9 +77,10 @@ export function resolveMediaTools(): ResolvedMediaTools {
 }
 
 function ytDlpCommand(mode: "binary" | "python", args: string[]): { cmd: string; fullArgs: string[] } {
+  const runtimeArgs = ["--js-runtimes", "node", "--no-update", ...args];
   return mode === "binary"
-    ? { cmd: "yt-dlp", fullArgs: args }
-    : { cmd: "python", fullArgs: ["-m", "yt_dlp", ...args] };
+    ? { cmd: "yt-dlp", fullArgs: runtimeArgs }
+    : { cmd: "python", fullArgs: ["-m", "yt_dlp", ...runtimeArgs] };
 }
 
 function parseSrtTime(stamp: string): number {
@@ -132,42 +133,56 @@ export async function fetchYouTubeCaptions(
   sourceUrl: string,
   workDir: string,
   startSec: number,
-  endSec: number
+  endSec: number,
+  preferredLang: "en" | "hi" = "en"
 ): Promise<Array<{ startSec: number; endSec: number; text: string }>> {
   if (!tools.ytdlpMode) return [];
   const subBase = path.join(workDir, "subs");
-  const args = [
-    "--skip-download",
-    "--no-playlist",
-    "--write-subs",
-    "--write-auto-subs",
-    "--sub-langs",
-    "en.*,hi.*,en,hi",
-    "--convert-subs",
-    "srt",
-    ...(tools.ffmpegDir ? ["--ffmpeg-location", tools.ffmpegDir] : []),
-    "-o",
-    `${subBase}.%(ext)s`,
-    sourceUrl,
-  ];
-  const { cmd, fullArgs } = ytDlpCommand(tools.ytdlpMode, args);
-  try {
-    await execFileAsync(cmd, fullArgs, { timeout: 60_000, maxBuffer: 8 * 1024 * 1024 });
-  } catch (err) {
-    console.warn("[content-studio] YT caption fetch failed:", err instanceof Error ? err.message : err);
+  const langOrder = preferredLang === "hi" ? ["hi", "en"] : ["en", "hi"];
+
+  // Try one clean language code at a time (avoids YouTube 429 burst triggered by en.*,hi.* wildcards)
+  for (const lang of langOrder) {
+    const args = [
+      "--skip-download",
+      "--no-playlist",
+      "--write-subs",
+      "--write-auto-subs",
+      "--sub-langs",
+      lang,
+      "--sub-format",
+      "srt/vtt/best",
+      "--convert-subs",
+      "srt",
+      ...(tools.ffmpegDir ? ["--ffmpeg-location", tools.ffmpegDir] : []),
+      "-o",
+      `${subBase}.%(ext)s`,
+      sourceUrl,
+    ];
+    const { cmd, fullArgs } = ytDlpCommand(tools.ytdlpMode, args);
+    try {
+      await execFileAsync(cmd, fullArgs, { timeout: 35_000, maxBuffer: 8 * 1024 * 1024 });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[content-studio] YT caption fetch (${lang}) failed:`, msg.slice(0, 180));
+      // Stop immediately if YouTube is rate-limiting anonymous subtitle fetches from this IP
+      if (/429|Too Many Requests/i.test(msg)) break;
+    }
+
+    const files = fs
+      .readdirSync(workDir)
+      .filter((f) => f.startsWith("subs") && (f.endsWith(".srt") || f.endsWith(".vtt")));
+    const picked =
+      files.find((f) => new RegExp(`\\.${lang}\\.srt$`, "i").test(f)) ??
+      files.find((f) => new RegExp(`\\.${lang}\\.vtt$`, "i").test(f)) ??
+      files[0];
+    if (picked) {
+      const raw = fs.readFileSync(path.join(workDir, picked), "utf8");
+      const parsed = parseSrtContent(raw);
+      const shifted = shiftCuesToWindow(parsed, startSec, endSec);
+      if (shifted.length > 0) return shifted;
+    }
   }
-
-  const files = fs.readdirSync(workDir).filter((f) => f.startsWith("subs") && f.endsWith(".srt"));
-  // Prefer manual English/Hindi over auto if multiple exist
-  const preferred =
-    files.find((f) => /\.en\.srt$/i.test(f)) ??
-    files.find((f) => /\.hi\.srt$/i.test(f)) ??
-    files[0];
-  if (!preferred) return [];
-
-  const raw = fs.readFileSync(path.join(workDir, preferred), "utf8");
-  const parsed = parseSrtContent(raw);
-  return shiftCuesToWindow(parsed, startSec, endSec);
+  return [];
 }
 
 /**
