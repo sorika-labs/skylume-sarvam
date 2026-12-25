@@ -1,51 +1,111 @@
-# Universal Execution Agent
+# Apricity
 
-> **Status: Work in Progress (Active Development)** — Solo build for Sarvam AI's **Stop Procrastinating** hackathon. Core orchestrator, modular workspaces, and the Content Studio video pipeline are live; additional capabilities are being added incrementally.
+> **Status: Work in Progress (Active Development)** — Solo build for the **Sarvam AI Year-End Hackathon** (**Open Innovation** track, `#SarvamYearEndHackathon`).
 
-A clean, modular AI workspace powered by **Sarvam 105B** and **Sarvam Saaras v4 (STT)** — built instead of one bloated chatbot by separating workflows into **3 isolated modules**:
+Most AI tools are either one cluttered chatbot or five disconnected apps for coding, research, and video. **Apricity** brings them into one calm workspace with **3 isolated modules** powered by **Sarvam AI**.
 
-1. **Coding** — Dedicated coding task planner (`backend/modules/coding/`, `frontend/src/modules/coding/`). Execution harness (edits, diffs, verification loop) is next.
-2. **Work** — Streaming conversational workspace + intent router (`POST /route` classifies requests into `video`, `translation`, `document`, or `unclear`).
-3. **Content Studio** — OpusClip / OpenShorts-style **no-chat video pipeline**:
-   - **Partial window download only** (`yt-dlp --download-sections "*start-end" --force-keyframes-at-cuts`, capped at 720p) — never downloads the full video.
-   - **Local video upload & fast CPU trim** (`ffmpeg -preset veryfast`).
-   - **Word-by-word exact sync** via **Sarvam `saaras:v4`** (`timestamp_granularity="word"`), with YouTube caption fallback and zero LLM timestamp drift.
-   - **5 clean floating caption templates** (no background boxes): *Minimal Clean*, *Warm Podcast*, *Soft Glow* (white halo + warm yellow active glow), *Editorial Sage*, and *Soft Focus*.
-   - **Devanagari / Hindi font support** (`Nirmala UI` auto-selected for `[\u0900-\u097F]` scripts).
-   - **Async live progress screen** (`202 Accepted` + real stage progress, percentage, elapsed timer, logs) + persistent sidebar History + playable `<video>` output (`HTTP 206 Range` streaming) with MP4 & SRT downloads.
+---
+
+## Workspaces
+
+1. **Work** (`backend/modules/work/`, `frontend/src/modules/work/`)
+   - Streaming conversational workspace powered by **Sarvam 105B**.
+   - Structured intent router (`POST /route`) returning `{ capability, reasoning, suggested_steps }` across `video`, `translation`, `document`, and `unclear`.
+
+2. **Coding** (`backend/modules/coding/`, `frontend/src/modules/coding/`)
+   - Dedicated coding task planner (`POST /api/coding/tasks`) using **Sarvam 105B** to break down tasks into clear steps and likely target files.
+   - Interactive `LayerStack` workflow overview.
+   - *Next:* Sandboxed file edits, diff preview, and verification loop.
+
+3. **Content Studio** (`backend/modules/content-studio/`, `frontend/src/modules/content-studio/`)
+   - Focused, no-chat video clipping and captioning pipeline designed to run smoothly on CPU laptops:
+     - **Partial YouTube window download** (`yt-dlp --js-runtimes node --download-sections "*start-end" --force-keyframes-at-cuts`, capped at 720p) — never downloads the full video.
+     - **Local video upload & fast trim** (`ffmpeg -preset veryfast -crf 26`).
+     - **AutoClip-style `SmartRangePicker`** with dual handles, presets (`30s / 1m / 2m / 3m / 5m`), chapter quick-select, and editable `MM:SS` clocks.
+     - **Smart framing (CPU OpenCV, zero GPU):** Auto-detects 2-speaker podcast **split view** (top/bottom `720×640`), single-speaker **face track**, or center crop via `reframe.py`.
+     - **YouTube captions first + Sarvam `saaras:v4` word-level sync:** Uses YouTube captions when available in the selected window; falls back automatically to **Sarvam `saaras:v4`** (`timestamp_granularity="word"`) locked directly to the trimmed audio.
+     - **Indic typography & Hinglish:** Auto-bundles `Nirmala UI` with `Spacing=0` and libass `:shaping=complex` for crisp Devanagari matras; supports **Roman Hinglish** via `mode="translit"`.
+     - **8 floating boxless caption templates** (`BorderStyle=1`, zero background boxes):
+       - **Serif Glow** *(Recommended)* — glowing warm yellow `Georgia Italic` hero line over crisp white bold sans with smooth ghost-to-bright word-by-word fade-in.
+       - **Editorial Kinetic** *(Recommended)* — rotates across mixed-font stacks (`Georgia Italic` / `French Script MT` + `Segoe UI` + `Bebas Neue` punch word with stopword filtering), two-tone horizontal lines, italic single-word pops, and all-caps italic sweeps.
+       - **Cinema Stack** — soft progressive white reveal with staggered glowing red/yellow hero words.
+       - **Soft Glow**, **Minimal Clean**, **Warm Podcast**, **Editorial Sage**, **Soft Focus**.
+     - **Dubbing pipeline (`dubbingEngine.ts`):** Translates via **Sarvam `mayura:v1`** and attempts official dubbing / voice cloning, falling back cleanly to **Bulbul TTS** (`bulbul:v3` / `bulbul:v4-flash`) replacing original speaker audio 100%.
+     - **Async live progress & playback:** `202 Accepted` background jobs with `affectUI` **`NumberTicker`**, **`ShimmerLoader`**, and **`ThinkingLoader`**, persistent sidebar History, `HTTP 206 Range` MP4 streaming, clickable caption seeking, and MP4/SRT downloads.
+
+---
+
+## Sarvam AI Stack
+
+| Product / Model | Used For |
+| --- | --- |
+| **`sarvam-105b`** | Streaming Work chat, `/route` intent router, Coding task planner, Hinglish line cleanup & caption emphasis picks |
+| **`saaras:v4`** | Word-level timestamped transcription (`timestamp_granularity="word"`) & Hinglish transliteration (`mode="translit"`) |
+| **`mayura:v1`** | Caption & voiceover translation across Indian languages |
+| **`bulbul:v3` / `v4-flash`** | Dubbed voiceover synthesis (with video dubbing / voice-cloning API paths when enabled on the key tier) |
+
+---
+
+## UI & Design
+
+- Calm, utility-first layout inspired by **Sarvam AI**, **Apple**, and **Google** ergonomics: `40–44px` comfortable hit targets, plain copy, zero colored left borders, exception-only status badges, single shimmer skeleton, and `tabular-nums` anti-layout-shift counters.
+- Selective MIT-licensed components adapted from [`flohoeller/affectui`](https://github.com/flohoeller/affectui) (`NumberTicker`, `ShimmerLoader`, `ThinkingLoader`, `LayerStack`) with a React 18 singleton style helper (`ensureStyle.ts`).
+
+---
 
 ## Project Structure
+
 ```text
 backend/
-  server.ts                  # Express API, SSE bridge, module mounts
-  router.ts                  # Sarvam 105B intent router + streaming chat
-  http-hardening.ts          # CORS allowlist & security headers
+  server.ts                      # Express API, SSE chat bridge, module mounts
+  router.ts                      # Sarvam 105B intent router & streaming client
+  http-hardening.ts              # CORS allowlist & security headers
   modules/
-    coding/routes.ts         # Coding task planner module
-    work/routes.ts           # Work intent routing module
+    coding/routes.ts             # Coding task planner API
+    work/routes.ts               # Work routing API
     content-studio/
-      routes.ts              # Async job queue, Range streaming, uploads
-      mediaEngine.ts         # Partial yt-dlp, ffmpeg, Sarvam STT, ASS render
-      pipeline.ts            # Time parsing, word grouping, range specs
-      templates.ts           # 5 clean floating caption templates
+      routes.ts                  # Async job runner, uploads, HTTP 206 Range streaming
+      mediaEngine.ts             # yt-dlp window fetch, ffmpeg, Sarvam STT, ASS renderer
+      dubbingEngine.ts           # Mayura translation & dubbing / Bulbul TTS fallback
+      pipeline.ts                # Time parsing, range specs, word cue grouping
+      reframe.py                 # Lightweight CPU OpenCV face-track & podcast split
+      templates.ts               # 8 floating boxless caption templates
 frontend/
   src/
-    components/sider/        # Mode switcher, Back to Home, live History
+    components/
+      affectui/                  # MIT affectUI components (React 18 safe)
+      sider/                     # Mode switcher, Back to Home, scoped live History
     modules/
-      coding/                # Coding workspace UI
-      work/                  # Work chat wrapper
-      content-studio/        # Source/window form, live waiting & output screens
+      coding/                    # Coding planner view + LayerStack
+      work/                      # Work chat wrapper
+      content-studio/            # Studio composer, SmartRangePicker, Waiting & Output views
 ```
 
+---
+
 ## Security
-- API keys (`SARVAM_API_KEY`) stay **strictly server-side** in `backend/.env` (gitignored, never exposed client-side).
-- All user uploads, rendered clips, and `.env` files are excluded from version control.
+
+- `SARVAM_API_KEY` lives **strictly server-side** in `backend/.env` (gitignored, never exposed to the browser).
+- User uploads, rendered clips, temporary fonts, `.srt`/`.ass` artifacts, and `.env` files are excluded via `.gitignore`.
+
+---
 
 ## Local Setup
-1. Copy `backend/.env.example` to `backend/.env` and set `SARVAM_API_KEY`.
-2. Ensure `ffmpeg`/`ffprobe` and `yt-dlp` (or `python -m yt_dlp`) are available (optional `FFMPEG_PATH` / `FFPROBE_PATH` in `backend/.env`).
-3. Backend: `cd backend && npm install && npm run dev` (port `4001`).
-4. Frontend: `cd frontend && npm install && npm run dev` (port `8090`).
+
+1. **Configure env:** Copy `backend/.env.example` to `backend/.env` and set `SARVAM_API_KEY`.
+   - Optional on Windows if not on `PATH`: set `FFMPEG_PATH` and `FFPROBE_PATH` in `backend/.env`.
+2. **Tools:** Ensure `ffmpeg`/`ffprobe`, `node` (for `yt-dlp --js-runtimes node`), `python` with `opencv-python` (for face-track/split), and an up-to-date `yt-dlp` (`python -m pip install -U yt-dlp`) are available.
+3. **Run backend:** `cd backend && npm install && npm run dev` (port `4001`).
+4. **Run frontend:** `cd frontend && npm install && npm run dev` (port `8090`).
+
+## Current Limitations
+
+- **Anonymous YouTube rate limits:** Heavy repeated requests from one IP can temporarily trigger YouTube `429 Too Many Requests` / bot checks during `yt-dlp` metadata, subtitle, or download calls. Local MP4 upload always works without rate limits.
+- **Voice cloning / official dubbing endpoint:** Availability depends on the Sarvam API key tier; `dubbingEngine.ts` automatically falls back to Bulbul TTS when those endpoints aren't enabled.
+- **Coding harness execution:** Task planning is live; automated repo edits, diffs, and verification hooks are next.
+
+---
 
 ## License
+
 **Non-Commercial Only — All Rights Reserved.** Commercial use is **strictly prohibited** without prior explicit written permission from the author. See [LICENSE](./LICENSE).
