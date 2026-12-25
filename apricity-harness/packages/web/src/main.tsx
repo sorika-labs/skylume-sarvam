@@ -1804,7 +1804,7 @@ async function bootstrapExternalRelayWebRemoteControl(
 
 async function bootstrapWebApp() {
   const params = new URLSearchParams(window.location.search);
-  if (isWebRemoteControlRoute() || isWebRemoteControlOAuthCallback(new URL(window.location.href))) {
+  if (isWebRemoteControlRoute()) {
     document.documentElement.lang = resolveWebRemoteControlScreenLocale(navigator.language);
   }
   if (isWebOAuthCallback(params)) {
