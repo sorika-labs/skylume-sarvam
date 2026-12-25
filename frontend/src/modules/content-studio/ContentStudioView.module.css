@@ -155,17 +155,18 @@
 }
 
 .segmentBtn {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
   border: none;
   background: transparent;
   color: var(--dsw-alias-label-tertiary);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  touch-action: manipulation;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
@@ -177,14 +178,14 @@
 .urlInput {
   flex: 1;
   min-width: 0;
-  height: 38px;
-  padding: 0 14px;
-  border-radius: 10px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   outline: none;
   transition: border-color 0.14s ease;
 }
@@ -194,18 +195,19 @@
 }
 
 .inspectBtn {
-  height: 38px;
-  padding: 0 14px;
-  border-radius: 10px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-secondary);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  touch-action: manipulation;
 }
 
 .inspectBtn:hover:not(:disabled) {
@@ -221,18 +223,19 @@
 .fileDropPill {
   flex: 1;
   min-width: 0;
-  height: 38px;
-  padding: 0 14px;
-  border-radius: 10px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
   border: 1px dashed var(--dsw-alias-border-l3);
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
+  font-size: 13.5px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .fileDropPill:hover {
@@ -250,10 +253,48 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 74px;
+  box-sizing: border-box;
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--dsw-alias-bg-base);
   border: 1px solid var(--dsw-alias-border-l1);
+}
+
+.skeleton {
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-3);
+  animation: skelPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skelPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+
+.skelThumb {
+  width: 92px;
+  height: 52px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.skelLines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.skelLineLg {
+  width: 68%;
+  height: 14px;
+}
+
+.skelLineSm {
+  width: 38%;
+  height: 11px;
 }
 
 .thumb {
@@ -502,15 +543,21 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
+.controlDisabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
 .select {
-  height: 36px;
-  padding: 0 10px;
-  border-radius: 10px;
+  height: 44px;
+  min-width: 128px;
+  padding: 0 14px;
+  border-radius: 12px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   outline: none;
 }
 
@@ -519,19 +566,20 @@
 }
 
 .dubToggle {
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 10px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-secondary);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   cursor: pointer;
+  touch-action: manipulation;
   transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
@@ -555,14 +603,23 @@
 /* Progressive disclosure */
 .moreBtn {
   align-self: flex-start;
+  min-height: 36px;
+  padding: 0 4px;
   border: none;
   background: transparent;
-  padding: 0;
   color: var(--dsw-alias-label-tertiary);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  touch-action: manipulation;
+}
+
+.selectionSummary {
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .moreBtn:hover {
@@ -598,8 +655,9 @@
 .checkInline {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 13px;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
 }
@@ -691,6 +749,8 @@
 .pctBadge {
   font-size: 28px;
   font-weight: 700;
+  min-width: 72px;
+  text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-primary);
 }
@@ -771,15 +831,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
   text-decoration: none;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
+  touch-action: manipulation;
 }
 
 .downloadLink:hover {
@@ -870,17 +931,20 @@
 
 .cueRow {
   display: grid;
-  grid-template-columns: 78px 1fr auto;
-  gap: 10px;
-  align-items: start;
-  padding: 9px 12px;
-  border-radius: 10px;
+  grid-template-columns: 82px 1fr;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 11px;
   border: 1px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-base);
   cursor: pointer;
   text-align: left;
   font-family: inherit;
   color: inherit;
+  touch-action: manipulation;
 }
 
 .cueRow:hover { border-color: var(--dsw-alias-border-l3); }
@@ -891,9 +955,9 @@
 
 .cueTime {
   font-family: var(--ds-font-family-code);
-  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
   color: var(--dsw-alias-label-tertiary);
-  padding-top: 2px;
 }
 
 .cueBody {

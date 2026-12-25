@@ -102,8 +102,7 @@ const WaitingScreen = ({ project }: { project: ContentProject }) => {
         <div className={styles.waitingTop}>
           <div className={styles.waitingTitleGroup}>
             <span className={styles.waitingEyebrow}>
-              <span className={styles.pulseOrb} />
-              {project.jobStatus === 'failed' ? 'Stopped' : 'Processing clip'}
+              {project.jobStatus === 'failed' ? 'Failed' : 'Processing'}
             </span>
             <h1 className={styles.waitingTitle}>{project.title}</h1>
             <span className={styles.waitingStepText}>{project.currentStepLabel}</span>
@@ -120,14 +119,14 @@ const WaitingScreen = ({ project }: { project: ContentProject }) => {
             {project.startLabel}–{project.endLabel} · {project.template.name} · {project.targetLanguage}
             {project.dubbingEnabled ? ' · Dubbed' : ''}
           </span>
-          <span>Elapsed {formatClock(elapsedSec)}</span>
+          <span>{formatClock(elapsedSec)}</span>
         </div>
 
         {project.errorMessage ? <div className={styles.errorBox}>{project.errorMessage}</div> : null}
       </div>
 
       <div className={styles.panel}>
-        <span className={styles.sectionTitle}>Live Stages</span>
+        <span className={styles.sectionTitle}>Steps</span>
         <div className={styles.stageList}>
           {project.stages.map((stage, idx) => (
             <div key={stage.id} className={styles.pipelineRow}>
@@ -153,15 +152,9 @@ const WaitingScreen = ({ project }: { project: ContentProject }) => {
                 <span className={styles.sectionTitle}>{stage.label}</span>
                 <span className={styles.cueNote}>{stage.detail}</span>
               </div>
-              <span
-                className={clsx(
-                  styles.statusTag,
-                  stage.status === 'completed' && styles.statusDone,
-                  stage.status === 'failed' && styles.statusFailed
-                )}
-              >
-                {stage.status}
-              </span>
+              {stage.status === 'failed' ? (
+                <span className={clsx(styles.statusTag, styles.statusFailed)}>Failed</span>
+              ) : null}
             </div>
           ))}
         </div>
@@ -169,7 +162,7 @@ const WaitingScreen = ({ project }: { project: ContentProject }) => {
 
       {project.logs.length > 0 ? (
         <div className={styles.panel}>
-          <span className={styles.sectionTitle}>Activity Log</span>
+          <span className={styles.sectionTitle}>Log</span>
           <div className={styles.logBox}>
             {project.logs.map((entry, idx) => (
               <div key={idx} className={styles.logLine}>
@@ -242,8 +235,8 @@ const OutputScreen = ({
               Download SRT
             </a>
           ) : null}
-          <Button variant="outlined" size="s" onClick={onNew}>
-            + New task
+          <Button variant="outlined" size="m" onClick={onNew}>
+            New clip
           </Button>
         </div>
       </div>
@@ -252,15 +245,6 @@ const OutputScreen = ({
         <div className={styles.previewCard}>
           <div className={styles.panelHeader}>
             <span className={styles.sectionTitle}>Preview</span>
-            {project.resolvedFraming ? (
-              <span className={styles.badgePill}>
-                {project.resolvedFraming === 'split'
-                  ? 'Split view'
-                  : project.resolvedFraming === 'track'
-                    ? 'Face track'
-                    : 'Center'}
-              </span>
-            ) : null}
           </div>
 
           <div className={clsx(styles.stageFrame, frameClass)}>
@@ -296,8 +280,7 @@ const OutputScreen = ({
         <div className={styles.rightStack}>
           <div className={styles.panel}>
             <div className={styles.panelHeader}>
-              <span className={styles.sectionTitle}>Timeline Cues</span>
-              <span className={styles.sectionHint}>Click any line to seek</span>
+              <span className={styles.sectionTitle}>Captions</span>
             </div>
             <div className={styles.cueList}>
               {project.cues.map((cue) => (
@@ -311,14 +294,13 @@ const OutputScreen = ({
                     {cue.startLabel}–{cue.endLabel}
                   </span>
                   <span className={styles.cueText}>{cue.text}</span>
-                  <span className={styles.cueTag}>{cue.overlayType}</span>
                 </button>
               ))}
             </div>
           </div>
 
           <div className={styles.panel}>
-            <span className={styles.sectionTitle}>Pipeline Summary</span>
+            <span className={styles.sectionTitle}>Steps</span>
             <div className={styles.stageList}>
               {project.stages.map((stage, idx) => (
                 <div key={stage.id} className={styles.pipelineRow}>
@@ -335,15 +317,9 @@ const OutputScreen = ({
                     <span className={styles.sectionTitle}>{stage.label}</span>
                     <span className={styles.cueNote}>{stage.detail}</span>
                   </div>
-                  <span
-                    className={clsx(
-                      styles.statusTag,
-                      stage.status === 'completed' && styles.statusDone,
-                      stage.status === 'failed' && styles.statusFailed
-                    )}
-                  >
-                    {stage.status}
-                  </span>
+                  {stage.status === 'failed' ? (
+                    <span className={clsx(styles.statusTag, styles.statusFailed)}>Failed</span>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -503,18 +479,15 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
         </div>
 
         <div className={styles.toolStrip}>
-          <span className={styles.toolChip}>
-            <span className={clsx(styles.toolDot, tools?.ytdlp && styles.toolDotOk)} />
-            yt-dlp
-          </span>
-          <span className={styles.toolChip}>
-            <span className={clsx(styles.toolDot, tools?.ffmpeg && styles.toolDotOk)} />
-            ffmpeg
-          </span>
-          <span className={styles.toolChip}>
-            <span className={clsx(styles.toolDot, styles.toolDotOk)} />
-            Sarvam AI
-          </span>
+          {tools && (!tools.ytdlp || !tools.ffmpeg) ? (
+            <span className={clsx(styles.statusTag, styles.statusFailed)}>
+              {!tools.ytdlp && !tools.ffmpeg
+                ? 'yt-dlp & ffmpeg missing'
+                : !tools.ytdlp
+                  ? 'yt-dlp missing'
+                  : 'ffmpeg missing'}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -530,9 +503,6 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
           <div className={styles.composerWrap}>
             <div className={styles.hero}>
               <h1 className={styles.heroTitle}>Create a clip</h1>
-              <p className={styles.heroSubtitle}>
-                Trim any window, auto-frame speakers, add word-synced captions, and optionally dub in Indian languages.
-              </p>
             </div>
 
             <form className={styles.studioCard} onSubmit={(e) => void handleSubmit(e)}>
@@ -586,16 +556,22 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
                       role="button"
                       tabIndex={0}
                       onClick={() => fileInputRef.current?.click()}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          fileInputRef.current?.click()
+                        }
+                      }}
                     >
                       <span className={styles.fileDropName}>
                         {uploading
                           ? 'Uploading...'
                           : uploadedMeta
                             ? uploadedMeta.originalName
-                            : 'Choose video file (MP4, MOV, WebM)'}
+                            : 'Choose video file'}
                       </span>
-                      <span className={styles.badgePill}>
-                        {uploadedMeta ? `${(uploadedMeta.sizeBytes / 1048576).toFixed(1)} MB` : 'Browse'}
+                      <span className={styles.sectionHint}>
+                        {uploadedMeta ? `${(uploadedMeta.sizeBytes / 1048576).toFixed(1)} MB` : 'MP4, MOV, WebM'}
                       </span>
                     </div>
                     <input
@@ -615,7 +591,15 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
               {inspectError ? <div className={styles.errorBox}>{inspectError}</div> : null}
               {uploadError ? <div className={styles.errorBox}>{uploadError}</div> : null}
 
-              {sourceType === 'youtube' && videoMeta ? (
+              {sourceType === 'youtube' && inspecting ? (
+                <div className={styles.metaPreview} aria-busy="true" aria-label="Loading video info">
+                  <div className={clsx(styles.skeleton, styles.skelThumb)} />
+                  <div className={styles.skelLines}>
+                    <div className={clsx(styles.skeleton, styles.skelLineLg)} />
+                    <div className={clsx(styles.skeleton, styles.skelLineSm)} />
+                  </div>
+                </div>
+              ) : sourceType === 'youtube' && videoMeta ? (
                 <div className={styles.metaPreview}>
                   {videoMeta.thumbnailUrl ? (
                     <img src={videoMeta.thumbnailUrl} alt={videoMeta.title} className={styles.thumb} />
@@ -645,11 +629,10 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
 
               <div className={styles.divider} />
 
-              {/* 3. Compact pure-floating-text caption template strip */}
+              {/* 3. Pure-floating-text caption templates */}
               <div>
                 <div className={styles.labelRow}>
                   <span className={styles.groupLabel}>Caption style</span>
-                  <span className={styles.groupHint}>Pure floating text · Hindi &amp; English synced</span>
                 </div>
                 <div className={styles.styleStrip}>
                   {templates.map((tpl) => (
@@ -719,30 +702,29 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
                   </div>
                 </div>
 
-                {aspectRatio === '9:16' ? (
-                  <div className={styles.controlGroup}>
-                    <span className={styles.controlLabel}>Framing</span>
-                    <div className={styles.segmented}>
-                      {(
-                        [
-                          { id: 'auto', label: 'Auto' },
-                          { id: 'track', label: 'Track' },
-                          { id: 'split', label: 'Split' },
-                          { id: 'center', label: 'Center' },
-                        ] as const
-                      ).map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          className={clsx(styles.segmentBtn, framingMode === f.id && styles.segmentBtnActive)}
-                          onClick={() => setFramingMode(f.id)}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
-                    </div>
+                <div className={clsx(styles.controlGroup, aspectRatio !== '9:16' && styles.controlDisabled)}>
+                  <span className={styles.controlLabel}>Framing</span>
+                  <div className={styles.segmented}>
+                    {(
+                      [
+                        { id: 'auto', label: 'Auto' },
+                        { id: 'track', label: 'Track' },
+                        { id: 'split', label: 'Split' },
+                        { id: 'center', label: 'Center' },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        disabled={aspectRatio !== '9:16'}
+                        className={clsx(styles.segmentBtn, framingMode === f.id && styles.segmentBtnActive)}
+                        onClick={() => setFramingMode(f.id)}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
                   </div>
-                ) : null}
+                </div>
 
                 <div className={styles.controlGroup}>
                   <span className={styles.controlLabel}>Language</span>
@@ -835,10 +817,10 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
               {error ? <div className={styles.errorBox}>{error}</div> : null}
 
               <div className={styles.actionBar}>
-                <span className={styles.groupHint}>
-                  Only {formatClock(Math.max(0, endSec - startSec))} downloads · capped 720p fast
+                <span className={styles.selectionSummary}>
+                  {formatClock(Math.max(0, endSec - startSec))} selected
                 </span>
-                <Button type="submit" variant="primary" size="m" disabled={!canSubmit}>
+                <Button type="submit" variant="primary" size="l" disabled={!canSubmit}>
                   {creating ? 'Starting...' : 'Create clip'}
                 </Button>
               </div>
