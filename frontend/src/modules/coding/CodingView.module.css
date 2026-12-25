@@ -141,15 +141,19 @@
   border: 1px solid var(--dsw-alias-state-error-secondary);
 }
 
-/* Split-Screen Live Sandbox Canvas */
+/* Kimi-style Split-Screen: airy chat left | dedicated canvas right */
 .splitLayout {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 380px 1fr;
+  grid-template-columns: minmax(340px, 34%) 1fr;
 }
 
-.agentPane {
+.splitExpanded {
+  grid-template-columns: 1fr;
+}
+
+.chatPane {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -157,123 +161,124 @@
   background: var(--dsw-alias-bg-base);
 }
 
-.agentScroll {
+.chatScroll {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  padding: 18px 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
   overscroll-behavior: contain;
 }
 
-.promptCard {
-  padding: 12px 14px;
-  border-radius: 12px;
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.userBubble {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: 14px 14px 4px 14px;
   background: var(--dsw-alias-bg-layer-2);
   border: 1px solid var(--dsw-alias-border-l1);
   font-size: 13.5px;
-  line-height: 1.5;
+  line-height: 1.48;
   color: var(--dsw-alias-label-primary);
 }
 
-.briefCard {
+.assistantTurn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.artifactCard {
+  width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
   border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-2);
-  border: 1px solid var(--dsw-alias-border-l1);
-}
-
-.briefTitle {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.briefMeta {
-  font-size: 12px;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.swatchRow {
-  display: flex;
-  gap: 6px;
-}
-
-.swatch {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-}
-
-.versionRow {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.versionPill {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-secondary);
-  font-family: var(--ds-font-family-code);
-  font-size: 12px;
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  text-align: left;
   cursor: pointer;
   touch-action: manipulation;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.versionPillActive {
+@media (hover: hover) {
+  .artifactCard:hover {
+    border-color: var(--dsw-alias-border-l3);
+  }
+}
+
+.artifactCardActive {
   border-color: var(--dsw-alias-brand-primary);
   background: var(--dsw-alias-button-ghost-active-fill);
-  color: var(--dsw-alias-brand-text);
 }
 
-.iterRow {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.iterTag {
-  font-family: var(--ds-font-family-code);
-  font-size: 11px;
-  color: var(--dsw-alias-label-tertiary);
-  padding-top: 2px;
-  flex-shrink: 0;
-}
-
-.turnSummaryBar {
+.artifactHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 16px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-2);
+  gap: 10px;
+}
+
+.artifactTitle {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.artifactSize {
   font-family: var(--ds-font-family-code);
   font-variant-numeric: tabular-nums;
   font-size: 11.5px;
   color: var(--dsw-alias-label-tertiary);
+  flex-shrink: 0;
 }
 
-.followUpForm {
+.artifactMeta {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.swatchGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.swatchDot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2);
+}
+
+.composer {
+  display: flex;
+  align-items: center;
   gap: 8px;
   padding: 12px 14px;
   border-top: 1px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-base);
 }
 
-.followUpInput {
+.composerInput {
   flex: 1;
   min-width: 0;
   height: 44px;
@@ -287,11 +292,11 @@
   outline: none;
 }
 
-.followUpInput:focus {
+.composerInput:focus {
   border-color: var(--dsw-alias-brand-primary);
 }
 
-/* Right Canvas Pane */
+/* Dedicated Right Canvas Pane */
 .canvasPane {
   display: flex;
   flex-direction: column;
@@ -311,7 +316,8 @@
   flex-wrap: wrap;
 }
 
-.canvasActions {
+.canvasBarLeft,
+.canvasBarRight {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -357,6 +363,7 @@
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
   touch-action: manipulation;
 }
 
@@ -375,7 +382,7 @@
 .canvasStage {
   flex: 1;
   min-height: 0;
-  padding: 16px;
+  padding: 12px;
   display: flex;
   justify-content: center;
   align-items: stretch;
@@ -385,7 +392,7 @@
 .iframeWrap {
   width: 100%;
   height: 100%;
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
   background: #ffffff;
   border: 1px solid var(--dsw-alias-border-l2);
@@ -412,7 +419,7 @@
   padding: 18px;
   box-sizing: border-box;
   overflow: auto;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--dsw-alias-bg-base);
   border: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-primary);
@@ -428,7 +435,7 @@
   flex-direction: column;
   gap: 16px;
   padding: 28px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--dsw-alias-bg-base);
   border: 1px solid var(--dsw-alias-border-l1);
 }
@@ -442,9 +449,12 @@
 @media (max-width: 980px) {
   .splitLayout {
     grid-template-columns: 1fr;
-    grid-template-rows: 45% 55%;
+    grid-template-rows: 46% 54%;
   }
-  .agentPane {
+  .splitExpanded {
+    grid-template-rows: 1fr;
+  }
+  .chatPane {
     border-right: none;
     border-bottom: 1px solid var(--dsw-alias-border-l1);
   }

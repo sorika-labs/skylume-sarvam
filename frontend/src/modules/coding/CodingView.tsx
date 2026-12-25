@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LayerStack } from '../../components/affectui/LayerStack.js'
 import { Skeleton } from '../../components/affectui/ShimmerLoader.js'
 import { ThinkingLoader } from '../../components/affectui/ThinkingLoader.js'
@@ -24,9 +24,9 @@ const STARTERS = [
       'Build a warm editorial specialty coffee roaster landing page with serif display typography, origin story, interactive roast filter grid, subscription frequency toggle, and newsletter signup form.',
   },
   {
-    label: 'Personal Budget Planner',
+    label: 'Expense Dashboard',
     prompt:
-      'Build a clean interactive personal budget planner where users can add/delete expenses, filter by category, view live SVG spending breakdown bars, and toggle monthly vs yearly targets.',
+      'Build a calm expense tracking dashboard in INR with KPI cards, interactive SVG category & trend charts, searchable/sortable table, add/edit/delete expense drawer, and CSV export.',
   },
 ]
 
@@ -42,10 +42,12 @@ export const CodingView = ({ siderCollapsed }: { siderCollapsed: boolean }) => {
   const iterateTask = useCodingStore((state) => state.iterateTask)
   const newTask = useCodingStore((state) => state.newTask)
 
+  const chatEndRef = useRef<HTMLDivElement>(null)
   const [prompt, setPrompt] = useState('')
   const [followUp, setFollowUp] = useState('')
   const [canvasTab, setCanvasTab] = useState<'preview' | 'code'>('preview')
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop')
+  const [canvasExpanded, setCanvasExpanded] = useState(false)
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -64,15 +66,27 @@ export const CodingView = ({ siderCollapsed }: { siderCollapsed: boolean }) => {
     return () => window.clearInterval(timer)
   }, [runningId, pollTask])
 
-  // Reset selected version to latest whenever active task changes or a new version finishes
   const latestVersionNum = activeTask?.versions.length
     ? activeTask.versions[activeTask.versions.length - 1].version
     : null
+
   useEffect(() => {
     setSelectedVersion(latestVersionNum)
-  }, [activeTask?.id, latestVersionNum])
+    setCanvasExpanded(false)
+  }, [activeTask?.id])
 
-  // Register CopilotKit-style frontend tools so AI actions can control the live workspace cleanly
+  useEffect(() => {
+    if (latestVersionNum !== null) {
+      setSelectedVersion(latestVersionNum)
+    }
+  }, [latestVersionNum])
+
+  // Auto-scroll chat gently when a new iteration completes
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [activeTask?.versions.length, activeTask?.status])
+
+  // CopilotKit-style frontend tool registry
   useEffect(() => {
     const cleanups = [
       registerFrontendTool<{ mode: AppMode }>({
@@ -88,9 +102,9 @@ export const CodingView = ({ siderCollapsed }: { siderCollapsed: boolean }) => {
         name: 'set_canvas_viewport',
         description: 'Resize the live Coding Canvas preview between desktop and mobile width.',
         parameters: { viewport: 'desktop | mobile' },
-        handler: ({ viewport }) => {
-          setViewport(viewport)
-          return { ok: true, message: `Viewport set to ${viewport}` }
+        handler: ({ viewport: next }) => {
+          setViewport(next)
+          return { ok: true, message: `Viewport set to ${next}` }
         },
       }),
       registerFrontendTool<{ tab: 'preview' | 'code' }>({
@@ -163,6 +177,16 @@ export const CodingView = ({ siderCollapsed }: { siderCollapsed: boolean }) => {
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
   }
 
+  // Group toolCalls cleanly per version turn so chat reads chronologically like Kimi
+  const toolsForVersion = (ver: number) =>
+    (activeTask?.toolCalls ?? []).filter(
+      (tc) => tc.id.endsWith(`_v${ver}`)
+    )
+
+  const pendingTools = activeTask?.status === 'running'
+    ? activeTask.toolCalls.filter((tc) => tc.id.endsWith(`_v${activeTask.versions.length + 1}`))
+    : []
+
   return (
     <div className={styles.view}>
       <div className={styles.header}>
@@ -189,7 +213,7 @@ export const CodingView = ({ siderCollapsed }: { siderCollapsed: boolean }) => {
               <textarea
                 id="coding-prompt"
                 className={styles.textarea}
-                placeholder="Describe the site, dashboard, or interactive tool..."
+                placeholder="Describe the site, dashboard, or interactive app..."
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 onKeyDown={(e) => {
@@ -237,145 +261,200 @@ export const CodingView = ({ siderCollapsed }: { siderCollapsed: boolean }) => {
           </div>
         </div>
       ) : (
-        <div className={styles.splitLayout}>
-          {/* Left Pane: Agent work trace & follow-up composer */}
-          <aside className={styles.agentPane}>
-            <div className={styles.agentScroll}>
-              <div className={styles.promptCard}>{activeTask.prompt}</div>
+        <div className={clsx(styles.splitLayout, canvasExpanded && styles.splitExpanded)}>
+          {/* LEFT: Clean chronological Kimi-style conversation */}
+          {!canvasExpanded ? (
+            <aside className={styles.chatPane}>
+              <div className={styles.chatScroll}>
+                {/* Render completed turns cleanly in chronological order */}
+                {activeTask.versions.map((ver) => {
+                  const turnTools = toolsForVersion(ver.version)
+                  const passed = ver.auditChecks.filter((c) => c.ok).length
+                  const isSelected = activeVersion?.version === ver.version
+                  return (
+                    <div key={`turn_${ver.version}`} className={styles.turn}>
+                      <div className={styles.userBubble}>{ver.prompt}</div>
 
-              {activeTask.status === 'running' ? (
-                <ThinkingLoader
-                  variant="plain"
-                  size="sm"
-                  phases={['Designing layout', 'Writing HTML & CSS', 'Auditing craft']}
-                  interval={2800}
-                  loop
-                />
-              ) : activeTask.status === 'failed' ? (
-                <div className={styles.errorBox}>
-                  {formatFriendlyAgentError(activeTask.errorMessage || 'Build failed.')}
-                </div>
-              ) : null}
+                      <div className={styles.assistantTurn}>
+                        {turnTools.length > 0 ? (
+                          <ToolCallGroup
+                            defaultOpen={false}
+                            label={`Used ${turnTools.length} tool${turnTools.length === 1 ? '' : 's'}`}
+                          >
+                            {turnTools.map((tc) => (
+                              <ToolCallCard
+                                key={tc.id}
+                                name={formatToolDisplayName(tc.name)}
+                                summary={tc.summary}
+                                status={tc.status}
+                                startedAt={tc.startedAt}
+                                duration={tc.durationMs}
+                                args={tc.args}
+                                result={tc.result}
+                                error={tc.error ? formatFriendlyAgentError(tc.error) : undefined}
+                              />
+                            ))}
+                          </ToolCallGroup>
+                        ) : null}
 
-              {activeTask.toolCalls.length > 0 ? (
-                <ToolCallGroup
-                  defaultOpen={activeTask.status === 'running' || activeTask.versions.length === 0}
-                  runningLabel="Building sandbox..."
-                >
-                  {activeTask.toolCalls.map((tc) => (
-                    <ToolCallCard
-                      key={tc.id}
-                      name={formatToolDisplayName(tc.name)}
-                      summary={tc.summary}
-                      status={tc.status}
-                      startedAt={tc.startedAt}
-                      duration={tc.durationMs}
-                      args={tc.args}
-                      result={tc.result}
-                      error={tc.error ? formatFriendlyAgentError(tc.error) : undefined}
-                    />
-                  ))}
-                </ToolCallGroup>
-              ) : null}
+                        {/* Clickable artifact card — opens this exact version in the Canvas */}
+                        <button
+                          type="button"
+                          className={clsx(
+                            styles.artifactCard,
+                            isSelected && styles.artifactCardActive
+                          )}
+                          onClick={() => {
+                            setSelectedVersion(ver.version)
+                            setCanvasTab('preview')
+                          }}
+                        >
+                          <div className={styles.artifactHead}>
+                            <span className={styles.artifactTitle}>
+                              {activeTask.title} · v{ver.version}
+                            </span>
+                            <span className={styles.artifactSize}>
+                              {formatBytesCompact(ver.html.length)}
+                            </span>
+                          </div>
+                          <div className={styles.artifactMeta}>
+                            <span>
+                              {passed}/{ver.auditChecks.length} checks passed
+                            </span>
+                            {ver.version === 1 && activeTask.designBrief ? (
+                              <span className={styles.swatchGroup}>
+                                {Object.entries(activeTask.designBrief.palette)
+                                  .slice(0, 4)
+                                  .map(([k, hex]) => (
+                                    <span
+                                      key={k}
+                                      className={styles.swatchDot}
+                                      style={{ backgroundColor: hex }}
+                                      title={`${k}: ${hex}`}
+                                    />
+                                  ))}
+                              </span>
+                            ) : null}
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
 
-              {activeTask.designBrief ? (
-                <div className={styles.briefCard}>
-                  <span className={styles.briefTitle}>{activeTask.designBrief.aesthetic}</span>
-                  <div className={styles.swatchRow}>
-                    {Object.entries(activeTask.designBrief.palette).map(([key, hex]) => (
-                      <span
-                        key={key}
-                        className={styles.swatch}
-                        style={{ backgroundColor: hex }}
-                        title={`${key}: ${hex}`}
+                {/* Active running turn (live tool calls + spinner) */}
+                {activeTask.status === 'running' ? (
+                  <div className={styles.turn}>
+                    {activeTask.versions.length === 0 ? (
+                      <div className={styles.userBubble}>{activeTask.prompt}</div>
+                    ) : null}
+                    <div className={styles.assistantTurn}>
+                      <ThinkingLoader
+                        variant="plain"
+                        size="sm"
+                        phases={['Planning layout', 'Writing HTML & CSS', 'Running craft audit']}
+                        interval={2800}
+                        loop
                       />
-                    ))}
+                      {pendingTools.length > 0 ? (
+                        <ToolCallGroup defaultOpen runningLabel="Building...">
+                          {pendingTools.map((tc) => (
+                            <ToolCallCard
+                              key={tc.id}
+                              name={formatToolDisplayName(tc.name)}
+                              summary={tc.summary}
+                              status={tc.status}
+                              startedAt={tc.startedAt}
+                              duration={tc.durationMs}
+                              args={tc.args}
+                              result={tc.result}
+                              error={tc.error ? formatFriendlyAgentError(tc.error) : undefined}
+                            />
+                          ))}
+                        </ToolCallGroup>
+                      ) : null}
+                    </div>
                   </div>
-                  <span className={styles.briefMeta}>
-                    {activeTask.designBrief.fontHeading} + {activeTask.designBrief.fontBody}
-                  </span>
-                </div>
-              ) : null}
+                ) : null}
 
-              {activeTask.versions.length > 1 ? (
-                <div className={styles.versionRow}>
-                  {activeTask.versions.map((v) => (
-                    <button
-                      key={v.version}
-                      type="button"
-                      className={clsx(
-                        styles.versionPill,
-                        activeVersion?.version === v.version && styles.versionPillActive
-                      )}
-                      onClick={() => setSelectedVersion(v.version)}
-                    >
-                      v{v.version}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-
-              {activeTask.versions
-                .filter((v) => v.version > 1)
-                .map((v) => (
-                  <div key={`msg_${v.version}`} className={styles.iterRow}>
-                    <span className={styles.iterTag}>v{v.version}</span>
-                    <span>{v.prompt}</span>
+                {/* Failed initial turn (exception only) */}
+                {activeTask.status === 'failed' && activeTask.versions.length === 0 ? (
+                  <div className={styles.turn}>
+                    <div className={styles.userBubble}>{activeTask.prompt}</div>
+                    <div className={styles.errorBox}>
+                      {formatFriendlyAgentError(activeTask.errorMessage || 'Build failed.')}
+                    </div>
+                    {activeTask.toolCalls.length > 0 ? (
+                      <ToolCallGroup defaultOpen={false}>
+                        {activeTask.toolCalls.map((tc) => (
+                          <ToolCallCard
+                            key={tc.id}
+                            name={formatToolDisplayName(tc.name)}
+                            summary={tc.summary}
+                            status={tc.status}
+                            startedAt={tc.startedAt}
+                            duration={tc.durationMs}
+                            error={tc.error ? formatFriendlyAgentError(tc.error) : undefined}
+                          />
+                        ))}
+                      </ToolCallGroup>
+                    ) : null}
                   </div>
-                ))}
-            </div>
+                ) : null}
 
-            {activeVersion ? (
-              <div className={styles.turnSummaryBar}>
-                <span>v{activeVersion.version}</span>
-                <span>
-                  {activeVersion.auditChecks.filter((c) => c.ok).length}/
-                  {activeVersion.auditChecks.length} checks passed
-                </span>
-                <span>{formatBytesCompact(activeVersion.html.length)}</span>
+                <div ref={chatEndRef} />
               </div>
-            ) : null}
 
-            <form className={styles.followUpForm} onSubmit={(e) => void handleIterate(e)}>
-              <input
-                className={styles.followUpInput}
-                placeholder="Refine this site..."
-                value={followUp}
-                disabled={activeTask.status === 'running' || creating}
-                onChange={(e) => setFollowUp(e.target.value)}
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                size="l"
-                disabled={!followUp.trim() || activeTask.status === 'running' || creating}
-              >
-                {activeTask.status === 'running' ? 'Building...' : 'Update'}
-              </Button>
-            </form>
-          </aside>
+              <form className={styles.composer} onSubmit={(e) => void handleIterate(e)}>
+                <input
+                  className={styles.composerInput}
+                  placeholder="Ask for a change..."
+                  value={followUp}
+                  disabled={activeTask.status === 'running' || creating}
+                  onChange={(e) => setFollowUp(e.target.value)}
+                />
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="l"
+                  disabled={!followUp.trim() || activeTask.status === 'running' || creating}
+                >
+                  {activeTask.status === 'running' ? 'Building...' : 'Send'}
+                </Button>
+              </form>
+            </aside>
+          ) : null}
 
-          {/* Right Pane: Kimi-style Live Sandbox Canvas */}
+          {/* RIGHT: Clean dedicated Canvas pane */}
           <section className={styles.canvasPane}>
             <div className={styles.canvasBar}>
-              <div className={styles.segmented}>
+              <div className={styles.canvasBarLeft}>
                 <button
                   type="button"
-                  className={clsx(styles.segBtn, canvasTab === 'preview' && styles.segBtnActive)}
-                  onClick={() => setCanvasTab('preview')}
+                  className={styles.canvasBtn}
+                  onClick={() => setCanvasExpanded((v) => !v)}
                 >
-                  Preview
+                  {canvasExpanded ? 'Show chat' : 'Expand'}
                 </button>
-                <button
-                  type="button"
-                  className={clsx(styles.segBtn, canvasTab === 'code' && styles.segBtnActive)}
-                  onClick={() => setCanvasTab('code')}
-                >
-                  Code
-                </button>
+                <div className={styles.segmented}>
+                  <button
+                    type="button"
+                    className={clsx(styles.segBtn, canvasTab === 'preview' && styles.segBtnActive)}
+                    onClick={() => setCanvasTab('preview')}
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    className={clsx(styles.segBtn, canvasTab === 'code' && styles.segBtnActive)}
+                    onClick={() => setCanvasTab('code')}
+                  >
+                    Code
+                  </button>
+                </div>
               </div>
 
-              <div className={styles.canvasActions}>
+              <div className={styles.canvasBarRight}>
                 {canvasTab === 'preview' ? (
                   <div className={styles.segmented}>
                     <button
@@ -424,9 +503,9 @@ export const CodingView = ({ siderCollapsed }: { siderCollapsed: boolean }) => {
             <div className={styles.canvasStage}>
               {!activeVersion ? (
                 <div className={styles.canvasSkeleton}>
-                  <Skeleton width="35%" height={20} radius={6} />
-                  <Skeleton width="62%" height={42} radius={8} />
-                  <Skeleton width="100%" height={220} radius={12} />
+                  <Skeleton width="32%" height={20} radius={6} />
+                  <Skeleton width="58%" height={40} radius={8} />
+                  <Skeleton width="100%" height={240} radius={12} />
                   <div className={styles.skelRow}>
                     <Skeleton width="100%" height={120} radius={10} />
                     <Skeleton width="100%" height={120} radius={10} />
