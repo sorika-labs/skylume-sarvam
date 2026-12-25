@@ -17,6 +17,7 @@ export interface ResolvedMediaTools {
   ffprobePath: string | null;
   ffmpegDir: string | null;
   ytdlpMode: "binary" | "python" | null;
+  ytdlpPath: string | null;
   ffmpeg: boolean;
   ffprobe: boolean;
   ytdlp: boolean;
@@ -41,31 +42,62 @@ function findBinary(bin: string, envVar: string, fallbacks: string[]): string | 
   return null;
 }
 
-let cachedYtDlpMode: "binary" | "python" | null = null;
+function scanPythonScriptsForYtDlp(): string[] {
+  const candidates: string[] = [];
+  if (process.platform === "win32") {
+    const roots = [
+      process.env.APPDATA ? path.join(process.env.APPDATA, "Python") : null,
+      process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Programs", "Python") : null,
+      "C:\\Program Files",
+    ].filter((r): r is string => Boolean(r));
+    for (const root of roots) {
+      try {
+        if (!fs.existsSync(root)) continue;
+        for (const entry of fs.readdirSync(root)) {
+          if (!/^Python\d+/i.test(entry)) continue;
+          const exe = path.join(root, entry, "Scripts", "yt-dlp.exe");
+          if (fs.existsSync(exe)) candidates.push(exe);
+        }
+      } catch {
+        // ignore unreadable directory
+      }
+    }
+  } else {
+    candidates.push(
+      "/usr/local/bin/yt-dlp",
+      "/usr/bin/yt-dlp",
+      process.env.HOME ? path.join(process.env.HOME, ".local", "bin", "yt-dlp") : ""
+    );
+  }
+  return candidates.filter(Boolean);
+}
+
+let cachedYtDlp: { mode: "binary" | "python"; path: string | null } | null = null;
 let cachedYtDlpCheckedAt = 0;
 
-function detectYtDlp(): "binary" | "python" | null {
-  if (cachedYtDlpMode) return cachedYtDlpMode;
+function detectYtDlp(): { mode: "binary" | "python" | null; path: string | null } {
+  if (cachedYtDlp) return cachedYtDlp;
   if (Date.now() - cachedYtDlpCheckedAt < 10_000 && cachedYtDlpCheckedAt > 0) {
-    return null;
+    return { mode: null, path: null };
   }
   cachedYtDlpCheckedAt = Date.now();
-  try {
-    const checker = process.platform === "win32" ? "where" : "which";
-    execFileSync(checker, ["yt-dlp"], { stdio: "ignore", timeout: 3000 });
-    cachedYtDlpMode = "binary";
-    return "binary";
-  } catch {
-    // fallback to python -m yt_dlp
+
+  const binPath = findBinary("yt-dlp", "YTDLP_PATH", scanPythonScriptsForYtDlp());
+  if (binPath) {
+    cachedYtDlp = { mode: "binary", path: binPath };
+    return cachedYtDlp;
   }
-  try {
-    // Fast check first so cold Python startups on laptops never false-negative
-    execFileSync("python", ["-c", "import yt_dlp"], { stdio: "ignore", timeout: 15000 });
-    cachedYtDlpMode = "python";
-    return "python";
-  } catch {
-    return null;
+
+  for (const py of process.platform === "win32" ? ["python", "py"] : ["python3", "python"]) {
+    try {
+      execFileSync(py, ["-c", "import yt_dlp"], { stdio: "ignore", timeout: 30_000 });
+      cachedYtDlp = { mode: "python", path: py };
+      return cachedYtDlp;
+    } catch {
+      // try next interpreter
+    }
   }
+  return { mode: null, path: null };
 }
 
 export function resolveMediaTools(): ResolvedMediaTools {
@@ -75,23 +107,27 @@ export function resolveMediaTools(): ResolvedMediaTools {
   const ffprobePath = findBinary("ffprobe", "FFPROBE_PATH", [
     "D:\\ffmpeg-8.0.1-essentials_build\\bin\\ffprobe.exe",
   ]);
-  const ytdlpMode = detectYtDlp();
+  const ytdlp = detectYtDlp();
   return {
     ffmpegPath,
     ffprobePath,
     ffmpegDir: ffmpegPath ? path.dirname(ffmpegPath) : null,
-    ytdlpMode,
+    ytdlpMode: ytdlp.mode,
+    ytdlpPath: ytdlp.path,
     ffmpeg: Boolean(ffmpegPath),
     ffprobe: Boolean(ffprobePath),
-    ytdlp: Boolean(ytdlpMode),
+    ytdlp: Boolean(ytdlp.mode),
   };
 }
 
-function ytDlpCommand(mode: "binary" | "python", args: string[]): { cmd: string; fullArgs: string[] } {
+function ytDlpCommand(
+  tools: ResolvedMediaTools,
+  args: string[]
+): { cmd: string; fullArgs: string[] } {
   const runtimeArgs = ["--js-runtimes", "node", "--no-update", ...args];
-  return mode === "binary"
-    ? { cmd: "yt-dlp", fullArgs: runtimeArgs }
-    : { cmd: "python", fullArgs: ["-m", "yt_dlp", ...runtimeArgs] };
+  return tools.ytdlpMode === "binary"
+    ? { cmd: tools.ytdlpPath ?? "yt-dlp", fullArgs: runtimeArgs }
+    : { cmd: tools.ytdlpPath ?? "python", fullArgs: ["-m", "yt_dlp", ...runtimeArgs] };
 }
 
 function parseSrtTime(stamp: string): number {
@@ -169,7 +205,7 @@ export async function fetchYouTubeCaptions(
       `${subBase}.%(ext)s`,
       sourceUrl,
     ];
-    const { cmd, fullArgs } = ytDlpCommand(tools.ytdlpMode, args);
+    const { cmd, fullArgs } = ytDlpCommand(tools, args);
     try {
       await execFileAsync(cmd, fullArgs, { timeout: 35_000, maxBuffer: 8 * 1024 * 1024 });
     } catch (err) {
@@ -224,7 +260,7 @@ export async function downloadYouTubeWindow(
     outputPath,
     sourceUrl,
   ];
-  const { cmd, fullArgs } = ytDlpCommand(tools.ytdlpMode, args);
+  const { cmd, fullArgs } = ytDlpCommand(tools, args);
   await execFileAsync(cmd, fullArgs, { timeout: 180_000, maxBuffer: 12 * 1024 * 1024 });
 
   if (!fs.existsSync(outputPath) || fs.statSync(outputPath).size === 0) {
@@ -1108,7 +1144,7 @@ export async function inspectYouTubeUrl(
     "--no-playlist",
     sourceUrl,
   ];
-  const { cmd, fullArgs } = ytDlpCommand(tools.ytdlpMode, args);
+  const { cmd, fullArgs } = ytDlpCommand(tools, args);
   const { stdout } = await execFileAsync(cmd, fullArgs, {
     timeout: 25_000,
     maxBuffer: 10 * 1024 * 1024,
@@ -1325,7 +1361,7 @@ export async function renderCaptionedClip(
     ];
   }
 
-  await execFileAsync(tools.ffmpegPath, args, { timeout: 180_000, maxBuffer: 12 * 1024 * 1024 });
+  await execFileAsync(tools.ffmpegPath, args, { timeout: 420_000, maxBuffer: 12 * 1024 * 1024 });
   if (!fs.existsSync(outputPath) || fs.statSync(outputPath).size === 0) {
     throw new Error("Rendered video file is empty.");
   }

@@ -605,7 +605,8 @@ async function runPipelineJob(
             assPath,
             renderedPath,
             project.aspectRatio,
-            framingPlan
+            framingPlan,
+            project.template.id
           );
           const outMb = (fs.statSync(renderedPath).size / (1024 * 1024)).toFixed(1);
           project.mediaUrl = `/api/content-studio/media/${project.id}/rendered.mp4`;
@@ -615,13 +616,16 @@ async function runPipelineJob(
           });
           addLog(project, `Rendered captioned preview (${outMb} MB).`);
         } catch (err) {
-          const msg = err instanceof Error ? err.message.slice(0, 180) : "Burn-in failed";
+          const rawMsg = err instanceof Error ? err.message : "Burn-in failed";
+          const shortMsg = /ETIMEDOUT|killed/i.test(rawMsg)
+            ? "ffmpeg timed out while rendering captions (high CPU load)"
+            : rawMsg.slice(0, 180);
           project.mediaUrl = `/api/content-studio/media/${project.id}/clip.mp4`;
           updateStage(project, "render", {
-            status: "completed",
-            detail: `Caption burn-in skipped (${msg}); serving trimmed source clip.`,
+            status: "failed",
+            detail: `Caption burn-in failed (${shortMsg}); serving raw source clip.`,
           });
-          addLog(project, "Serving trimmed clip (caption burn-in skipped).");
+          addLog(project, `Caption burn-in failed: ${shortMsg}`);
         }
       } else {
         try {

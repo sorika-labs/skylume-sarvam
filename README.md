@@ -6,6 +6,24 @@ Most AI tools are either one cluttered chatbot or five disconnected apps for cod
 
 ---
 
+## Preview (Work in Progress)
+
+![Apricity Content Studio WIP Demo](./assets/wip-demo.gif)
+
+---
+
+## Latest Progress (WIP)
+
+- **Content Studio — end-to-end live:** Local trim / partial YouTube fetch, **Sarvam `saaras:v4`** word-level sync (Hindi Devanagari shaping + pure Roman Hinglish), floating boxless caption templates (**Serif Glow** & **Editorial Kinetic** recommended), auto face-track / podcast split framing, and **Mayura + Bulbul** dubbing.
+- **Speed & reliability fixes:**
+  - Direct `yt-dlp.exe` binary auto-detection (`scanPythonScriptsForYtDlp()`), eliminating slow Python cold-start false `"yt-dlp missing"` errors.
+  - Fast `libmp3lame` audio chunking (`0.49s`) for `saaras:v4` word-level ASR.
+  - Fixed template font-bundling (`project.template.id` passed on captioned renders), raised render timeout (`180s → 420s`), and removed silent raw-clip fallback on burn-in errors (`~11s` render on a 45s clip).
+- **Coding Workspace:** Upgraded to a 4-zone multi-file Web IDE prototype (Explorer, syntax-highlighted editor, LCS diff, live preview iframe, checks, `.zip` export, and undo checkpoint) powered by **`sarvam-105b`** with `reasoning_effort: "none"`.
+- **In Progress:** Consolidating **Work + Coding + Content Studio** onto one unified modular web IDE base (with native Hono backend + Linux `Noto Sans Devanagari` font fallback for Colab / Hugging Face Docker Space deployment).
+
+---
+
 ## Workspaces
 
 1. **Work** (`backend/modules/work/`, `frontend/src/modules/work/`)
@@ -13,9 +31,9 @@ Most AI tools are either one cluttered chatbot or five disconnected apps for cod
    - Structured intent router (`POST /route`) returning `{ capability, reasoning, suggested_steps }` across `video`, `translation`, `document`, and `unclear`.
 
 2. **Coding** (`backend/modules/coding/`, `frontend/src/modules/coding/`)
-   - Dedicated coding task planner (`POST /api/coding/tasks`) using **Sarvam 105B** to break down tasks into clear steps and likely target files.
+   - Multi-file Web IDE prototype powered by **Sarvam 105B** (`reasoning_effort: "none"`, `max_tokens: 16384`).
+   - Explorer, PrismJS syntax-highlighted editor, real LCS line-by-line diff, live preview/split iframe, checks, `.zip` export, `/` slash commands, and checkpoint undo.
    - Interactive `LayerStack` workflow overview.
-   - *Next:* Sandboxed file edits, diff preview, and verification loop.
 
 3. **Content Studio** (`backend/modules/content-studio/`, `frontend/src/modules/content-studio/`)
    - Focused, no-chat video clipping and captioning pipeline designed to run smoothly on CPU laptops:

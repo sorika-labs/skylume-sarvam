@@ -30,8 +30,9 @@ backend/uploads/
 npm-debug.log*
 .tmp_*
 
-# Unrelated local reference folder
+# Unrelated local reference folders
 onyx-main/
+ZCode-main/
 
 # Python / OS / IDE
 .venv/
