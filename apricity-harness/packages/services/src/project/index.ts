@@ -218,8 +218,13 @@ export function createProjectService(options: {
           if (!(await stat(path)).isDirectory()) throw new Error("project.directory-required");
         }),
       );
+      const resolvedHostId =
+        !options.resolveHost && input.hostId === "local"
+          ? (options.ownerHostId ?? "local")
+          : input.hostId;
       const result = (await options.repository()).saveProject({
         ...input,
+        ...(resolvedHostId ? { hostId: resolvedHostId } : {}),
         roots,
         ...(input.primaryRoot ? { primaryRoot: normalize(input.primaryRoot) } : {}),
       });
