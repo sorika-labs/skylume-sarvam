@@ -233,7 +233,8 @@ export async function downloadYouTubeWindow(
 }
 
 /**
- * Fast, CPU-friendly trim of a locally uploaded video file.
+ * Ultra-fast trim of a locally uploaded video file:
+ * tries lossless stream copy first (~0.5-1s), falls back to ultrafast re-encode only if needed.
  */
 export async function trimLocalVideo(
   tools: ResolvedMediaTools,
@@ -244,6 +245,31 @@ export async function trimLocalVideo(
 ): Promise<void> {
   if (!tools.ffmpegPath) throw new Error("ffmpeg is required to trim local video.");
   const duration = Math.max(1, endSec - startSec);
+  const copyArgs = [
+    "-y",
+    "-ss",
+    String(startSec),
+    "-i",
+    inputPath,
+    "-t",
+    String(duration),
+    "-c",
+    "copy",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "+faststart",
+    outputPath,
+  ];
+  try {
+    await execFileAsync(tools.ffmpegPath, copyArgs, { timeout: 30_000, maxBuffer: 4 * 1024 * 1024 });
+    if (fs.existsSync(outputPath) && fs.statSync(outputPath).size > 16_000) {
+      return;
+    }
+  } catch {
+    // fallback to ultrafast re-encode below
+  }
+
   const args = [
     "-y",
     "-ss",
@@ -255,9 +281,9 @@ export async function trimLocalVideo(
     "-c:v",
     "libx264",
     "-preset",
-    "veryfast",
+    "ultrafast",
     "-crf",
-    "26",
+    "24",
     "-c:a",
     "aac",
     "-b:a",
@@ -1240,9 +1266,9 @@ export async function renderCaptionedClip(
       "-c:v",
       "libx264",
       "-preset",
-      "veryfast",
+      "ultrafast",
       "-crf",
-      "26",
+      "24",
       "-pix_fmt",
       "yuv420p",
       "-c:a",
@@ -1278,9 +1304,9 @@ export async function renderCaptionedClip(
       "-c:v",
       "libx264",
       "-preset",
-      "veryfast",
+      "ultrafast",
       "-crf",
-      "26",
+      "24",
       "-pix_fmt",
       "yuv420p",
       "-c:a",

@@ -38,7 +38,7 @@ def dedupe_boxes(boxes, iou_thresh=0.35):
     return kept
 
 
-def analyze_video(video_path: str, requested_mode: str = "auto", samples: int = 12):
+def analyze_video(video_path: str, requested_mode: str = "auto", samples: int = 6):
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         return {"resolvedMode": "center", "frameWidth": 1280, "frameHeight": 720, "faceCount": 0, "trackCenterX": 0.5, "splitCentersX": None}
@@ -57,8 +57,8 @@ def analyze_video(video_path: str, requested_mode: str = "auto", samples: int = 
     dual_hits = 0
     seen_frames = 0
 
-    scale = 480.0 / float(frame_w) if frame_w > 480 else 1.0
-    min_face = max(24, int(frame_w * scale * 0.06))
+    scale = 360.0 / float(frame_w) if frame_w > 360 else 1.0
+    min_face = max(20, int(frame_w * scale * 0.06))
 
     for idx in indices:
         cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
@@ -68,7 +68,7 @@ def analyze_video(video_path: str, requested_mode: str = "auto", samples: int = 
         seen_frames += 1
         small = cv2.resize(frame, (int(frame_w * scale), int(frame_h * scale))) if scale < 1.0 else frame
         gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
-        raw_boxes = detector.detectMultiScale(gray, scaleFactor=1.12, minNeighbors=5, minSize=(min_face, min_face))
+        raw_boxes = detector.detectMultiScale(gray, scaleFactor=1.18, minNeighbors=4, minSize=(min_face, min_face))
         boxes = dedupe_boxes(list(raw_boxes)) if len(raw_boxes) > 0 else []
         boxes = [b for b in boxes if b[2] >= small.shape[1] * 0.06]
 
