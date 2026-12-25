@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useEffectEvent } from "react";
 import type { IServiceAccessor } from "@apricity/services";
 import type { FileEntry } from "@apricity/shared";
-import { FolderIcon, FolderSymlinkIcon, LoaderCircle } from "lucide-react";
+import { FolderIcon, FolderPlus, FolderSymlinkIcon, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
@@ -82,6 +82,9 @@ export function DirectoryBrowser({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showHiddenDirectories, setShowHiddenDirectories] = useState(false);
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [creatingFolderBusy, setCreatingFolderBusy] = useState(false);
   const requestedPathRef = useRef("");
   const appliedNavigationRevisionRef = useRef(navigationRevision);
   const listRef = useRef<HTMLDivElement>(null);
@@ -104,11 +107,8 @@ export function DirectoryBrowser({
         })
         .catch((err) => {
           if (disposed || !requestGuardRef.current.isCurrent(homeRequestId)) return;
-          logger.error("[DirectoryBrowser] 获取系统信息失败:", err);
-          setError(
-            formatError?.(err) ?? intl.formatMessage({ id: "directoryBrowser.errorSystem" }),
-          );
-          setLoading(false);
+          logger.error("[DirectoryBrowser] 获取系统信息失败，回退到根目录:", err);
+          void navigateTo("/");
         });
     }
     return () => {
@@ -186,6 +186,36 @@ export function DirectoryBrowser({
     if (trimmed) navigateTo(trimmed);
   };
 
+  const handleCreateFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newFolderName.trim();
+    const parentPath = currentPath.trim();
+    if (!trimmed || !parentPath || creatingFolderBusy) return;
+    setCreatingFolderBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/fs/mkdir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ parentPath, name: trimmed }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        path?: string;
+        error?: string;
+      } | null;
+      if (!response.ok || !data?.path) {
+        throw new Error(data?.error || "Failed to create folder");
+      }
+      setNewFolderName("");
+      setCreatingFolder(false);
+      void navigateTo(data.path);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create folder");
+    } finally {
+      setCreatingFolderBusy(false);
+    }
+  };
+
   const handleToggleHiddenDirectories = () => {
     const nextShowHiddenDirectories = !showHiddenDirectoriesRef.current;
     showHiddenDirectoriesRef.current = nextShowHiddenDirectories;
@@ -250,6 +280,21 @@ export function DirectoryBrowser({
             </Button>
             <Button
               type="button"
+              variant={creatingFolder ? "secondary" : "ghost"}
+              size="lg"
+              aria-pressed={creatingFolder}
+              disabled={!currentPath.trim() || loading}
+              className="h-9 min-w-0 flex-1 gap-1.5 px-3 text-ui-base sm:flex-none"
+              onClick={() => {
+                setCreatingFolder((open) => !open);
+                setError("");
+              }}
+            >
+              <FolderPlus className="size-4 shrink-0" />
+              <span>New folder</span>
+            </Button>
+            <Button
+              type="button"
               variant={showHiddenDirectories ? "secondary" : "ghost"}
               size="lg"
               aria-pressed={showHiddenDirectories}
@@ -264,6 +309,28 @@ export function DirectoryBrowser({
             </Button>
           </div>
         </form>
+
+        {creatingFolder ? (
+          <form onSubmit={handleCreateFolder} className="mt-2 flex items-center gap-2">
+            <Input
+              type="text"
+              placeholder="Folder name"
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              disabled={creatingFolderBusy}
+              autoFocus
+              className="h-9 min-w-0 flex-1 text-ui-base max-md:text-mobile-input-safe"
+            />
+            <Button
+              type="submit"
+              size="lg"
+              disabled={!newFolderName.trim() || creatingFolderBusy}
+              className="h-9 shrink-0 px-4 text-ui-base"
+            >
+              Create
+            </Button>
+          </form>
+        ) : null}
       </div>
 
       {/* 错误提示 */}

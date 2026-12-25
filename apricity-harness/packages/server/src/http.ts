@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- HTTP、WebSocket 与静态资源路由集中注册，保持同一鉴权顺序。 */
 import { randomUUID } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import { hostname } from "node:os";
 import { resolveServerOsUser } from "@apricity/shared/node";
 import * as nodePath from "node:path";
@@ -373,6 +373,32 @@ export function createHttpServer(
   app.get("/api/v1/client/configs", (c) =>
     c.json({ code: 0, data: { configs: { clientConfigRefreshIntervalSeconds: 3600 } } }),
   );
+  // Create a new folder directly on the connected server/Colab host from the Choose folder dialog.
+  app.post("/api/fs/mkdir", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      parentPath?: unknown;
+      name?: unknown;
+    } | null;
+    const parentPath = typeof body?.parentPath === "string" ? body.parentPath.trim() : "";
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    if (!parentPath || !nodePath.isAbsolute(parentPath)) {
+      return c.json({ error: "Provide an absolute parent path." }, 400);
+    }
+    if (!name || name === "." || name === ".." || /[\\/]/.test(name)) {
+      return c.json({ error: "Enter a valid single folder name." }, 400);
+    }
+    const target = resolve(parentPath, name);
+    if (!isInsideDirectory(resolve(parentPath), target) || target === resolve(parentPath)) {
+      return c.json({ error: "Invalid folder path." }, 400);
+    }
+    try {
+      await mkdir(target, { recursive: true });
+      return c.json({ ok: true, path: target });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to create folder.";
+      return c.json({ error: message }, 500);
+    }
+  });
 
   // Apricity Sarvam 105B health + intent router + OpenAI-compatible proxy (key stays strictly server-side)
   app.get("/api/sarvam/health", (c) => c.json({ ok: true, ...getSarvamStatus() }));

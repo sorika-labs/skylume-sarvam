@@ -134,7 +134,11 @@ export function createProjectService(options: {
   data?: { port: ProjectDataPort; repository(): Promise<ProjectDataRepositoryContract> };
 }): IProjectService {
   const route = async (hostId?: string) => {
-    if (!hostId || hostId === (options.ownerHostId ?? "local")) return null;
+    const owner = options.ownerHostId ?? "local";
+    if (!hostId || hostId === owner) return null;
+    // Standalone web/Colab server runs with a remote ownerHostId and no host relay;
+    // treat "local" as the connected server itself so project creation & folder browsing work directly.
+    if (!options.resolveHost && hostId === "local") return null;
     if (!options.resolveHost) throw new Error("project.host-offline");
     return options.resolveHost(hostId);
   };
