@@ -22,8 +22,9 @@ export function isCodingPlanPurchaseAuthPending(status: CodingPlanPurchaseAuthSt
 
 export function readCodingPlanPurchaseTokenState(availability: OAuthAccountAvailability | null) {
   if (!availability) return {};
-  const zai = availability.families.includes("zai");
-  const bigmodel = availability.families.includes("bigmodel");
+  const families = availability.families ?? [];
+  const zai = families.includes("zai");
+  const bigmodel = families.includes("bigmodel");
   return {
     [BUILTIN_MODEL_PROVIDER_IDS.zaiIndividualCodingPlan]: zai,
     [BUILTIN_MODEL_PROVIDER_IDS.zaiTeamCodingPlan]: zai,
