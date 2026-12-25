@@ -2,7 +2,9 @@ import { create } from 'zustand'
 import {
   createCodingTask,
   deleteCodingTask,
+  fetchCodingTask,
   fetchCodingTasks,
+  iterateCodingTask,
   type CodingTask,
 } from './codingApi.js'
 
@@ -14,9 +16,11 @@ interface CodingState {
   creating: boolean
   error: string | null
   loadTasks: () => Promise<void>
+  pollTask: (id: string) => Promise<void>
   selectTask: (id: string | null) => void
   newTask: () => void
-  submitTask: (prompt: string, workspacePath: string) => Promise<void>
+  submitTask: (prompt: string) => Promise<void>
+  iterateTask: (id: string, prompt: string) => Promise<void>
   removeTask: (id: string) => Promise<void>
 }
 
@@ -37,27 +41,54 @@ export const useCodingStore = create<CodingState>((set, get) => ({
     } catch (err) {
       set({
         loading: false,
-        error: err instanceof Error ? err.message : 'Failed to load coding tasks',
+        error: err instanceof Error ? err.message : 'Failed to load sandboxes',
       })
+    }
+  },
+
+  pollTask: async (id) => {
+    try {
+      const updated = await fetchCodingTask(id)
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === id ? updated : t)),
+      }))
+    } catch {
+      // ignore transient poll hiccups
     }
   },
 
   selectTask: (id) => set({ activeTaskId: id, error: null }),
   newTask: () => set({ activeTaskId: null, error: null }),
 
-  submitTask: async (prompt, workspacePath) => {
+  submitTask: async (prompt) => {
     set({ creating: true, error: null })
     try {
-      const task = await createCodingTask({ prompt, workspacePath })
+      const task = await createCodingTask({ prompt })
       set((state) => ({
-        tasks: [task, ...state.tasks],
+        tasks: [task, ...state.tasks.filter((t) => t.id !== task.id)],
         activeTaskId: task.id,
         creating: false,
       }))
     } catch (err) {
       set({
         creating: false,
-        error: err instanceof Error ? err.message : 'Failed to create task',
+        error: err instanceof Error ? err.message : 'Failed to start sandbox',
+      })
+    }
+  },
+
+  iterateTask: async (id, prompt) => {
+    set({ creating: true, error: null })
+    try {
+      const task = await iterateCodingTask(id, prompt)
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === id ? task : t)),
+        creating: false,
+      }))
+    } catch (err) {
+      set({
+        creating: false,
+        error: err instanceof Error ? err.message : 'Failed to refine sandbox',
       })
     }
   },
@@ -71,7 +102,7 @@ export const useCodingStore = create<CodingState>((set, get) => ({
       }))
     } catch (err) {
       set({
-        error: err instanceof Error ? err.message : 'Failed to delete task',
+        error: err instanceof Error ? err.message : 'Failed to delete sandbox',
       })
     }
   },

@@ -49,6 +49,57 @@ function stripJsonFences(raw: string): string {
     .trim();
 }
 
+export async function callSarvamText(
+  systemPrompt: string,
+  userText: string,
+  options?: { temperature?: number; maxTokens?: number; reasoningEffort?: "none" | "low" | "medium" | "high" }
+): Promise<string> {
+  const apiKey = process.env.SARVAM_API_KEY?.trim();
+  const baseUrl = (process.env.SARVAM_BASE_URL || "https://api.sarvam.ai/v2").replace(/\/+$/, "");
+  const model = process.env.SARVAM_MODEL || "sarvam-105b";
+
+  if (!apiKey) {
+    throw new Error("SARVAM_API_KEY is not configured in backend/.env.");
+  }
+
+  const response = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "api-subscription-key": apiKey,
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      temperature: options?.temperature ?? 0.45,
+      max_tokens: options?.maxTokens ?? 16384,
+      reasoning_effort: options?.reasoningEffort ?? "none",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userText },
+      ],
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(`Sarvam API error (${response.status}): ${errText || response.statusText}`);
+  }
+
+  const data = (await response.json()) as {
+    choices?: Array<{ finish_reason?: string; message?: { content?: string; reasoning_content?: string } }>;
+    usage?: { completion_tokens_details?: { reasoning_tokens?: number } };
+  };
+  const ch = data.choices?.[0];
+  const content = (ch?.message?.content ?? "").trim();
+  if (!content) {
+    const rt = data.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
+    const reason = ch?.finish_reason ?? "empty";
+    throw new Error(`Model returned empty content (finish_reason=${reason}, reasoning_tokens=${rt}).`);
+  }
+  return content;
+}
+
 export async function callSarvamJson<T>(systemPrompt: string, userText: string): Promise<T | null> {
   const apiKey = process.env.SARVAM_API_KEY?.trim();
   const baseUrl = (process.env.SARVAM_BASE_URL || "https://api.sarvam.ai/v2").replace(/\/+$/, "");
@@ -68,6 +119,7 @@ export async function callSarvamJson<T>(systemPrompt: string, userText: string):
     body: JSON.stringify({
       model,
       temperature: 0.2,
+      reasoning_effort: "none",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userText },
