@@ -536,6 +536,16 @@ Style: SoftGlowHalo,${fontName},${fontSize},${glowPrimary},${glowAccent},${glowP
 Style: CinemaSmall,${fontName},${aspectRatio === "16:9" ? 30 : 34},&H00FFFFFF,&H00FFFFFF,&H55000000,&H88000000,1,0,0,0,100,100,0,0,1,1.0,1.6,5,44,44,24,1
 Style: CinemaHero,${fontName},${aspectRatio === "16:9" ? 72 : 84},&H003B3BFF,&H003B3BFF,&H44000000,&H88000000,1,0,0,0,100,100,0,0,1,0.8,0,5,24,24,24,1
 Style: CinemaHeroHalo,${fontName},${aspectRatio === "16:9" ? 72 : 84},&H703B3BFF,&H703B3BFF,&H703B3BFF,&HFF000000,1,0,0,0,100,100,0,0,1,2.8,0,5,24,24,24,1
+Style: RajSerifTop,${/[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "Georgia"},${aspectRatio === "16:9" ? 66 : 62},&H004DE4FF,&H004DE4FF,&H55000000,&H88000000,0,-1,0,0,100,100,0,0,1,0.6,1.2,5,36,36,24,1
+Style: RajSerifTopHalo,${/[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "Georgia"},${aspectRatio === "16:9" ? 66 : 62},&H684DE4FF,&H684DE4FF,&H684DE4FF,&HFF000000,0,-1,0,0,100,100,0,0,1,2.6,0,5,36,36,24,1
+Style: RajSansBot,${/[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "Segoe UI"},${aspectRatio === "16:9" ? 28 : 26},&H00FFFFFF,&H00FFFFFF,&H55000000,&H88000000,-1,0,0,0,100,100,0,0,1,0.6,1.1,5,36,36,24,1
+Style: RajSansBotHalo,${/[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "Segoe UI"},${aspectRatio === "16:9" ? 28 : 26},&H70FFFFFF,&H70FFFFFF,&H70FFFFFF,&HFF000000,-1,0,0,0,100,100,0,0,1,2.2,0,5,36,36,24,1
+Style: EdScript,${/[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "Georgia"},${aspectRatio === "16:9" ? 42 : 40},&H001D00F2,&H001D00F2,&H55000000,&H88000000,0,-1,0,0,100,100,0,0,1,0.8,1.5,7,28,28,24,1
+Style: EdSansMid,${/[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "Segoe UI"},${aspectRatio === "16:9" ? 38 : 36},&H00FFFFFF,&H00FFFFFF,&H55000000,&H88000000,-1,0,0,0,100,100,0,0,1,1.0,1.6,7,28,28,24,1
+Style: EdCondensed,${/[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "BebasNeue"},${aspectRatio === "16:9" ? 82 : 76},&H002A1ED9,&H002A1ED9,&H44000000,&H88000000,-1,0,0,0,100,100,0,0,1,0.9,1.8,7,28,28,24,1
+Style: EdPopItalic,${/[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "Segoe UI"},${aspectRatio === "16:9" ? 76 : 70},&H00FFFFFF,&H0000E6FF,&H55000000,&H88000000,-1,-1,0,0,100,100,0,0,1,1.2,2.0,5,28,28,24,1
+Style: EdLineBold,${/[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "Segoe UI"},${aspectRatio === "16:9" ? 42 : 40},&H00FFFFFF,&H0000E6FF,&H55000000,&H88000000,-1,0,0,0,100,100,0,0,1,1.2,2.0,5,40,40,24,1
+Style: EdLineItalic,${/[\u0900-\u097F]/.test(allTextSamples) ? "Nirmala UI" : "Segoe UI"},${aspectRatio === "16:9" ? 40 : 36},&H00FFFFFF,&H0028FFF0,&H55000000,&H88000000,-1,-1,0,0,100,100,0,0,1,1.2,2.0,5,40,40,24,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -647,6 +657,275 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         );
         dialogueLines.push(
           `Dialogue: 1,${formatAssClock(wStart)},${formatAssClock(wEnd)},CinemaSmall,,0,0,0,,{${motion}}${visibleText}`
+        );
+      }
+    });
+
+    fs.writeFileSync(outPath, header + dialogueLines.join("\n") + "\n", "utf8");
+    return;
+  }
+
+  // ---- RAJ SERIF GLOW (Video 2: glowing yellow italic serif Line 1 + crisp glowing white sans Line 2,
+  //      smooth ghost -> bright word-by-word alpha fade-in, zero boxes)
+  if (template.id === "raj_serif_glow") {
+    const centerY = aspectRatio === "16:9" ? Math.round(playResY * 0.72) : Math.round(playResY * 0.62);
+    const lineGap = aspectRatio === "16:9" ? 40 : 38;
+    const topY = centerY - Math.round(lineGap * 0.45);
+    const botY = centerY + Math.round(lineGap * 0.55);
+
+    const buildFadedWords = (
+      slice: TimedWord[],
+      cueStartSec: number,
+      ghostAlpha: string,
+      targetAlpha: string,
+      isHalo: boolean
+    ) => {
+      return slice
+        .map((w, idx) => {
+          const safe = escapeAssText(w.text);
+          const relStart = Math.max(0, Math.round((w.startSec - cueStartSec) * 1000));
+          const fadeMs = 175;
+          const relEnd = relStart + fadeMs;
+          // Word 0 starts softly fading right at cue start; later words wait at ghost opacity until spoken
+          const startAt = idx === 0 ? 0 : relStart;
+          const endAt = idx === 0 ? Math.min(fadeMs, Math.max(80, relEnd)) : relEnd;
+          const blurTag = isHalo ? "\\blur8" : "";
+          return `{\\alpha${ghostAlpha}${blurTag}\\t(${startAt},${endAt},\\alpha${targetAlpha})}${safe}`;
+        })
+        .join(" ");
+    };
+
+    for (const cue of cues) {
+      const words =
+        Array.isArray(cue.words) && cue.words.length > 0
+          ? cue.words
+          : distributeWordsProportionally(cue.text, cue.startSec, cue.endSec);
+      if (words.length === 0) continue;
+
+      // Split into graceful 2-line lockup (<=3 words and <=17 chars on Line 1, matching Video 2)
+      let splitIdx = 1;
+      if (words.length >= 2) {
+        let charCount = words[0].text.length;
+        const maxTopWords = Math.min(3, words.length - 1);
+        for (let k = 1; k < maxTopWords; k++) {
+          if (charCount + 1 + words[k].text.length <= 16) {
+            charCount += 1 + words[k].text.length;
+            splitIdx = k + 1;
+          } else {
+            break;
+          }
+        }
+      }
+      if (words.length === 1) {
+        splitIdx = 1;
+      }
+
+      const topWords = words.slice(0, splitIdx);
+      const botWords = words.slice(splitIdx);
+      const cStart = formatAssClock(cue.startSec);
+      const cEnd = formatAssClock(Math.max(cue.startSec + 0.35, cue.endSec));
+
+      // Line 1: big glowing yellow italic serif
+      const topPosY = botWords.length > 0 ? topY : centerY;
+      const topHaloTxt = buildFadedWords(topWords, cue.startSec, "&HFF&", "&H70&", true);
+      const topCoreTxt = buildFadedWords(topWords, cue.startSec, "&HCF&", "&H00&", false);
+      dialogueLines.push(
+        `Dialogue: 0,${cStart},${cEnd},RajSerifTopHalo,,0,0,0,,{\\an5\\pos(${anchorX},${topPosY})\\fad(0,130)}${topHaloTxt}`
+      );
+      dialogueLines.push(
+        `Dialogue: 1,${cStart},${cEnd},RajSerifTop,,0,0,0,,{\\an5\\pos(${anchorX},${topPosY})\\fad(0,130)}${topCoreTxt}`
+      );
+
+      // Line 2: compact glowing white bold sans tucked right below Line 1
+      if (botWords.length > 0) {
+        const botHaloTxt = buildFadedWords(botWords, cue.startSec, "&HFF&", "&H7A&", true);
+        const botCoreTxt = buildFadedWords(botWords, cue.startSec, "&HD4&", "&H00&", false);
+        dialogueLines.push(
+          `Dialogue: 0,${cStart},${cEnd},RajSansBotHalo,,0,0,0,,{\\an5\\pos(${anchorX},${botY})\\fad(0,130)}${botHaloTxt}`
+        );
+        dialogueLines.push(
+          `Dialogue: 1,${cStart},${cEnd},RajSansBot,,0,0,0,,{\\an5\\pos(${anchorX},${botY})\\fad(0,130)}${botCoreTxt}`
+        );
+      }
+    }
+
+    fs.writeFileSync(outPath, header + dialogueLines.join("\n") + "\n", "utf8");
+    return;
+  }
+
+  // ---- EDITORIAL KINETIC (Video 1: rotates across 4 handcrafted lockups —
+  //      balanced mixed-font stack, horizontal two-tone line, big italic single-word pop, all-caps italic line)
+  if (template.id === "editorial_kinetic") {
+    const isDevanagariAll = /[\u0900-\u097F]/.test(allTextSamples);
+    const centerY = aspectRatio === "16:9" ? Math.round(playResY * 0.56) : Math.round(playResY * 0.62);
+    // Keep mixed-font stack comfortably inside the video frame — centered for 9:16/1:1, balanced left-third for 16:9
+    const stackCenterX = aspectRatio === "16:9" ? Math.round(playResX * 0.25) : anchorX;
+    const stackTopY = aspectRatio === "16:9" ? Math.round(playResY * 0.36) : Math.round(playResY * 0.56);
+    const stackAlign = aspectRatio === "16:9" ? 4 : 5;
+    const STOPWORDS = new Set([
+      "a", "an", "the", "on", "in", "at", "to", "of", "for", "and", "or", "but",
+      "is", "am", "are", "was", "were", "be", "my", "your", "our", "his", "her",
+      "it", "its", "this", "that", "with", "as", "by", "from", "so", "if",
+      "ki", "ke", "ka", "ko", "se", "me", "mein", "hai", "hain", "tha", "the", "ho", "toh", "bhi", "pe", "par",
+    ]);
+
+    cues.forEach((cue, cueIdx) => {
+      const words =
+        Array.isArray(cue.words) && cue.words.length > 0
+          ? cue.words
+          : distributeWordsProportionally(cue.text, cue.startSec, cue.endSec);
+      if (words.length === 0) return;
+
+      const cStart = formatAssClock(cue.startSec);
+      const cEnd = formatAssClock(Math.max(cue.startSec + 0.35, cue.endSec));
+      const mode = cueIdx % 4;
+      const em = cue.emphasis?.trim().toLowerCase() ?? "";
+      const emFirstWord = em.split(/\s+/)[0]?.replace(/[.,!?;:।]+/g, "") ?? "";
+
+      // Mode 0: Balanced Mixed-Font Editorial Stack (script/italic accent + bold sans + Bebas Neue punch word)
+      if (mode === 0 && words.length >= 2) {
+        // Pick the strongest meaningful punch word (emphasis if present, else longest non-stopword)
+        let punchIdx = words.length - 1;
+        const emIdx = emFirstWord
+          ? words.findIndex(
+              (w) => w.text.replace(/[.,!?;:।]+/g, "").toLowerCase() === emFirstWord
+            )
+          : -1;
+        if (emIdx >= 1) {
+          punchIdx = emIdx;
+        } else {
+          let bestScore = -1;
+          for (let i = 1; i < words.length; i++) {
+            const clean = words[i].text.replace(/[.,!?;:।]+/g, "").toLowerCase();
+            if (!clean || STOPWORDS.has(clean)) continue;
+            const score = clean.length + (i === words.length - 1 ? 0.5 : 0);
+            if (score >= bestScore) {
+              bestScore = score;
+              punchIdx = i;
+            }
+          }
+        }
+
+        const line1 = words[0];
+        const punchWord = words[punchIdx];
+        const midWords = words.slice(1, punchIdx);
+        const tailWords = words.slice(punchIdx + 1);
+
+        const accentRed = cueIdx % 8 === 0;
+        const l1Color = accentRed ? "&H001D00F2" : "&H003CE8F0"; // crimson or lemon-yellow
+        const punchColor = accentRed ? "&H0037AFD4" : "&H002A1ED9"; // warm gold or crimson
+        const l1Font = isDevanagariAll ? "Nirmala UI" : accentRed ? "Georgia" : "French Script MT";
+        const l1Size = isDevanagariAll ? 38 : accentRed ? 40 : 54;
+
+        const baseAnchorX = stackCenterX;
+        const lineStep1 = aspectRatio === "16:9" ? 44 : 40;
+        const lineStep2 = aspectRatio === "16:9" ? 48 : 44;
+
+        // Line 1 (script / italic accent)
+        dialogueLines.push(
+          `Dialogue: 2,${cStart},${cEnd},EdScript,,0,0,0,,{\\an${stackAlign}\\fn${l1Font}\\fs${l1Size}\\c${l1Color}\\move(${baseAnchorX},${stackTopY + 10},${baseAnchorX},${stackTopY},0,180)\\fad(120,140)}${escapeAssText(line1.text)}`
+        );
+
+        // Line 2 (middle connecting words)
+        let punchY = stackTopY + lineStep1;
+        if (midWords.length > 0) {
+          const midStart = formatAssClock(Math.max(cue.startSec, midWords[0].startSec));
+          const midText = midWords.map((w) => escapeAssText(w.text)).join(" ");
+          dialogueLines.push(
+            `Dialogue: 2,${midStart},${cEnd},EdSansMid,,0,0,0,,{\\an${stackAlign}\\c&H00D6E4FC&\\move(${baseAnchorX},${punchY + 8},${baseAnchorX},${punchY},0,160)\\fad(100,140)}${midText}`
+          );
+          punchY += lineStep2;
+        }
+
+        // Line 3 (tall condensed Bebas Neue uppercase punch word)
+        const pStart = formatAssClock(Math.max(cue.startSec, Math.min(cue.endSec - 0.35, punchWord.startSec)));
+        const pRaw = punchWord.text.replace(/[.,!?;:।]+$/g, "");
+        const pDisplay = /[\u0900-\u097F]/.test(pRaw)
+          ? escapeAssText(pRaw)
+          : escapeAssText(pRaw.toUpperCase());
+        dialogueLines.push(
+          `Dialogue: 3,${pStart},${cEnd},EdCondensed,,0,0,0,,{\\an${stackAlign}\\c${punchColor}\\move(${baseAnchorX},${punchY + 12},${baseAnchorX},${punchY},0,160)\\t(0,90,\\fscx106\\fscy106)\\t(90,190,\\fscx100\\fscy100)\\fad(90,140)}${pDisplay}`
+        );
+        if (tailWords.length > 0) {
+          const tailStart = formatAssClock(Math.max(cue.startSec, Math.min(cue.endSec - 0.25, tailWords[0].startSec)));
+          const tailY = punchY + (aspectRatio === "16:9" ? 50 : 48);
+          const tailText = tailWords.map((w) => escapeAssText(w.text)).join(" ");
+          dialogueLines.push(
+            `Dialogue: 2,${tailStart},${cEnd},EdSansMid,,0,0,0,,{\\an${stackAlign}\\c&H00D6E4FC&\\move(${baseAnchorX},${tailY + 8},${baseAnchorX},${tailY},0,150)\\fad(100,140)}${tailText}`
+          );
+        }
+        return;
+      }
+
+      // Mode 1: Clean Horizontal Bold Two-Tone Line ("one real day every day")
+      if (mode === 1) {
+        const splitAt = Math.max(1, Math.ceil(words.length / 2));
+        const lineText = words
+          .map((w, idx) => {
+            const safe = escapeAssText(w.text);
+            const relStart = Math.max(0, Math.round((w.startSec - cue.startSec) * 1000));
+            const endAt = relStart + 110;
+            const col = idx >= splitAt ? "&H0000E6FF" : "&H00FFFFFF";
+            return idx === 0
+              ? `{\\c${col}}${safe}`
+              : `{\\alpha&HC0&\\c${col}\\t(${relStart},${endAt},\\alpha&H00&)}${safe}`;
+          })
+          .join(" ");
+        dialogueLines.push(
+          `Dialogue: 2,${cStart},${cEnd},EdLineBold,,0,0,0,,{\\an5\\pos(${anchorX},${centerY})\\fad(90,130)}${lineText}`
+        );
+        return;
+      }
+
+      // Mode 2: Big Italic Single-Word Center Pop ("PHILOSOPHY", "MAKE", "REAL")
+      if (mode === 2) {
+        const midWordIdx = Math.floor(words.length / 2);
+        words.forEach((w, idx) => {
+          const wStart = formatAssClock(w.startSec);
+          const wEnd = formatAssClock(
+            idx < words.length - 1
+              ? Math.max(w.startSec + 0.08, words[idx + 1].startSec)
+              : Math.max(w.startSec + 0.18, cue.endSec)
+          );
+          const raw = w.text.replace(/[.,!?;:।]+$/g, "");
+          const display = /[\u0900-\u097F]/.test(raw)
+            ? escapeAssText(raw)
+            : escapeAssText(raw.toUpperCase());
+          const isPunch =
+            (emFirstWord && raw.toLowerCase() === emFirstWord) ||
+            (!emFirstWord && idx === midWordIdx);
+          const col = isPunch ? "&H0000E6FF" : "&H00EFEFEF";
+          dialogueLines.push(
+            `Dialogue: 2,${wStart},${wEnd},EdPopItalic,,0,0,0,,{\\an5\\pos(${anchorX},${centerY})\\c${col}\\t(0,75,\\fscx105\\fscy105)\\t(75,160,\\fscx100\\fscy100)\\fad(60,55)}${display}`
+          );
+        });
+        return;
+      }
+
+      // Mode 3: All-Caps Italic Line with lime-yellow highlight sweep ("KOI KUCH BHI BOL RAHA HAIN")
+      const hiStart = Math.max(0, Math.floor(words.length * 0.2));
+      const hiEnd = Math.min(words.length - 1, Math.ceil(words.length * 0.65));
+      for (let wi = 0; wi < words.length; wi++) {
+        const wStart = formatAssClock(words[wi].startSec);
+        const wEnd = formatAssClock(
+          wi < words.length - 1
+            ? Math.max(words[wi].startSec + 0.06, words[wi + 1].startSec)
+            : Math.max(words[wi].startSec + 0.14, cue.endSec)
+        );
+        const rendered = words
+          .map((token, idx) => {
+            const raw = token.text;
+            const txt = /[\u0900-\u097F]/.test(raw)
+              ? escapeAssText(raw)
+              : escapeAssText(raw.toUpperCase());
+            const isActiveBand = idx === wi || (idx >= hiStart && idx <= hiEnd && idx <= wi);
+            const col = isActiveBand ? "&H0028FFF0" : idx < wi ? "&H00FFFFFF" : "&H00B5BBC4";
+            return `{\\c${col}}${txt}`;
+          })
+          .join(" ");
+        const fade = wi === 0 ? "\\fad(100,0)" : wi === words.length - 1 ? "\\fad(0,130)" : "";
+        dialogueLines.push(
+          `Dialogue: 2,${wStart},${wEnd},EdLineItalic,,0,0,0,,{\\an5\\pos(${anchorX},${centerY})${fade}}${rendered}`
         );
       }
     });
@@ -864,10 +1143,29 @@ export async function renderCaptionedClip(
   let fontsOpt = "";
   if (process.platform === "win32" && fs.existsSync(assPath)) {
     const assText = fs.readFileSync(assPath, "utf8");
+    const neededFonts = new Set<string>();
     if (/[\u0900-\u097F]/.test(assText)) {
+      neededFonts.add("NIRMALA.TTF");
+      neededFonts.add("NIRMALAB.TTF");
+    }
+    if (templateId === "raj_serif_glow") {
+      neededFonts.add("georgia.ttf");
+      neededFonts.add("georgiai.ttf");
+      neededFonts.add("georgiaz.ttf");
+      neededFonts.add("segoeuib.ttf");
+    }
+    if (templateId === "editorial_kinetic") {
+      neededFonts.add("BebasNeue Bold.otf");
+      neededFonts.add("BebasNeue-Regular.ttf");
+      neededFonts.add("FRSCRIPT.TTF");
+      neededFonts.add("georgiai.ttf");
+      neededFonts.add("segoeuib.ttf");
+      neededFonts.add("segoeuiz.ttf");
+    }
+    if (neededFonts.size > 0) {
       const tinyFontDir = path.join(path.dirname(assPath), "_fonts");
       fs.mkdirSync(tinyFontDir, { recursive: true });
-      for (const name of ["NIRMALA.TTF", "NIRMALAB.TTF"]) {
+      for (const name of neededFonts) {
         const src = path.join("C:\\Windows\\Fonts", name);
         const dst = path.join(tinyFontDir, name);
         if (fs.existsSync(src) && !fs.existsSync(dst)) {

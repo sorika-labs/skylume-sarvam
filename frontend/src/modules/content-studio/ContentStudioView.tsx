@@ -385,7 +385,7 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
 
   const [startSec, setStartSec] = useState(0)
   const [endSec, setEndSec] = useState(45)
-  const [templateId, setTemplateId] = useState<CaptionTemplateId>('soft_glow')
+  const [templateId, setTemplateId] = useState<CaptionTemplateId>('raj_serif_glow')
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9' | '1:1'>('9:16')
   const [framingMode, setFramingMode] = useState<FramingMode>('auto')
   const [targetLanguage, setTargetLanguage] = useState('Hindi')
@@ -670,6 +670,17 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
                               mein wo
                             </span>
                           </div>
+                        ) : tpl.id === 'raj_serif_glow' ? (
+                          <div className={styles.rajSerifMiniStack}>
+                            <span className={styles.rajSerifMiniTop}>Talentless</span>
+                            <span className={styles.rajSerifMiniBot}>person in the room</span>
+                          </div>
+                        ) : tpl.id === 'editorial_kinetic' ? (
+                          <div className={styles.edKineticMiniStack}>
+                            <span className={styles.edKineticMiniScript}>build</span>
+                            <span className={styles.edKineticMiniMid}>this on</span>
+                            <span className={styles.edKineticMiniPunch}>BLINDERS</span>
+                          </div>
                         ) : (
                           <span
                             className={clsx(tpl.glow && styles.captionGlowWhite)}
@@ -679,7 +690,12 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
                           </span>
                         )}
                       </div>
-                      <span className={styles.styleName}>{tpl.name}</span>
+                      <div className={styles.styleNameRow}>
+                        <span className={styles.styleName}>{tpl.name}</span>
+                        {tpl.recommended ? (
+                          <span className={styles.recBadge}>Recommended</span>
+                        ) : null}
+                      </div>
                     </button>
                   ))}
                 </div>

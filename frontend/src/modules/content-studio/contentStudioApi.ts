@@ -7,6 +7,8 @@ export type CaptionTemplateId =
   | 'soft_focus'
   | 'soft_glow'
   | 'cinema_stack'
+  | 'raj_serif_glow'
+  | 'editorial_kinetic'
 
 export interface CaptionTemplate {
   id: CaptionTemplateId
@@ -20,8 +22,17 @@ export interface CaptionTemplate {
   pillRadius: number
   maxWordsPerLine: number
   position: 'bottom' | 'middle'
-  animation: 'fade' | 'karaoke' | 'highlight' | 'lift' | 'glow' | 'cinema_stack'
+  animation:
+    | 'fade'
+    | 'karaoke'
+    | 'highlight'
+    | 'lift'
+    | 'glow'
+    | 'cinema_stack'
+    | 'raj_serif_glow'
+    | 'editorial_kinetic'
   glow?: boolean
+  recommended?: boolean
   sampleLine: string
   sampleEmphasis: string
 }

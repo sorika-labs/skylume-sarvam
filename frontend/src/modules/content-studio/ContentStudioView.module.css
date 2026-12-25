@@ -312,7 +312,7 @@
 /* Compact pure-floating-text caption strip (balanced 3x2 grid for 6 templates) */
 .styleStrip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -338,6 +338,62 @@
   text-shadow:
     0 0 10px rgba(255, 59, 59, 0.65),
     0 0 3px rgba(255, 59, 59, 0.45);
+}
+
+.rajSerifMiniStack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.95;
+}
+
+.rajSerifMiniTop {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 15px;
+  font-weight: 400;
+  color: #ffe44d;
+  text-shadow:
+    0 0 10px rgba(255, 228, 77, 0.65),
+    0 0 3px rgba(255, 212, 38, 0.45);
+}
+
+.rajSerifMiniBot {
+  font-size: 8px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+  text-shadow:
+    0 0 6px rgba(255, 255, 255, 0.55),
+    0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.edKineticMiniStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 0.88;
+}
+
+.edKineticMiniScript {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 10px;
+  color: #e8f028;
+}
+
+.edKineticMiniMid {
+  font-size: 8px;
+  font-weight: 700;
+  color: #fce4d6;
+}
+
+.edKineticMiniPunch {
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #d91e2a;
 }
 
 @media (max-width: 780px) {
@@ -393,10 +449,31 @@
   line-height: 1.25;
 }
 
+.styleNameRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
 .styleName {
   font-size: 11.5px;
   font-weight: 500;
   color: var(--dsw-alias-label-secondary);
+}
+
+.recBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.28);
 }
 
 .captionGlowWhite {
