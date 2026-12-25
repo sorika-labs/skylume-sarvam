@@ -47,8 +47,30 @@ def analyze_video(video_path: str, requested_mode: str = "auto", samples: int = 
     frame_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 720)
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
 
-    cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-    detector = cv2.CascadeClassifier(cascade_path)
+    cascade_ctor = getattr(cv2, "CascadeClassifier", None)
+    cascade_root = getattr(getattr(cv2, "data", None), "haarcascades", "")
+    cascade_path = cascade_root + "haarcascade_frontalface_default.xml" if cascade_root else ""
+    if cascade_ctor is None or not cascade_path:
+        cap.release()
+        return {
+            "resolvedMode": "split" if requested_mode == "split" else "center",
+            "frameWidth": frame_w,
+            "frameHeight": frame_h,
+            "faceCount": 0,
+            "trackCenterX": 0.5,
+            "splitCentersX": [0.28, 0.72],
+        }
+    detector = cascade_ctor(cascade_path)
+    if detector.empty():
+        cap.release()
+        return {
+            "resolvedMode": "split" if requested_mode == "split" else "center",
+            "frameWidth": frame_w,
+            "frameHeight": frame_h,
+            "faceCount": 0,
+            "trackCenterX": 0.5,
+            "splitCentersX": [0.28, 0.72],
+        }
 
     indices = np.linspace(0, max(0, total_frames - 1), num=max(3, min(samples, total_frames or 3)), dtype=int)
     single_centers = []

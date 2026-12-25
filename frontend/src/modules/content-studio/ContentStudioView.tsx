@@ -30,6 +30,8 @@ const LANGUAGES = [
   'Gujarati',
   'Malayalam',
   'Punjabi',
+  'Odia',
+  'Assamese',
 ]
 
 function renderStyledSample(line: string, emphasis: string, template: CaptionTemplate) {

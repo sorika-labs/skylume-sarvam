@@ -19,6 +19,8 @@ const LANG_CODE_MAP: Record<string, string> = {
   gujarati: "gu-IN",
   malayalam: "ml-IN",
   punjabi: "pa-IN",
+  odia: "od-IN",
+  assamese: "as-IN",
 };
 
 export function toSarvamLangCode(label: string): string {

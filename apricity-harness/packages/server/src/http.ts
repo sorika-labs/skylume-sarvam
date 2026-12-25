@@ -368,6 +368,12 @@ export function createHttpServer(
   app.get("/api/server-info", (c) => c.json(createServerInfo(options)));
   app.post("/api/rpc-host-capability", (c) => c.json(hostCapabilities.issue()));
 
+  // Local stub endpoints so standalone Apricity web/server avoids remote 404 log spam.
+  app.get("/api/v1/client/scenes", (c) => c.json({ code: 0, msg: "", data: [] }));
+  app.get("/api/v1/client/configs", (c) =>
+    c.json({ code: 0, data: { configs: { clientConfigRefreshIntervalSeconds: 3600 } } }),
+  );
+
   // Apricity Sarvam 105B health + intent router + native Content Studio API (zero extra ports)
   app.get("/api/sarvam/health", (c) => c.json({ ok: true, ...getSarvamStatus() }));
   app.post("/api/route", async (c) => {
