@@ -1,0 +1,18 @@
+{
+  "extensionName": { "message": "Apricity Browser Bridge" },
+  "extensionDescription": {
+    "message": "Lets the Apricity desktop app control the Chrome tabs it opens, using this Chrome profile's sign-ins."
+  },
+  "popupTitle": { "message": "Apricity Browser Bridge" },
+  "statusConnected": { "message": "Connected to Apricity" },
+  "statusDisconnected": { "message": "Apricity is not running" },
+  "statusConnecting": { "message": "Looking for Apricity…" },
+  "controlledTabs": {
+    "message": "Tabs controlled by Apricity: $COUNT$",
+    "placeholders": { "count": { "content": "$1" } }
+  },
+  "popupHint": {
+    "message": "Apricity opens its tabs in a \"Apricity\" tab group. Chrome shows a debugging bar while Apricity controls a tab; click Cancel there to stop it."
+  },
+  "reconnect": { "message": "Reconnect" }
+}

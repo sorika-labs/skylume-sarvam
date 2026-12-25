@@ -1,0 +1,9 @@
+{
+  "name": "restore-legacy-sessions",
+  "version": "0.1.0",
+  "description": "Select and restore legacy ACP-era Apricity sessions into the new Apricity task and session store.",
+  "author": { "name": "Apricity" },
+  "license": "MIT",
+  "skills": "skills",
+  "commands": "commands"
+}

@@ -32,7 +32,13 @@ npm-debug.log*
 
 # Unrelated local reference folders
 onyx-main/
-ZCode-main/
+
+# Apricity Harness runtime & secrets (source is tracked)
+apricity-harness/**/.env
+apricity-harness/**/.env.local
+apricity-harness/uploads/
+apricity-harness/**/node_modules/
+apricity-harness/**/dist/
 
 # Python / OS / IDE
 .venv/

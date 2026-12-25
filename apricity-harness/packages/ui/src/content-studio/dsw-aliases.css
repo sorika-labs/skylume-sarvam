@@ -1,0 +1,40 @@
+/* Clean token shim mapping Content Studio's --dsw-alias-* variables onto @apricity/ui's theme tokens. */
+:root {
+  --dsw-alias-bg-base: var(--color-background, #f8fafc);
+  --dsw-alias-bg-layer-1: var(--color-card, #ffffff);
+  --dsw-alias-bg-layer-2: var(--color-surface, rgba(15, 23, 42, 0.04));
+  --dsw-alias-bg-layer-3: var(--color-hover, rgba(15, 23, 42, 0.08));
+  --dsw-alias-bg-elevated: var(--color-popover, #ffffff);
+  --dsw-alias-border-l1: var(--color-border, rgba(15, 23, 42, 0.1));
+  --dsw-alias-border-l2: var(--color-border-hover, rgba(15, 23, 42, 0.18));
+  --dsw-alias-label-primary: var(--color-foreground, #1e293b);
+  --dsw-alias-label-secondary: var(--color-foreground-subtle, rgba(30, 41, 59, 0.72));
+  --dsw-alias-label-tertiary: var(--color-foreground-subtlest, rgba(30, 41, 59, 0.5));
+  --dsw-alias-brand-primary: var(--color-brand, #38bdf8);
+  --dsw-alias-interactive-bg-hover: var(--color-surface-hover, rgba(15, 23, 42, 0.06));
+  --dsw-alias-interactive-bg-active: var(--color-selected, rgba(15, 23, 42, 0.1));
+  --dsw-alias-state-error-primary: #dc2626;
+  --dsw-alias-state-error-bg: rgba(220, 38, 38, 0.1);
+  --dsw-alias-state-success-primary: #16a34a;
+  --dsw-alias-state-warning-primary: #d97706;
+}
+
+.dark {
+  --dsw-alias-bg-base: var(--color-background, #141416);
+  --dsw-alias-bg-layer-1: var(--color-card, #1c1c1f);
+  --dsw-alias-bg-layer-2: var(--color-surface, rgba(255, 255, 255, 0.05));
+  --dsw-alias-bg-layer-3: var(--color-hover, rgba(255, 255, 255, 0.09));
+  --dsw-alias-bg-elevated: var(--color-popover, #222226);
+  --dsw-alias-border-l1: var(--color-border, rgba(255, 255, 255, 0.1));
+  --dsw-alias-border-l2: var(--color-border-hover, rgba(255, 255, 255, 0.22));
+  --dsw-alias-label-primary: var(--color-foreground, #e5e7eb);
+  --dsw-alias-label-secondary: var(--color-foreground-subtle, rgba(229, 231, 235, 0.68));
+  --dsw-alias-label-tertiary: var(--color-foreground-subtlest, rgba(229, 231, 235, 0.44));
+  --dsw-alias-brand-primary: var(--color-brand, #38bdf8);
+  --dsw-alias-interactive-bg-hover: var(--color-surface-hover, rgba(255, 255, 255, 0.08));
+  --dsw-alias-interactive-bg-active: var(--color-selected, rgba(255, 255, 255, 0.14));
+  --dsw-alias-state-error-primary: #f87171;
+  --dsw-alias-state-error-bg: rgba(248, 113, 113, 0.12);
+  --dsw-alias-state-success-primary: #4ade80;
+  --dsw-alias-state-warning-primary: #fbbf24;
+}

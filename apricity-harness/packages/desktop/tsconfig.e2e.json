@@ -1,0 +1,23 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "out/e2e",
+    "rootDir": ".",
+    "lib": ["es2025", "dom", "dom.iterable"],
+    "types": ["node", "@wdio/globals/types", "@wdio/electron-types", "mocha"],
+    "noEmit": true
+  },
+  "include": [
+    "wdio.conf.ts",
+    "test/e2e",
+    "src/host/botRemoteWorkspaceResolver.ts",
+    "src/host/sourceServerDirectory.ts",
+    "src/host/windowRemoteConnectionRegistry.ts",
+    "src/host/windowHostAttachmentRpcPolicy.ts"
+  ],
+  "references": [
+    { "path": "../shared" },
+    { "path": "../ui" },
+    { "path": "../apricity-server-cli" }
+  ]
+}
