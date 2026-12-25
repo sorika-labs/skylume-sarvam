@@ -319,7 +319,7 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
           className="flex h-full min-h-0 flex-col overflow-hidden"
         >
           <div
-            className={`flex h-13 shrink-0 items-center px-2.5 [app-region:drag] ${props.isWebRemoteControl ? "max-md:hidden" : ""}`}
+            className={`flex h-14 shrink-0 items-center px-2.5 [app-region:drag] ${props.isWebRemoteControl ? "max-md:hidden" : ""}`}
           >
             <div className="[app-region:no-drag]">
               <ApricityBrandMark onClick={() => action(() => start())} />

@@ -130,7 +130,7 @@ export function SettingsRow({
       data-settings-search-id={searchId}
       data-settings-search-highlighted={highlighted || undefined}
       className={cn(
-        "border-t border-border px-4 py-3 first:border-t-0",
+        "border-t border-border/80 px-4 py-3.5 transition-colors first:border-t-0 hover:bg-surface/60",
         highlighted && "bg-accent ring-1 ring-inset ring-input-border-focused",
       )}
     >
@@ -141,16 +141,18 @@ export function SettingsRow({
         className={cn(
           "grid items-center gap-4",
           controlLayout === "wide"
-            ? "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_280px]"
-            : "grid-cols-[minmax(0,1fr)_192px] compact-web:flex compact-web:flex-wrap compact-web:gap-x-4 compact-web:gap-y-3",
+            ? "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_260px]"
+            : "grid-cols-[minmax(0,1fr)_184px] compact-web:flex compact-web:flex-wrap compact-web:gap-x-4 compact-web:gap-y-2.5",
         )}
       >
         <div
           className={cn("min-w-0", controlLayout !== "wide" && "compact-web:flex-[999_1_10rem]")}
         >
-          <div className="text-ui-base font-medium text-foreground">{label}</div>
+          <div className="text-[13.5px] font-medium leading-snug text-foreground">{label}</div>
           {description ? (
-            <div className="mt-1 text-ui-base leading-6 text-foreground-subtle">{description}</div>
+            <div className="mt-0.5 text-[12.5px] leading-snug text-foreground-subtle">
+              {description}
+            </div>
           ) : null}
         </div>
         <div
@@ -164,14 +166,14 @@ export function SettingsRow({
           {control}
         </div>
       </div>
-      {detail && controlLayout !== "wide" ? <div className="mt-3">{detail}</div> : null}
+      {detail && controlLayout !== "wide" ? <div className="mt-2.5">{detail}</div> : null}
     </div>
   );
 }
 
 export function SettingsGroupCard({ children }: { children: ReactNode }) {
   return (
-    <Card className="overflow-hidden rounded-xl border border-border bg-card py-0 shadow-none">
+    <Card className="overflow-hidden rounded-[14px] border border-border/80 bg-card py-0 shadow-[0_1px_2px_rgb(0_0_0/3%)]">
       <CardContent className="space-y-0 px-0">{children}</CardContent>
     </Card>
   );

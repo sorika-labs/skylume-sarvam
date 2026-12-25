@@ -1,3 +1,6 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { IProjectService } from "@apricity/services";
 import {
   createServerHostServices,
   createTopicResourcePeers,
@@ -37,6 +40,28 @@ async function main(): Promise<void> {
       apricityBuiltinProviderConfigFilePath,
       providerProvisioningTargetEnabled: Boolean(authToken),
     });
+
+  // Ensure a persistent default scratch workspace exists so daily / no-project chats always work.
+  try {
+    const quickChatsDir = join(getAppConfigDir(), "chats");
+    mkdirSync(quickChatsDir, { recursive: true });
+    const projectService = services.getOptional(IProjectService);
+    if (projectService) {
+      const existing = await projectService.readProjects();
+      const hasQuickChats = existing.some(
+        (p) => !p.deleted && p.roots.some((r) => r.rootPath === quickChatsDir),
+      );
+      if (!hasQuickChats) {
+        await projectService.saveProject({
+          name: "Quick Chats",
+          roots: [quickChatsDir],
+          primaryRoot: quickChatsDir,
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("[apricity-server:chats] default Quick Chats workspace setup skipped:", err);
+  }
 
   createHttpServer(services, port, {
     serverId,
