@@ -35,7 +35,7 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
           <button
             type="button"
             onClick={onBackToWorkspace}
-            className="flex h-10 flex-1 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-hover"
+            className="flex h-10 flex-1 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-foreground transition-[background-color,transform] duration-100 hover:bg-hover active:scale-[0.985]"
           >
             <ArrowLeft className="size-4 shrink-0 text-foreground-subtle" />
             <span className="truncate">Back to Coding</span>
@@ -46,16 +46,16 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
           <button
             type="button"
             onClick={newProject}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card text-sm font-medium text-foreground transition-colors hover:border-border-hover hover:bg-surface-hover"
+            className="flex h-[42px] w-full items-center justify-center gap-2 rounded-[10px] border border-border bg-card text-sm font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/4%)] transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-surface-hover active:scale-[0.985]"
           >
             <Plus className="size-4 shrink-0" />
             <span>New clip</span>
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2 pb-3">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-2.5 pb-3">
           {projects.length === 0 ? (
-            <div className="px-3 py-6 text-center text-xs text-foreground-subtlest">
+            <div className="px-3 py-8 text-center text-[13px] text-foreground-subtlest">
               No clips yet
             </div>
           ) : (
@@ -67,21 +67,23 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
                     <button
                       type="button"
                       onClick={() => selectProject(p.id)}
-                      className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 pr-9 text-left transition-colors ${
+                      className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-3 py-2 pr-10 text-left transition-[background-color,color,transform] duration-100 active:scale-[0.99] ${
                         isActive
-                          ? "bg-selected text-foreground"
+                          ? "bg-selected text-foreground font-medium"
                           : "text-foreground-subtle hover:bg-hover hover:text-foreground"
                       }`}
                     >
                       <Film className="size-4 shrink-0 opacity-70" />
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium leading-tight">{p.title}</div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] tabular-nums text-foreground-subtlest">
+                        <div className="truncate text-[13.5px] font-medium leading-snug">
+                          {p.title}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] tabular-nums text-foreground-subtlest">
                           <span>
                             {p.startLabel}–{p.endLabel}
                           </span>
                           {p.jobStatus === "failed" ? (
-                            <span className="text-red-500">Failed</span>
+                            <span className="font-medium text-red-500">Failed</span>
                           ) : p.jobStatus === "running" ? (
                             <span>{Math.round(p.progressPct)}%</span>
                           ) : null}
@@ -95,7 +97,7 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
                         e.stopPropagation();
                         void removeProject(p.id);
                       }}
-                      className="absolute right-1.5 flex size-8 items-center justify-center rounded-md text-foreground-subtlest opacity-0 transition-opacity hover:bg-surface-hover hover:text-foreground group-hover:opacity-100"
+                      className="absolute right-1.5 flex size-8 items-center justify-center rounded-lg text-foreground-subtlest opacity-0 transition-[opacity,background-color,color,transform] duration-100 hover:bg-surface-hover hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 active:scale-95"
                     >
                       <Trash2 className="size-3.5" />
                     </button>

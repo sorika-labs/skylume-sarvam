@@ -240,7 +240,7 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
       <button
         type="button"
         onClick={openContentStudio}
-        className="flex h-10 w-full items-center gap-2.5 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:border-border-hover hover:bg-surface-hover"
+        className="flex h-[42px] w-full items-center gap-2.5 rounded-[10px] border border-border bg-card px-3 text-[13.5px] font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/4%)] transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-surface-hover active:scale-[0.985]"
       >
         <Film className="size-4 shrink-0 text-foreground-subtle" />
         <span className="truncate">Content Studio</span>

@@ -101,6 +101,28 @@ body,
 body {
   margin: 0;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: "kern";
+}
+
+/* Keep overlay scroll strictly contained (Apple/Google sheet & dialog feel). */
+[role="dialog"],
+[role="listbox"],
+[role="menu"],
+[data-radix-popper-content-wrapper] [data-slot] {
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 /* 本机 macOS 专属偏好：关闭时不覆盖系统默认，Web/远控不继承桌面渲染策略。 */
@@ -636,11 +658,11 @@ body {
 }
 
 .theme-apricity-light {
-  --shadow-composer-soft: 0 1px 3px rgb(0 0 0 / 4%), 0 6px 18px rgb(0 0 0 / 4%);
+  --shadow-composer-soft: 0 1px 2px rgb(0 0 0 / 4%), 0 8px 24px rgb(0 0 0 / 5%);
   --animated-gradient-text-strong: rgba(13, 13, 13, 1);
   --animated-gradient-text-soft: rgba(13, 13, 13, 0.22);
-  --color-background: #f8f8f8;
-  --color-background-win-alt: #ececee;
+  --color-background: #fafafa;
+  --color-background-win-alt: #f0f0f2;
   --color-background-alt: color-mix(in oklab, var(--color-background) 70%, transparent);
   --color-brand: #000000;
   --color-trajectory-user: #2563eb;
@@ -651,19 +673,19 @@ body {
   --color-workflow-rule: rgba(13, 13, 13, 0.055);
   --color-workflow-trace: rgba(13, 13, 13, 0.3);
   --color-workflow-trace-strong: rgba(13, 13, 13, 0.55);
-  --color-accent: #ebf4ff;
+  --color-accent: #edf3fe;
   --color-find-highlight: #fff4eb;
   --color-find-highlight-active: #ffb26b;
-  --color-border: rgba(13, 13, 13, 0.1);
-  --color-border-hover: rgba(13, 13, 13, 0.15);
-  --color-hover: rgba(13, 13, 13, 0.05);
-  --color-selected: rgba(13, 13, 13, 0.05);
+  --color-border: rgba(13, 13, 13, 0.08);
+  --color-border-hover: rgba(13, 13, 13, 0.16);
+  --color-hover: rgba(13, 13, 13, 0.045);
+  --color-selected: rgba(13, 13, 13, 0.075);
   --color-header: #ffffff;
   --color-panel: #ffffff;
-  --color-sidebar: #f0f0f0;
-  --color-surface: rgba(13, 13, 13, 0.03);
-  --color-user-message-bubble: rgba(13, 13, 13, 0.05);
-  --color-surface-hover: rgba(13, 13, 13, 0.05);
+  --color-sidebar: #f3f3f2;
+  --color-surface: rgba(13, 13, 13, 0.025);
+  --color-user-message-bubble: rgba(13, 13, 13, 0.045);
+  --color-surface-hover: rgba(13, 13, 13, 0.055);
   --color-card: #ffffff;
   --color-card-selected: var(--color-input);
   --color-card-border: var(--color-border);
@@ -802,10 +824,11 @@ body {
 }
 
 .theme-apricity-dark {
+  --shadow-composer-soft: 0 1px 2px rgb(0 0 0 / 28%), 0 10px 28px rgb(0 0 0 / 28%);
   --animated-gradient-text-strong: rgba(255, 255, 255, 1);
   --animated-gradient-text-soft: rgba(255, 255, 255, 0.22);
-  --color-background: #161616;
-  --color-background-win-alt: #2b2b2b;
+  --color-background: #121213;
+  --color-background-win-alt: #242428;
   --color-background-alt: color-mix(in oklab, var(--color-background-win-alt) 60%, transparent);
   --color-brand: #ffffff;
   --color-trajectory-user: #60a5fa;
@@ -816,27 +839,27 @@ body {
   --color-workflow-rule: rgba(255, 255, 255, 0.065);
   --color-workflow-trace: rgba(255, 255, 255, 0.35);
   --color-workflow-trace-strong: rgba(255, 255, 255, 0.6);
-  --color-accent: #001d3d;
+  --color-accent: #172554;
   --color-find-highlight: #542500;
   --color-find-highlight-active: #ff8a30;
-  --color-border: rgba(255, 255, 255, 0.1);
-  --color-border-hover: rgba(255, 255, 255, 0.15);
-  --color-hover: rgba(255, 255, 255, 0.05);
+  --color-border: rgba(255, 255, 255, 0.085);
+  --color-border-hover: rgba(255, 255, 255, 0.16);
+  --color-hover: rgba(255, 255, 255, 0.055);
   --color-selected: rgba(255, 255, 255, 0.1);
-  --color-header: #202020;
-  --color-panel: #202020;
-  --color-sidebar: #161616;
-  --color-surface: rgba(255, 255, 255, 0.05);
-  --color-user-message-bubble: rgba(255, 255, 255, 0.08);
-  --color-surface-hover: rgba(255, 255, 255, 0.1);
-  --color-card: #2b2b2b;
+  --color-header: #18181b;
+  --color-panel: #18181b;
+  --color-sidebar: #161618;
+  --color-surface: rgba(255, 255, 255, 0.04);
+  --color-user-message-bubble: rgba(255, 255, 255, 0.07);
+  --color-surface-hover: rgba(255, 255, 255, 0.085);
+  --color-card: #1f1f22;
   --color-card-selected: var(--color-input);
   --color-card-border: var(--color-border);
-  --color-popover: #2b2b2b;
+  --color-popover: #222226;
   --color-popover-foreground: var(--color-foreground);
-  --color-popover-header: #202020;
+  --color-popover-header: #1b1b1e;
   --color-popover-border: var(--color-border);
-  --color-input: #2b2b2b;
+  --color-input: #1d1d20;
   --color-input-focused: var(--color-input);
   --color-input-border: var(--color-border);
   --color-input-border-hover: var(--color-border-hover);
