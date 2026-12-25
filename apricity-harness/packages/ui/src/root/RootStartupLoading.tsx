@@ -61,10 +61,10 @@ export function ApricityStartupLogo({
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width="118"
-      height="100"
+      width="56"
+      height="56"
       fill="none"
-      viewBox="0 0 256 218"
+      viewBox="0 0 64 64"
       className={cn("shrink-0 text-current", className)}
       aria-hidden="true"
       focusable="false"
@@ -80,12 +80,7 @@ export function ApricityStartupLogo({
       ) : null}
       <path
         fill="currentColor"
-        d="M134.4 0.130152L116.48 25.6022C113.665 29.5699 109.054 32.0019 104.064 32.0019H6.3999V0C6.3999 0.130149 134.4 0.130152 134.4 0.130152Z"
-      />
-      <path fill="currentColor" d="M256 0.130127L102.401 217.732H0L153.599 0.130127H256Z" />
-      <path
-        fill="currentColor"
-        d="M121.601 217.732L139.65 192.134C142.465 188.166 147.076 185.734 152.067 185.734H249.604V217.736H121.601V217.732Z"
+        d="M32 10L51 52H42.2L38 42.3H26L21.8 52H13L32 10ZM28.9 35.1H35.1L32 27.6L28.9 35.1Z"
       />
     </svg>
   );

@@ -66,9 +66,22 @@ export function connectViaWebSocket(
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(wsUrl);
     let settled = false;
+    const timeoutId = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+        reject(new Error(`WebSocket connection timed out after 10s: ${wsUrl}`));
+      }
+    }, 10_000);
 
     ws.addEventListener("error", () => {
       if (!settled) {
+        clearTimeout(timeoutId);
+        settled = true;
         reject(new Error(`WebSocket connection failed: ${wsUrl}`));
       }
     });
@@ -80,6 +93,8 @@ export function connectViaWebSocket(
       });
 
       if (!settled) {
+        clearTimeout(timeoutId);
+        settled = true;
         reject(
           new Error(
             event.reason
@@ -91,6 +106,7 @@ export function connectViaWebSocket(
     });
 
     ws.addEventListener("open", () => {
+      clearTimeout(timeoutId);
       settled = true;
       options?.onOpenSocket?.(ws);
       const socket = wrapBrowserWebSocket(ws);

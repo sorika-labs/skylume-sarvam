@@ -89,8 +89,8 @@ export default defineConfig(({ mode }) => {
           ws: true,
         },
         // 将 /ws 和 /api（含 /api/content-studio 与 /api/sarvam）代理到 @apricity/server（默认 3030 端口）
-        "/ws": { target: "ws://localhost:3030", ws: true },
-        "/api": { target: "http://localhost:3030" },
+        "/ws": { target: "ws://localhost:3030", ws: true, changeOrigin: true },
+        "/api": { target: "http://localhost:3030", changeOrigin: true },
       },
     },
     optimizeDeps: {

@@ -434,6 +434,7 @@ async function resolveWebBootstrap(): Promise<WebBootstrapResult> {
   try {
     const response = await fetch("/api/server-info", {
       cache: "no-store",
+      signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) {
       return { wsUrl };
