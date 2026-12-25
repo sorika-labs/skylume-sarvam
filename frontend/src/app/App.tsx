@@ -91,7 +91,7 @@ export const App = () => {
   return (
     <>
       <div ref={frameRef} className={styles.frame}>
-        {isMobile ? <MobileSider /> : siderCollapsed ? null : <Sider />}
+        {mode === 'coding' ? null : isMobile ? <MobileSider /> : siderCollapsed ? null : <Sider />}
         <main className={styles.main}>
           {saveError ? (
             <div className={styles.saveError} role="alert">
@@ -107,9 +107,9 @@ export const App = () => {
             </div>
           ) : null}
           <div className={styles.content}>
-            {siderCollapsed ? <CollapsedSider /> : null}
+            {mode !== 'coding' && siderCollapsed ? <CollapsedSider /> : null}
             {mode === 'coding' ? (
-              <CodingView siderCollapsed={siderCollapsed} />
+              <CodingView siderCollapsed={false} />
             ) : mode === 'content-studio' ? (
               <ContentStudioView siderCollapsed={siderCollapsed} />
             ) : !ready || (activeId !== null && !session) ? (

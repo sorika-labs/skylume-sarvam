@@ -12,12 +12,41 @@ export interface ToolCallTrace {
   error?: string
 }
 
+export interface DiffLine {
+  type: 'ctx' | 'add' | 'del'
+  oldLine?: number
+  newLine?: number
+  text: string
+}
+
+export interface FileDiff {
+  path: string
+  kind: 'added' | 'modified' | 'deleted'
+  added: number
+  removed: number
+  lines: DiffLine[]
+}
+
+export interface TerminalLog {
+  ts: string
+  stream: 'cmd' | 'stdout' | 'ok' | 'warn' | 'err'
+  text: string
+}
+
+export interface AuditCheck {
+  label: string
+  ok: boolean
+  note: string
+}
+
 export interface SandboxVersion {
   version: number
   prompt: string
   html: string
+  files: Record<string, string>
+  diffs: FileDiff[]
   createdAt: string
-  auditChecks: Array<{ label: string; ok: boolean; note: string }>
+  auditChecks: AuditCheck[]
 }
 
 export interface DesignBrief {
@@ -33,7 +62,7 @@ export interface DesignBrief {
     accent: string
     border: string
   }
-  sections: string[]
+  files: string[]
 }
 
 export interface CodingTask {
@@ -46,8 +75,10 @@ export interface CodingTask {
   targetFiles: string[]
   status: 'running' | 'ready' | 'failed'
   designBrief: DesignBrief | null
+  files: Record<string, string>
   versions: SandboxVersion[]
   toolCalls: ToolCallTrace[]
+  terminalLogs: TerminalLog[]
   errorMessage?: string
   createdAt: string
   updatedAt: string
@@ -82,6 +113,20 @@ export const iterateCodingTask = async (id: string, prompt: string): Promise<Cod
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt }),
+  })
+  const data = (await res.json()) as { task: CodingTask }
+  return data.task
+}
+
+export const saveCodingFile = async (
+  id: string,
+  path: string,
+  content: string
+): Promise<CodingTask> => {
+  const res = await request(`${BASE}/tasks/${encodeURIComponent(id)}/files`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path, content }),
   })
   const data = (await res.json()) as { task: CodingTask }
   return data.task

@@ -5,6 +5,7 @@ import {
   fetchCodingTask,
   fetchCodingTasks,
   iterateCodingTask,
+  saveCodingFile,
   type CodingTask,
 } from './codingApi.js'
 
@@ -14,6 +15,7 @@ interface CodingState {
   loaded: boolean
   loading: boolean
   creating: boolean
+  savingFile: boolean
   error: string | null
   loadTasks: () => Promise<void>
   pollTask: (id: string) => Promise<void>
@@ -21,6 +23,7 @@ interface CodingState {
   newTask: () => void
   submitTask: (prompt: string) => Promise<void>
   iterateTask: (id: string, prompt: string) => Promise<void>
+  updateFile: (id: string, path: string, content: string) => Promise<void>
   removeTask: (id: string) => Promise<void>
 }
 
@@ -30,6 +33,7 @@ export const useCodingStore = create<CodingState>((set, get) => ({
   loaded: false,
   loading: false,
   creating: false,
+  savingFile: false,
   error: null,
 
   loadTasks: async () => {
@@ -41,7 +45,7 @@ export const useCodingStore = create<CodingState>((set, get) => ({
     } catch (err) {
       set({
         loading: false,
-        error: err instanceof Error ? err.message : 'Failed to load sandboxes',
+        error: err instanceof Error ? err.message : 'Failed to load workspaces',
       })
     }
   },
@@ -72,7 +76,7 @@ export const useCodingStore = create<CodingState>((set, get) => ({
     } catch (err) {
       set({
         creating: false,
-        error: err instanceof Error ? err.message : 'Failed to start sandbox',
+        error: err instanceof Error ? err.message : 'Failed to create workspace',
       })
     }
   },
@@ -88,7 +92,23 @@ export const useCodingStore = create<CodingState>((set, get) => ({
     } catch (err) {
       set({
         creating: false,
-        error: err instanceof Error ? err.message : 'Failed to refine sandbox',
+        error: err instanceof Error ? err.message : 'Failed to run agent edit',
+      })
+    }
+  },
+
+  updateFile: async (id, path, content) => {
+    set({ savingFile: true, error: null })
+    try {
+      const task = await saveCodingFile(id, path, content)
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === id ? task : t)),
+        savingFile: false,
+      }))
+    } catch (err) {
+      set({
+        savingFile: false,
+        error: err instanceof Error ? err.message : 'Failed to save file',
       })
     }
   },
@@ -102,7 +122,7 @@ export const useCodingStore = create<CodingState>((set, get) => ({
       }))
     } catch (err) {
       set({
-        error: err instanceof Error ? err.message : 'Failed to delete sandbox',
+        error: err instanceof Error ? err.message : 'Failed to delete workspace',
       })
     }
   },

@@ -5,11 +5,10 @@ import { Router, type Request, type Response } from "express";
 import { callSarvamJson, callSarvamText } from "../../router.js";
 
 /**
- * Coding Sandbox Backend Module (Web-App Live Canvas).
- * Runs Sarvam 105B with strict anti-slop design craft rules (from antislop-ui,
- * better-ui, better-typography, better-colors, better-layout, apple-design, and Sarvam ethos)
- * to generate real, self-contained, interactive HTML/CSS/JS websites & dashboards
- * rendered inside a sandboxed iframe canvas (no local host filesystem mutation).
+ * Multi-File Web IDE Coding Harness Backend (Cursor / DSH / camelAI style).
+ * Virtual multi-file workspace (index.html, styles.css, app.js, README.md, ...)
+ * with real line-by-line diffs, tool execution traces, terminal logs, static checks,
+ * manual file edits, and iterative agent patching powered by Sarvam 105B.
  */
 
 export interface ToolCallTrace {
@@ -24,12 +23,25 @@ export interface ToolCallTrace {
   error?: string;
 }
 
-export interface SandboxVersion {
-  version: number;
-  prompt: string;
-  html: string;
-  createdAt: string;
-  auditChecks: Array<{ label: string; ok: boolean; note: string }>;
+export interface DiffLine {
+  type: "ctx" | "add" | "del";
+  oldLine?: number;
+  newLine?: number;
+  text: string;
+}
+
+export interface FileDiff {
+  path: string;
+  kind: "added" | "modified" | "deleted";
+  added: number;
+  removed: number;
+  lines: DiffLine[];
+}
+
+export interface TerminalLog {
+  ts: string;
+  stream: "cmd" | "stdout" | "ok" | "warn" | "err";
+  text: string;
 }
 
 export interface DesignBrief {
@@ -45,7 +57,23 @@ export interface DesignBrief {
     accent: string;
     border: string;
   };
-  sections: string[];
+  files: string[];
+}
+
+export interface AuditCheck {
+  label: string;
+  ok: boolean;
+  note: string;
+}
+
+export interface SandboxVersion {
+  version: number;
+  prompt: string;
+  html: string; // bundled preview HTML (inlines styles.css & app.js for iframe)
+  files: Record<string, string>;
+  diffs: FileDiff[];
+  createdAt: string;
+  auditChecks: AuditCheck[];
 }
 
 export interface CodingTask {
@@ -58,8 +86,10 @@ export interface CodingTask {
   targetFiles: string[];
   status: "running" | "ready" | "failed";
   designBrief: DesignBrief | null;
+  files: Record<string, string>;
   versions: SandboxVersion[];
   toolCalls: ToolCallTrace[];
+  terminalLogs: TerminalLog[];
   errorMessage?: string;
   createdAt: string;
   updatedAt: string;
@@ -68,6 +98,17 @@ export interface CodingTask {
 const storageDir = path.resolve(process.cwd(), "uploads", "coding-sandboxes");
 const indexFile = path.join(storageDir, "index.json");
 let tasks: CodingTask[] = [];
+
+function nowStamp(): string {
+  return new Date().toLocaleTimeString("en-IN", { hour12: false });
+}
+
+function pushLog(task: CodingTask, stream: TerminalLog["stream"], text: string): void {
+  task.terminalLogs.push({ ts: nowStamp(), stream, text });
+  if (task.terminalLogs.length > 200) {
+    task.terminalLogs = task.terminalLogs.slice(-200);
+  }
+}
 
 function ensureStorage(): void {
   fs.mkdirSync(storageDir, { recursive: true });
@@ -78,12 +119,29 @@ function loadTasks(): void {
     if (!fs.existsSync(indexFile)) return;
     const raw = JSON.parse(fs.readFileSync(indexFile, "utf8")) as CodingTask[];
     if (Array.isArray(raw)) {
-      tasks = raw.map((t) => ({
-        ...t,
-        status: t.status === "running" ? "failed" : t.status,
-        versions: Array.isArray(t.versions) ? t.versions : [],
-        toolCalls: Array.isArray(t.toolCalls) ? t.toolCalls : [],
-      }));
+      tasks = raw.map((t) => {
+        const safeVersions = Array.isArray(t.versions) ? t.versions : [];
+        const latestFiles =
+          t.files && Object.keys(t.files).length > 0
+            ? t.files
+            : safeVersions.length > 0
+              ? safeVersions[safeVersions.length - 1].files ?? {
+                  "index.html": safeVersions[safeVersions.length - 1].html ?? "",
+                }
+              : {};
+        return {
+          ...t,
+          status: t.status === "running" ? "failed" : t.status,
+          files: latestFiles,
+          versions: safeVersions.map((v) => ({
+            ...v,
+            files: v.files ?? { "index.html": v.html ?? "" },
+            diffs: Array.isArray(v.diffs) ? v.diffs : [],
+          })),
+          toolCalls: Array.isArray(t.toolCalls) ? t.toolCalls : [],
+          terminalLogs: Array.isArray(t.terminalLogs) ? t.terminalLogs : [],
+        };
+      });
     }
   } catch {
     tasks = [];
@@ -95,23 +153,231 @@ function saveTasks(): void {
     ensureStorage();
     fs.writeFileSync(indexFile, JSON.stringify(tasks, null, 2), "utf8");
   } catch (err) {
-    console.warn("[coding] failed to persist tasks:", err instanceof Error ? err.message : err);
+    console.warn("[coding] failed to persist workspaces:", err instanceof Error ? err.message : err);
   }
 }
 
 loadTasks();
 
-const DESIGN_BRIEF_PROMPT = `You are a senior product designer creating a sharp, anti-slop design brief before building a real web app/website.
-Follow these strict rules:
-- Choose an intentional aesthetic fitting the domain (editorial warm light, refined dark studio, Swiss utilitarian, luxury minimal, etc.) — NEVER generic purple/cyan neon AI templates.
-- Pick a real Google Fonts pairing (e.g. Instrument Serif + Plus Jakarta Sans, Space Grotesk + DM Sans, Fraunces + Inter, Sora + JetBrains Mono).
-- Cap palette strictly at calibrated neutrals + 1 deliberate accent color with high contrast (WCAG AA >= 4.5:1).
-- List 4-6 meaningful sections/panels genuinely needed by the user's request (no fake "Trusted by" logo bars, no cookie-cutter filler).
+/**
+ * Simple, fast LCS-capped line diff generator (zero external dependencies).
+ * Produces clean Cursor/GitHub-style context/add/del lines.
+ */
+function computeLineDiff(filePath: string, oldText: string | undefined, newText: string | undefined): FileDiff {
+  if (oldText === undefined && newText !== undefined) {
+    const lines = newText.split(/\r?\n/);
+    return {
+      path: filePath,
+      kind: "added",
+      added: lines.length,
+      removed: 0,
+      lines: lines.slice(0, 260).map((text, idx) => ({ type: "add", newLine: idx + 1, text })),
+    };
+  }
+  if (oldText !== undefined && newText === undefined) {
+    const lines = oldText.split(/\r?\n/);
+    return {
+      path: filePath,
+      kind: "deleted",
+      added: 0,
+      removed: lines.length,
+      lines: lines.slice(0, 260).map((text, idx) => ({ type: "del", oldLine: idx + 1, text })),
+    };
+  }
 
+  const a = (oldText ?? "").split(/\r?\n/);
+  const b = (newText ?? "").split(/\r?\n/);
+  const lines: DiffLine[] = [];
+  let added = 0;
+  let removed = 0;
+
+  // Compact prefix/suffix trim + middle LCS for speed on typical 100-500 line files
+  let pre = 0;
+  while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+  let suf = 0;
+  while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) {
+    suf++;
+  }
+
+  const aMid = a.slice(pre, a.length - suf);
+  const bMid = b.slice(pre, b.length - suf);
+
+  const pushCtx = (oldNo: number, newNo: number, text: string) => {
+    lines.push({ type: "ctx", oldLine: oldNo, newLine: newNo, text });
+  };
+
+  // Show up to 3 lines of leading context
+  for (let i = Math.max(0, pre - 3); i < pre; i++) {
+    pushCtx(i + 1, i + 1, a[i]);
+  }
+
+  if (aMid.length * bMid.length <= 180_000) {
+    const m = aMid.length;
+    const n = bMid.length;
+    const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+    for (let i = m - 1; i >= 0; i--) {
+      for (let j = n - 1; j >= 0; j--) {
+        dp[i][j] = aMid[i] === bMid[j] ? 1 + dp[i + 1][j + 1] : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    let i = 0;
+    let j = 0;
+    while (i < m && j < n) {
+      if (aMid[i] === bMid[j]) {
+        pushCtx(pre + i + 1, pre + j + 1, aMid[i]);
+        i++;
+        j++;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+        lines.push({ type: "del", oldLine: pre + i + 1, text: aMid[i] });
+        removed++;
+        i++;
+      } else {
+        lines.push({ type: "add", newLine: pre + j + 1, text: bMid[j] });
+        added++;
+        j++;
+      }
+    }
+    while (i < m) {
+      lines.push({ type: "del", oldLine: pre + i + 1, text: aMid[i] });
+      removed++;
+      i++;
+    }
+    while (j < n) {
+      lines.push({ type: "add", newLine: pre + j + 1, text: bMid[j] });
+      added++;
+      j++;
+    }
+  } else {
+    for (let i = 0; i < aMid.length; i++) {
+      lines.push({ type: "del", oldLine: pre + i + 1, text: aMid[i] });
+      removed++;
+    }
+    for (let j = 0; j < bMid.length; j++) {
+      lines.push({ type: "add", newLine: pre + j + 1, text: bMid[j] });
+      added++;
+    }
+  }
+
+  // Up to 3 lines of trailing context
+  const sufStartA = a.length - suf;
+  const sufStartB = b.length - suf;
+  for (let k = 0; k < Math.min(3, suf); k++) {
+    pushCtx(sufStartA + k + 1, sufStartB + k + 1, a[sufStartA + k]);
+  }
+
+  return { path: filePath, kind: "modified", added, removed, lines: lines.slice(0, 320) };
+}
+
+function parseMultiFileOutput(raw: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  const regex = /<<<FILE:\s*([^\n>]+?)>>>\s*\r?\n([\s\S]*?)<<<END>>>/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(raw)) !== null) {
+    const cleanPath = match[1]
+      .trim()
+      .replace(/^["'`]+|["'`]+$/g, "")
+      .replace(/^\/+/, "")
+      .replace(/\.\./g, "");
+    const content = match[2].replace(/\s+$/, "") + "\n";
+    if (cleanPath && !cleanPath.includes("\\") && content.trim().length > 0) {
+      files[cleanPath] = content;
+    }
+  }
+
+  // Graceful fallback if the model returned a single HTML document directly
+  if (Object.keys(files).length === 0) {
+    const cleaned = raw.replace(/^```(?:html)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    const docIdx = cleaned.search(/<!doctype\s+html>/i);
+    if (docIdx !== -1) {
+      files["index.html"] = cleaned.slice(docIdx);
+    }
+  }
+  return files;
+}
+
+/**
+ * Bundles virtual workspace files (index.html + styles.css + app.js) into one
+ * self-contained HTML document for the sandboxed iframe preview & HTML download.
+ */
+export function bundleFilesForPreview(files: Record<string, string>): string {
+  const entryKey =
+    Object.keys(files).find((k) => k === "index.html") ??
+    Object.keys(files).find((k) => k.endsWith(".html"));
+  if (!entryKey) {
+    return "<!DOCTYPE html><html><body style='font-family:system-ui;padding:24px'>No index.html found.</body></html>";
+  }
+
+  let html = files[entryKey];
+
+  // Inline local <link rel="stylesheet" href="styles.css">
+  html = html.replace(
+    /<link\b[^>]*rel=["']stylesheet["'][^>]*href=["'](?:\.\/)?([^"':]+)["'][^>]*>/gi,
+    (full, href: string) => {
+      const target = files[href] ?? files[href.replace(/^\/+/, "")];
+      if (target) return `<style>\n/* ${href} */\n${target}\n</style>`;
+      return full;
+    }
+  );
+
+  // Inline local <script src="app.js"></script>
+  html = html.replace(
+    /<script\b[^>]*src=["'](?:\.\/)?([^"':]+)["'][^>]*>\s*<\/script>/gi,
+    (full, src: string) => {
+      const target = files[src] ?? files[src.replace(/^\/+/, "")];
+      if (target) return `<script>\n/* ${src} */\n${target}\n</script>`;
+      return full;
+    }
+  );
+
+  // If styles.css exists and wasn't explicitly linked, inject cleanly before </head>
+  if (files["styles.css"] && !html.includes("/* styles.css */") && /<\/head>/i.test(html)) {
+    html = html.replace(/<\/head>/i, `<style>\n/* styles.css */\n${files["styles.css"]}\n</style>\n</head>`);
+  }
+  // If app.js exists and wasn't explicitly linked, inject cleanly before </body>
+  if (files["app.js"] && !html.includes("/* app.js */") && /<\/body>/i.test(html)) {
+    html = html.replace(/<\/body>/i, `<script>\n/* app.js */\n${files["app.js"]}\n</script>\n</body>`);
+  }
+
+  return html;
+}
+
+function runWorkspaceChecks(files: Record<string, string>, bundledHtml: string): AuditCheck[] {
+  const html = files["index.html"] ?? "";
+  const css = Object.entries(files)
+    .filter(([k]) => k.endsWith(".css"))
+    .map(([, v]) => v)
+    .join("\n");
+  const js = Object.entries(files)
+    .filter(([k]) => k.endsWith(".js"))
+    .map(([, v]) => v)
+    .join("\n");
+  const combined = `${html}\n${css}\n${js}`;
+
+  const hasMultiFile = Boolean(files["index.html"] && (files["styles.css"] || files["app.js"]));
+  const hasDoc = /<!doctype\s+html>/i.test(bundledHtml) && /<\/html>/i.test(bundledHtml);
+  const hasViewport = /name=["']viewport["']/i.test(html || bundledHtml);
+  const hasNoLorem = !/lorem ipsum/i.test(combined);
+  const hasNoSlop =
+    !/border-left\s*:\s*[2-9]px\s+solid/i.test(css || bundledHtml) &&
+    !/linear-gradient\([^)]*(#8b5cf6|#a855f7|#ec4899|#6366f1)/i.test(css || bundledHtml);
+  const hasInteractivity = /addEventListener|onclick|requestAnimationFrame/i.test(js || bundledHtml);
+
+  return [
+    { label: "Multi-file structure", ok: hasMultiFile, note: `${Object.keys(files).length} workspace files` },
+    { label: "Valid HTML5 entry", ok: hasDoc, note: hasDoc ? "index.html complete" : "Check closing tags" },
+    { label: "Anti-slop craft", ok: hasNoSlop, note: hasNoSlop ? "Clean palette, no left stripes" : "Banned cliché found" },
+    { label: "Interactive JS", ok: hasInteractivity, note: hasInteractivity ? "Live event handlers wired" : "Static markup" },
+    { label: "Responsive layout", ok: hasViewport, note: hasViewport ? "Viewport meta configured" : "Missing viewport" },
+    { label: "Copy hygiene", ok: hasNoLorem, note: hasNoLorem ? "Real domain copy" : "Placeholder copy detected" },
+  ];
+}
+
+const DESIGN_BRIEF_PROMPT = `You are a senior design engineer planning a clean multi-file web project.
+Pick an intentional aesthetic (editorial warm light, refined dark studio, Swiss minimal — NO purple neon clichés), a real Google Fonts pairing, and a calibrated neutral palette + 1 deliberate accent.
 Respond ONLY with valid JSON (no markdown fences):
 {
-  "title": "short 2-5 word project title",
-  "aesthetic": "concise aesthetic direction",
+  "title": "short 2-4 word project title",
+  "aesthetic": "concise direction",
   "fontHeading": "Google Font name",
   "fontBody": "Google Font name",
   "palette": {
@@ -122,101 +388,64 @@ Respond ONLY with valid JSON (no markdown fences):
     "accent": "#hex",
     "border": "#hex"
   },
-  "sections": ["section 1", "section 2", "section 3", "section 4"]
+  "files": ["index.html", "styles.css", "app.js", "README.md"]
 }`;
 
-const BUILD_HTML_SYSTEM_PROMPT = `You are an elite frontend design engineer building a REAL, production-quality, single-file HTML/CSS/JS website or dashboard.
+const MULTI_FILE_SYSTEM_PROMPT = `You are a Cursor/Antigravity-grade coding agent building a REAL multi-file web project.
 
-NON-NEGOTIABLE DESIGN & CRAFT RULES (ZERO AI SLOP):
-1. TYPOGRAPHY: Load the specified Google Fonts (<link>) in <head>. Use clear size/weight contrast, tight negative tracking on large headings, generous line-height on body text, font-variant-numeric: tabular-nums on all metrics/tables/prices.
-2. COLOR: Strictly use the provided palette CSS custom properties (:root). ONE deliberate accent color only. NEVER use generic purple/blue/pink gradients, neon glow orbs, excessive glassmorphism, or dark-mode-for-no-reason clichés.
-3. LAYOUT & ANTI-SLOP:
-   - NO colored left borders (no border-left accent stripes anywhere).
-   - NO emoji icons — draw crisp inline SVGs (stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round").
-   - NO fake "Trusted by" logo bars, NO Lorem ipsum, NO generic placeholder copy, NO "How it works 1-2-3" circle templates unless truly warranted.
-   - NO copy-paste identical card grids — vary rhythm and hierarchy between hero, primary content, and secondary sections.
-   - Generous whitespace, concentric border radii (outer = inner + padding), crisp 1px hairline borders for structure and subtle shadows only on elevated surfaces.
-   - Responsive CSS from 375px mobile to 1440px desktop (overflow-x: hidden, clean mobile stacking).
-   - Wrap hover effects in @media (hover: hover). Comfortable 40-44px tap targets on buttons/inputs.
-   - Respect @media (prefers-reduced-motion: reduce).
-4. REAL INTERACTIVITY (VANILLA JS):
-   - Every button, tab, filter, search box, sort control, toggle, drawer, or form MUST actually work smoothly in vanilla JS!
-   - If building a dashboard, include real interactive SVG charts (with hover tooltips), working timeframe/category filters, and searchable/sortable tables using realistic domain data.
-   - If building a landing/product site, include smooth navigation, interactive pricing/plan or variant selector, working inquiry/waitlist form with crisp inline confirmation toast (no alert()).
-5. SELF-CONTAINED OUTPUT:
-   - Output ONLY the complete HTML document starting with <!DOCTYPE html> and ending with </html>.
-   - Put all CSS in <style> and all JS in <script>. No markdown code fences, no explanations before or after.`;
+Output ONLY file blocks in this EXACT format (no markdown fences, no commentary outside blocks):
+<<<FILE: index.html>>>
+...complete HTML5 linking styles.css and app.js...
+<<<END>>>
+<<<FILE: styles.css>>>
+...clean CSS with :root variables, Google Fonts, hairline borders, responsive layout...
+<<<END>>>
+<<<FILE: app.js>>>
+...clean working vanilla JS with real interactivity (no alert())...
+<<<END>>>
+<<<FILE: README.md>>>
+...short concise overview of files and features...
+<<<END>>>
 
-function extractHtmlDocument(raw: string): string {
-  const cleaned = raw
-    .replace(/^```(?:html)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-  const docIdx = cleaned.search(/<!doctype\s+html>/i);
-  const startIdx = docIdx !== -1 ? docIdx : cleaned.search(/<html[\s>]/i);
-  if (startIdx === -1) return cleaned;
-  const endIdx = cleaned.toLowerCase().lastIndexOf("</html>");
-  if (endIdx !== -1 && endIdx > startIdx) {
-    return cleaned.slice(startIdx, endIdx + "</html>".length);
-  }
-  return cleaned.slice(startIdx);
-}
-
-function runCraftAudit(html: string): Array<{ label: string; ok: boolean; note: string }> {
-  const lower = html.toLowerCase();
-  const hasDoc = lower.includes("<!doctype html") && lower.includes("<html") && lower.includes("</html>");
-  const hasViewport = lower.includes('name="viewport"');
-  const hasNoLorem = !/lorem ipsum/i.test(html);
-  const hasNoLeftStripe = !/border-left\s*:\s*[2-9]px\s+solid/i.test(html);
-  const hasNoAlert = !/\balert\s*\(/i.test(html);
-  const hasInteractivity = lower.includes("<script") && lower.includes("addeventlistener");
-  const hasSvg = lower.includes("<svg");
-  const hasResponsive = lower.includes("@media");
-  const hasTabular = lower.includes("tabular-nums");
-  const hasFonts = lower.includes("fonts.googleapis.com");
-  const hasNoNeonSlope = !/linear-gradient\([^)]*(#8b5cf6|#a855f7|#ec4899|#6366f1)/i.test(html);
-
-  return [
-    { label: "Valid HTML5 document", ok: hasDoc, note: hasDoc ? `${Math.round(html.length / 1024)} KB single file` : "Missing doctype or closing tag" },
-    { label: "Anti-slop palette check", ok: hasNoNeonSlope && hasNoLeftStripe, note: hasNoNeonSlope && hasNoLeftStripe ? "No purple slop or left border stripes" : "Found banned cliché styling" },
-    { label: "Typography & numerals", ok: hasFonts || hasTabular, note: hasFonts ? "Google Fonts loaded" : "System type fallback" },
-    { label: "Clean SVG icons", ok: hasSvg, note: hasSvg ? "Inline SVG graphics used" : "No inline SVGs found" },
-    { label: "Working interactivity", ok: hasInteractivity && hasNoAlert, note: hasInteractivity ? "Event listeners wired" : "Static markup only" },
-    { label: "Responsive & copy hygiene", ok: hasViewport && hasResponsive && hasNoLorem, note: hasNoLorem ? "Real copy, mobile-ready" : "Contains placeholder copy" },
-  ];
-}
+CRAFT RULES:
+- Use the provided palette & fonts strictly. ONE deliberate accent color only.
+- ZERO purple/blue/pink neon gradients, ZERO colored border-left stripes, ZERO lorem ipsum, ZERO emoji icons (use crisp inline SVGs).
+- Use font-variant-numeric: tabular-nums on numbers/metrics, @media (hover: hover) for hovers, 40-44px tap targets, responsive down to 375px mobile.
+- Every button, tab, filter, chart tooltip, form, or game control must actually work cleanly in app.js.`;
 
 function updateTool(task: CodingTask, id: string, patch: Partial<ToolCallTrace>): void {
   const tool = task.toolCalls.find((t) => t.id === id);
-  if (tool) {
-    Object.assign(tool, patch);
-  }
+  if (tool) Object.assign(tool, patch);
 }
 
-async function runSandboxGeneration(
+async function runWorkspaceBuild(
   task: CodingTask,
   instructionPrompt: string,
-  previousHtml: string | null,
+  prevFiles: Record<string, string>,
   isIteration: boolean
 ): Promise<void> {
   const nextVersion = task.versions.length + 1;
-  const briefId = `tool_brief_v${nextVersion}`;
-  const buildId = `tool_build_v${nextVersion}`;
-  const auditId = `tool_audit_v${nextVersion}`;
+  const planId = `tool_plan_v${nextVersion}`;
+  const writeId = `tool_write_v${nextVersion}`;
+  const diffId = `tool_diff_v${nextVersion}`;
+  const checkId = `tool_check_v${nextVersion}`;
 
   try {
-    // 1. Design Brief (create on v1, reuse/update on iteration)
+    pushLog(task, "cmd", `$ apricity agent ${isIteration ? "edit" : "init"} --version v${nextVersion}`);
+
+    // 1. Plan workspace / Design brief
     let brief = task.designBrief;
     if (!brief || !isIteration) {
       const t0 = Date.now();
       task.toolCalls.push({
-        id: briefId,
-        name: "design_brief",
-        summary: "Planning typography, palette & layout structure",
+        id: planId,
+        name: "plan_workspace",
+        summary: "Planning architecture, palette & file layout",
         status: "running",
         startedAt: t0,
-        args: { prompt: instructionPrompt.slice(0, 140) },
+        args: { prompt: instructionPrompt.slice(0, 120) },
       });
+      pushLog(task, "stdout", "planning file tree & design tokens...");
       saveTasks();
 
       const aiBrief = await callSarvamJson<Partial<DesignBrief>>(DESIGN_BRIEF_PROMPT, instructionPrompt);
@@ -224,7 +453,7 @@ async function runSandboxGeneration(
         title:
           typeof aiBrief?.title === "string" && aiBrief.title.trim()
             ? aiBrief.title.trim()
-            : instructionPrompt.slice(0, 42),
+            : instructionPrompt.slice(0, 36),
         aesthetic:
           typeof aiBrief?.aesthetic === "string" && aiBrief.aesthetic.trim()
             ? aiBrief.aesthetic.trim()
@@ -236,105 +465,145 @@ async function runSandboxGeneration(
         fontBody:
           typeof aiBrief?.fontBody === "string" && aiBrief.fontBody.trim()
             ? aiBrief.fontBody.trim()
-            : "DM Sans",
+            : "Inter",
         palette: {
-          bg: aiBrief?.palette?.bg || "#FAF9F6",
+          bg: aiBrief?.palette?.bg || "#F7F7F4",
           surface: aiBrief?.palette?.surface || "#FFFFFF",
-          text: aiBrief?.palette?.text || "#141413",
+          text: aiBrief?.palette?.text || "#161615",
           muted: aiBrief?.palette?.muted || "#66665F",
           accent: aiBrief?.palette?.accent || "#C2593F",
-          border: aiBrief?.palette?.border || "#E6E4DD",
+          border: aiBrief?.palette?.border || "#E4E4DE",
         },
-        sections:
-          Array.isArray(aiBrief?.sections) && aiBrief.sections.length > 0
-            ? aiBrief.sections.slice(0, 6).map(String)
-            : ["Header", "Hero", "Primary content", "Interactive detail", "Footer"],
+        files:
+          Array.isArray(aiBrief?.files) && aiBrief.files.length > 0
+            ? aiBrief.files.slice(0, 6).map(String)
+            : ["index.html", "styles.css", "app.js", "README.md"],
       };
-
       task.designBrief = brief;
       task.title = brief.title;
-      task.summary = `${brief.aesthetic} · ${brief.fontHeading} + ${brief.fontBody}`;
-      task.steps = brief.sections;
-      updateTool(task, briefId, {
+      task.summary = `${brief.aesthetic} · ${brief.fontHeading}`;
+      task.steps = brief.files;
+      updateTool(task, planId, {
         status: "success",
         durationMs: Date.now() - t0,
-        summary: `${brief.aesthetic} (${brief.fontHeading})`,
-        result: {
-          fonts: `${brief.fontHeading} / ${brief.fontBody}`,
-          accent: brief.palette.accent,
-          sections: brief.sections,
-        },
+        summary: `Planned ${brief.files.length} files (${brief.fontHeading})`,
+        result: { files: brief.files, accent: brief.palette.accent, aesthetic: brief.aesthetic },
       });
+      pushLog(task, "ok", `✓ planned ${brief.files.join(", ")}`);
       saveTasks();
     }
 
-    // 2. Build or Refine real single-file HTML/CSS/JS
-    const buildStart = Date.now();
+    // 2. Write multi-file workspace
+    const tWrite = Date.now();
     task.toolCalls.push({
-      id: buildId,
-      name: isIteration ? "refine_canvas" : "write_sandbox_html",
+      id: writeId,
+      name: isIteration ? "patch_files" : "write_files",
       summary: isIteration
-        ? `Applying refinement for v${nextVersion}`
-        : `Building responsive site (v${nextVersion})`,
+        ? `Editing workspace files for v${nextVersion}`
+        : `Generating index.html, styles.css, app.js, README.md`,
       status: "running",
-      startedAt: buildStart,
-      args: { version: `v${nextVersion}`, prompt: instructionPrompt.slice(0, 140) },
+      startedAt: tWrite,
+      args: { version: `v${nextVersion}`, baseFiles: Object.keys(prevFiles) },
     });
+    pushLog(task, "stdout", `calling sarvam-105b (${isIteration ? "patching" : "writing"} files)...`);
     saveTasks();
 
-    const briefJson = JSON.stringify(brief, null, 2);
-    const userMsg =
-      isIteration && previousHtml
-        ? `Design Brief:\n${briefJson}\n\nExisting HTML:\n${previousHtml}\n\nUser refinement request:\n${instructionPrompt}\n\nUpdate the HTML carefully to fulfill the refinement while preserving clean craft and working JS. Return ONLY the full updated HTML document starting with <!DOCTYPE html>.`
-        : `User Request:\n${instructionPrompt}\n\nDesign Brief (follow strictly):\n${briefJson}\n\nBuild the complete, real, interactive, anti-slop HTML document now. Start immediately with <!DOCTYPE html>.`;
+    const currentSnapshot = isIteration
+      ? Object.entries(prevFiles)
+          .map(([k, v]) => `<<<FILE: ${k}>>>\n${v}<<<END>>>`)
+          .join("\n\n")
+      : "";
 
-    const rawHtml = await callSarvamText(BUILD_HTML_SYSTEM_PROMPT, userMsg, {
-      temperature: isIteration ? 0.3 : 0.45,
+    const userMsg = isIteration
+      ? `Design brief:\n${JSON.stringify(brief, null, 2)}\n\nCurrent workspace files:\n${currentSnapshot}\n\nRequested change:\n${instructionPrompt}\n\nOutput ALL files that changed (and unchanged ones may be omitted or kept identical) using <<<FILE: path>>> ... <<<END>>> format.`
+      : `User request:\n${instructionPrompt}\n\nDesign brief:\n${JSON.stringify(brief, null, 2)}\n\nGenerate the complete multi-file project (index.html, styles.css, app.js, README.md) using <<<FILE: path>>> ... <<<END>>> blocks.`;
+
+    const rawOut = await callSarvamText(MULTI_FILE_SYSTEM_PROMPT, userMsg, {
+      temperature: isIteration ? 0.25 : 0.42,
       maxTokens: 16384,
       reasoningEffort: "none",
     });
-    const html = extractHtmlDocument(rawHtml);
 
-    if (!html || html.length < 250 || !/<html|<body|<style/i.test(html)) {
-      throw new Error("Model returned incomplete HTML. Try a clearer prompt or retry.");
+    const parsedFiles = parseMultiFileOutput(rawOut);
+    if (Object.keys(parsedFiles).length === 0) {
+      throw new Error("Model did not return valid <<<FILE: ...>>> blocks. Try retrying.");
     }
 
-    updateTool(task, buildId, {
+    // Merge changed files over previous workspace (true incremental patching!)
+    const nextFiles: Record<string, string> = { ...prevFiles, ...parsedFiles };
+    updateTool(task, writeId, {
       status: "success",
-      durationMs: Date.now() - buildStart,
-      summary: `Wrote index.html v${nextVersion} (${Math.round(html.length / 1024)} KB)`,
-      result: { bytes: html.length, version: nextVersion },
+      durationMs: Date.now() - tWrite,
+      summary: `Wrote ${Object.keys(parsedFiles).length} file(s)`,
+      result: Object.fromEntries(
+        Object.entries(parsedFiles).map(([k, v]) => [k, `${v.split(/\r?\n/).length} lines`])
+      ),
     });
+    for (const f of Object.keys(parsedFiles)) {
+      pushLog(task, "ok", `✓ ${prevFiles[f] ? "modified" : "created"} ${f} (${parsedFiles[f].split(/\r?\n/).length} lines)`);
+    }
     saveTasks();
 
-    // 3. Anti-slop Craft Audit
-    const auditStart = Date.now();
-    const checks = runCraftAudit(html);
-    const passedCount = checks.filter((c) => c.ok).length;
+    // 3. Real line-by-line diff
+    const tDiff = Date.now();
+    const diffs: FileDiff[] = [];
+    for (const f of Object.keys(parsedFiles)) {
+      const diff = computeLineDiff(f, prevFiles[f], nextFiles[f]);
+      if (diff.added > 0 || diff.removed > 0 || diff.kind === "added") {
+        diffs.push(diff);
+      }
+    }
+    const totalAdd = diffs.reduce((acc, d) => acc + d.added, 0);
+    const totalDel = diffs.reduce((acc, d) => acc + d.removed, 0);
     task.toolCalls.push({
-      id: auditId,
-      name: "audit_craft",
-      summary: `Craft audit passed ${passedCount}/${checks.length} checks`,
+      id: diffId,
+      name: "compute_diff",
+      summary: `${diffs.length} file(s) changed (+${totalAdd} −${totalDel})`,
       status: "success",
-      startedAt: auditStart,
-      durationMs: Math.max(40, Date.now() - auditStart),
+      startedAt: tDiff,
+      durationMs: Math.max(12, Date.now() - tDiff),
+      result: Object.fromEntries(diffs.map((d) => [d.path, `+${d.added} -${d.removed}`])),
+    });
+    pushLog(task, "stdout", `diff: ${diffs.length} file(s) (+${totalAdd} / -${totalDel})`);
+
+    // 4. Bundle & static checks
+    const tCheck = Date.now();
+    const bundledHtml = bundleFilesForPreview(nextFiles);
+    const checks = runWorkspaceChecks(nextFiles, bundledHtml);
+    const passed = checks.filter((c) => c.ok).length;
+    task.toolCalls.push({
+      id: checkId,
+      name: "run_checks",
+      summary: `Static audit ${passed}/${checks.length} passed`,
+      status: passed === checks.length ? "success" : "success",
+      startedAt: tCheck,
+      durationMs: Math.max(18, Date.now() - tCheck),
       result: Object.fromEntries(checks.map((c) => [c.label, `${c.ok ? "PASS" : "WARN"} — ${c.note}`])),
     });
+    pushLog(
+      task,
+      passed === checks.length ? "ok" : "warn",
+      `$ apricity check -> ${passed}/${checks.length} checks passed (${Math.round(bundledHtml.length / 1024)} KB bundle)`
+    );
 
+    task.files = nextFiles;
+    task.targetFiles = Object.keys(nextFiles);
     task.versions.push({
       version: nextVersion,
       prompt: instructionPrompt,
-      html,
+      html: bundledHtml,
+      files: { ...nextFiles },
+      diffs,
       createdAt: new Date().toISOString(),
       auditChecks: checks,
     });
-    task.targetFiles = ["index.html"];
     task.status = "ready";
     task.errorMessage = undefined;
     task.updatedAt = new Date().toISOString();
     saveTasks();
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Sandbox build failed";
+    const message = err instanceof Error ? err.message : "Workspace build failed";
+    pushLog(task, "err", `✗ error: ${message}`);
     for (const t of task.toolCalls) {
       if (t.status === "running") {
         t.status = "error";
@@ -352,7 +621,7 @@ async function runSandboxGeneration(
 export const codingRouter = Router();
 
 codingRouter.get("/health", (_req: Request, res: Response) => {
-  res.json({ ok: true, module: "coding", mode: "web-sandbox", taskCount: tasks.length });
+  res.json({ ok: true, module: "coding", mode: "web-ide-multifile", taskCount: tasks.length });
 });
 
 codingRouter.get("/tasks", (_req: Request, res: Response) => {
@@ -363,32 +632,33 @@ codingRouter.get("/tasks/:id", (req: Request, res: Response) => {
   const id = String(req.params.id);
   const task = tasks.find((t) => t.id === id);
   if (!task) {
-    return res.status(404).json({ error: { message: "Sandbox not found." } });
+    return res.status(404).json({ error: { message: "Workspace not found." } });
   }
   return res.json({ task });
 });
 
 codingRouter.post("/tasks", (req: Request, res: Response) => {
-  const body = (req.body ?? {}) as { prompt?: unknown; workspacePath?: unknown };
+  const body = (req.body ?? {}) as { prompt?: unknown };
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-
   if (!prompt) {
     return res.status(400).json({ error: { message: "Field 'prompt' is required." } });
   }
 
   const now = new Date().toISOString();
   const task: CodingTask = {
-    id: `sbx_${crypto.randomUUID().slice(0, 8)}`,
-    title: prompt.length > 42 ? `${prompt.slice(0, 42)}...` : prompt,
+    id: `ide_${crypto.randomUUID().slice(0, 8)}`,
+    title: prompt.length > 38 ? `${prompt.slice(0, 38)}...` : prompt,
     prompt,
     workspacePath: "",
-    summary: "Planning design brief and building live sandbox...",
-    steps: ["Design brief", "HTML/CSS/JS build", "Anti-slop audit"],
-    targetFiles: ["index.html"],
+    summary: "Initializing multi-file workspace...",
+    steps: ["index.html", "styles.css", "app.js", "README.md"],
+    targetFiles: ["index.html", "styles.css", "app.js", "README.md"],
     status: "running",
     designBrief: null,
+    files: {},
     versions: [],
     toolCalls: [],
+    terminalLogs: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -396,8 +666,7 @@ codingRouter.post("/tasks", (req: Request, res: Response) => {
   tasks.unshift(task);
   saveTasks();
 
-  // Execute asynchronously so frontend polls live ToolCallCard progress immediately!
-  void runSandboxGeneration(task, prompt, null, false);
+  void runWorkspaceBuild(task, prompt, {}, false);
   return res.status(202).json({ task });
 });
 
@@ -405,10 +674,10 @@ codingRouter.post("/tasks/:id/iterate", (req: Request, res: Response) => {
   const id = String(req.params.id);
   const task = tasks.find((t) => t.id === id);
   if (!task) {
-    return res.status(404).json({ error: { message: "Sandbox not found." } });
+    return res.status(404).json({ error: { message: "Workspace not found." } });
   }
   if (task.status === "running") {
-    return res.status(409).json({ error: { message: "A build is already running." } });
+    return res.status(409).json({ error: { message: "Agent is already working on this workspace." } });
   }
   const body = (req.body ?? {}) as { prompt?: unknown };
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
@@ -416,21 +685,48 @@ codingRouter.post("/tasks/:id/iterate", (req: Request, res: Response) => {
     return res.status(400).json({ error: { message: "Field 'prompt' is required." } });
   }
 
-  const latestHtml = task.versions[task.versions.length - 1]?.html ?? null;
   task.status = "running";
   task.errorMessage = undefined;
   task.updatedAt = new Date().toISOString();
   saveTasks();
 
-  void runSandboxGeneration(task, prompt, latestHtml, Boolean(latestHtml));
+  void runWorkspaceBuild(task, prompt, task.files, true);
   return res.status(202).json({ task });
+});
+
+// Allow direct manual edits right inside the IDE editor!
+codingRouter.patch("/tasks/:id/files", (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const task = tasks.find((t) => t.id === id);
+  if (!task) {
+    return res.status(404).json({ error: { message: "Workspace not found." } });
+  }
+  const body = (req.body ?? {}) as { path?: unknown; content?: unknown };
+  const filePath = typeof body.path === "string" ? body.path.trim().replace(/^\/+/, "") : "";
+  const content = typeof body.content === "string" ? body.content : null;
+  if (!filePath || filePath.includes("..") || content === null) {
+    return res.status(400).json({ error: { message: "Valid 'path' and 'content' are required." } });
+  }
+
+  task.files[filePath] = content;
+  const latest = task.versions[task.versions.length - 1];
+  if (latest) {
+    latest.files[filePath] = content;
+    latest.html = bundleFilesForPreview(task.files);
+    latest.auditChecks = runWorkspaceChecks(task.files, latest.html);
+  }
+  task.targetFiles = Object.keys(task.files);
+  task.updatedAt = new Date().toISOString();
+  pushLog(task, "stdout", `saved ${filePath} (manual edit)`);
+  saveTasks();
+  return res.json({ task });
 });
 
 codingRouter.delete("/tasks/:id", (req: Request, res: Response) => {
   const id = String(req.params.id);
   const idx = tasks.findIndex((t) => t.id === id);
   if (idx === -1) {
-    return res.status(404).json({ error: { message: "Sandbox not found." } });
+    return res.status(404).json({ error: { message: "Workspace not found." } });
   }
   tasks.splice(idx, 1);
   saveTasks();
