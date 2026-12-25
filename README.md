@@ -10,17 +10,21 @@ Most AI tools are either one cluttered chatbot or five disconnected apps for cod
 
 ![Apricity Content Studio WIP Demo](./assets/wip-demo.gif)
 
+*2.5× speed preview of the 64s WIP walkthrough (`WIP-1`).*
+
 ---
 
 ## Latest Progress (WIP)
 
-- **Content Studio — end-to-end live:** Local trim / partial YouTube fetch, **Sarvam `saaras:v4`** word-level sync (Hindi Devanagari shaping + pure Roman Hinglish), floating boxless caption templates (**Serif Glow** & **Editorial Kinetic** recommended), auto face-track / podcast split framing, and **Mayura + Bulbul** dubbing.
+- **11 Indian languages supported** in Content Studio translation, captions, and dubbing (**Hindi, Tamil, Telugu, Bengali, Marathi, Kannada, Gujarati, Malayalam, Punjabi, Odia (`od-IN`), Assamese (`as-IN`)**) — plus **English** and **Roman Hinglish** (`mode="translit"`).
+- **Unified `apricity-harness/` workspace live:** Consolidated the coding IDE harness with native **Hono** Content Studio integration (`HTTP 206 Range` streaming, Linux `Noto Sans Devanagari` fallback, safe OpenCV `reframe.py` fallback, server-side `New folder` directory browser for remote/Colab hosts).
+- **Built-in Sarvam 105B (zero key leak):** Pre-wired into the message composer via a server-side OpenAI-compatible SSE proxy (`/api/sarvam/v1/chat/completions`, `reasoning_effort: "none"` default). **Settings → Model Settings** stays clean for optional user-supplied custom providers (**Claude / Anthropic**, **OpenAI**, or any **OpenAI-compatible** endpoint).
+- **UI/UX polish:** Full design-token parity between Content Studio and `@apricity/ui` light/dark themes, refined Apple/Sarvam/Google control sizing (`32–44px`), instant press feedback, contained overlay scrolling, and removal of leftover vendor watermarks/404s.
+- **Content Studio — end-to-end live:** Local trim / partial YouTube fetch, **Sarvam `saaras:v4`** word-level sync, floating boxless caption templates (**Serif Glow** & **Editorial Kinetic** recommended), auto face-track / podcast split framing, and **Mayura + Bulbul** dubbing.
 - **Speed & reliability fixes:**
   - Direct `yt-dlp.exe` binary auto-detection (`scanPythonScriptsForYtDlp()`), eliminating slow Python cold-start false `"yt-dlp missing"` errors.
-  - Fast `libmp3lame` audio chunking (`0.49s`) for `saaras:v4` word-level ASR.
+  - Fast `libmp3lame` audio chunking for `saaras:v4` word-level ASR.
   - Fixed template font-bundling (`project.template.id` passed on captioned renders), raised render timeout (`180s → 420s`), and removed silent raw-clip fallback on burn-in errors (`~11s` render on a 45s clip).
-- **Coding Workspace:** Upgraded to a 4-zone multi-file Web IDE prototype (Explorer, syntax-highlighted editor, LCS diff, live preview iframe, checks, `.zip` export, and undo checkpoint) powered by **`sarvam-105b`** with `reasoning_effort: "none"`.
-- **In Progress:** Consolidating **Work + Coding + Content Studio** onto one unified modular web IDE base (with native Hono backend + Linux `Noto Sans Devanagari` font fallback for Colab / Hugging Face Docker Space deployment).
 
 ---
 
@@ -50,6 +54,19 @@ Most AI tools are either one cluttered chatbot or five disconnected apps for cod
        - **Soft Glow**, **Minimal Clean**, **Warm Podcast**, **Editorial Sage**, **Soft Focus**.
      - **Dubbing pipeline (`dubbingEngine.ts`):** Translates via **Sarvam `mayura:v1`** and attempts official dubbing / voice cloning, falling back cleanly to **Bulbul TTS** (`bulbul:v3` / `bulbul:v4-flash`) replacing original speaker audio 100%.
      - **Async live progress & playback:** `202 Accepted` background jobs with `affectUI` **`NumberTicker`**, **`ShimmerLoader`**, and **`ThinkingLoader`**, persistent sidebar History, `HTTP 206 Range` MP4 streaming, clickable caption seeking, and MP4/SRT downloads.
+
+---
+
+## Supported Languages (11 Scheduled Indian Languages + English & Hinglish)
+
+| Language | Code | Language | Code |
+| --- | --- | --- | --- |
+| **Hindi** | `hi-IN` | **Gujarati** | `gu-IN` |
+| **Tamil** | `ta-IN` | **Malayalam** | `ml-IN` |
+| **Telugu** | `te-IN` | **Punjabi** | `pa-IN` |
+| **Bengali** | `bn-IN` | **Odia** | `od-IN` |
+| **Marathi** | `mr-IN` | **Assamese** | `as-IN` |
+| **Kannada** | `kn-IN` | **English / Hinglish** | `en-IN` / `translit` |
 
 ---
 
