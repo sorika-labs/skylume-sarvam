@@ -41,16 +41,27 @@ function findBinary(bin: string, envVar: string, fallbacks: string[]): string | 
   return null;
 }
 
+let cachedYtDlpMode: "binary" | "python" | null = null;
+let cachedYtDlpCheckedAt = 0;
+
 function detectYtDlp(): "binary" | "python" | null {
+  if (cachedYtDlpMode) return cachedYtDlpMode;
+  if (Date.now() - cachedYtDlpCheckedAt < 10_000 && cachedYtDlpCheckedAt > 0) {
+    return null;
+  }
+  cachedYtDlpCheckedAt = Date.now();
   try {
     const checker = process.platform === "win32" ? "where" : "which";
-    execFileSync(checker, ["yt-dlp"], { stdio: "ignore", timeout: 2000 });
+    execFileSync(checker, ["yt-dlp"], { stdio: "ignore", timeout: 3000 });
+    cachedYtDlpMode = "binary";
     return "binary";
   } catch {
     // fallback to python -m yt_dlp
   }
   try {
-    execFileSync("python", ["-m", "yt_dlp", "--version"], { stdio: "ignore", timeout: 5000 });
+    // Fast check first so cold Python startups on laptops never false-negative
+    execFileSync("python", ["-c", "import yt_dlp"], { stdio: "ignore", timeout: 15000 });
+    cachedYtDlpMode = "python";
     return "python";
   } catch {
     return null;
