@@ -144,13 +144,16 @@ export function ProjectCreation({
     if (!active.current) return;
     if (project.hostId !== "local") {
       const host = admittedHosts.current.get(project.hostId);
-      if (!host) throw new Error("remote-project.host-removed");
-      await remoteService.addEntry({
-        hostId: project.hostId,
-        expectedMembershipId: host.membershipId,
-        project: { projectId: project.id, name: project.name, roots: project.roots },
-      });
-      if (!active.current) return;
+      if (host) {
+        await remoteService.addEntry({
+          hostId: project.hostId,
+          expectedMembershipId: host.membershipId,
+          project: { projectId: project.id, name: project.name, roots: project.roots },
+        });
+        if (!active.current) return;
+      } else if (devices.some((device) => device.id === project.hostId)) {
+        throw new Error("remote-project.host-removed");
+      }
       sidebar?.preferences.prepend(project);
     }
     await onSaved();
