@@ -92,6 +92,9 @@ body,
 :root {
   --shadow-composer-soft: 0 0 #0000;
   --shadow-status-panel: 0 4px 20px rgb(0 0 0 / 8%);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ui-font-size: 14px;
   --color-remote-continuity-panel: #202124;
   --color-remote-continuity-panel-surface: #2c2d30;
@@ -116,7 +119,25 @@ body {
   overscroll-behavior: contain;
 }
 
+@keyframes ui-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ui-panel-enter {
+  animation: ui-panel-enter 180ms var(--ease-out) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ui-panel-enter {
+    animation: none;
+  }
   *,
   *::before,
   *::after {

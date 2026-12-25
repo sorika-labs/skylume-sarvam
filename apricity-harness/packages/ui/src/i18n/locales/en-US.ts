@@ -3978,7 +3978,7 @@ const enUS: Record<string, string> = {
   "settings.interfaceMode.office": "Office mode",
   "settings.interfaceMode.coding": "Coding mode",
   "settings.interfaceMode.description":
-    "Office mode focuses on summaries and results. Coding mode shows commands, output, and code changes.",
+    "Summaries only (Office) or full code output.",
   "chat.toolCall.execute.conciseCompleted": "Ran a command",
   "chat.contextOptimization.started": "Optimizing conversation",
   "chat.contextOptimization.skipped": "No conversation optimization needed",
@@ -4070,13 +4070,13 @@ const enUS: Record<string, string> = {
   "settings.systemTitle": "General",
   "settings.systemDescription": "These preferences affect the current window experience.",
   "settings.locale": "Language",
-  "settings.localeDescription": "Choose the display language used by the application UI.",
+  "settings.localeDescription": "Display language.",
   "settings.terminalProfile": "Inherit system terminal profile",
   "settings.terminalProfileDescription":
-    "When launching the built-in terminal, inherit login shell environment, proxy, Kubernetes variables, and local terminal font when possible.",
+    "Inherit shell environment and font.",
   "settings.terminalFontFamily": "Terminal font",
   "settings.terminalFontFamilyDescription":
-    "Leave blank to auto-detect system terminal settings; set a value to override the Apricity terminal font.",
+    "Override the default terminal font.",
   "settings.terminalFontFamilyPlaceholder": "Leave blank to inherit, e.g. MesloLGS NF, monospace",
   "settings.integratedTerminalShell": "Integrated terminal shell",
   "settings.integratedTerminalShellDescription":
@@ -4168,7 +4168,7 @@ const enUS: Record<string, string> = {
   "settings.memory.viewer.noSelection": "Select a memory file to preview it.",
   "settings.httpProxy": "HTTP Proxy",
   "settings.httpProxyDescription":
-    'Route model, MCP, command-tool, extension, and app renderer egress traffic through this proxy; system environment variables are not read. Leave blank and that traffic connects directly, while the embedded browser follows your system proxy settings. Restart the app to take effect; for extensions you can also run "Reload extensions" from the command center.',
+    "Optional proxy URL for outbound requests.",
   "settings.httpProxyPlaceholder":
     "Blank means the embedded browser follows the system proxy, e.g. http://127.0.0.1:7890",
   "settings.httpProxyNoProxy": "No proxy",

@@ -290,12 +290,12 @@ function SettingsSidebarButton({
         type={buttonProps.type ?? "button"}
         aria-label={label}
         className={cn(
-          "flex h-8 w-full items-center gap-2 rounded-xl px-2.5 text-left transition-colors",
+          "flex h-9 w-full items-center gap-2.5 rounded-[10px] px-3 text-left transition-[background-color,color,transform] duration-100 active:scale-[0.985]",
           "max-lg:mx-auto max-lg:size-10 max-lg:justify-center max-lg:px-0",
-          "compact-web:mx-0 compact-web:h-8 compact-web:w-auto compact-web:shrink-0 compact-web:px-2.5",
+          "compact-web:mx-0 compact-web:h-9 compact-web:w-auto compact-web:shrink-0 compact-web:px-3",
           active
-            ? "bg-surface-hover text-foreground"
-            : "text-remote-foreground-muted hover:bg-surface-hover hover:text-foreground",
+            ? "bg-surface-hover font-medium text-foreground"
+            : "text-remote-foreground-muted hover:bg-surface-hover/80 hover:text-foreground",
           className,
         )}
       >
@@ -1841,7 +1841,7 @@ export function SettingsPage({
                             ) : null}
                           </div>
                         ) : null}
-                        <div className="space-y-8">
+                        <div key={activeSection} className="ui-panel-enter space-y-6">
                           {activeSection === "general" ? (
                             <GeneralSectionContent
                               localePreference={localePreference}
@@ -2130,7 +2130,7 @@ export function SettingsPage({
                               />
                             </ServiceProvider>
                           ) : activeSection === "personalization" ? (
-                            <div className="space-y-8">
+                            <div className="space-y-6">
                               <PersonalizationSection
                                 settingService={localHostServices.settingService}
                                 isDesktop={Boolean(isDesktop)}
