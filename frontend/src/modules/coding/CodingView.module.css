@@ -297,6 +297,10 @@
   grid-template-columns: 210px 1fr 340px;
 }
 
+.workbenchNoExplorer {
+  grid-template-columns: 1fr 340px;
+}
+
 /* Zone 1: Explorer */
 .explorerPane {
   display: flex;
@@ -915,8 +919,146 @@
 }
 
 .agentFooter {
+  position: relative;
   border-top: 1px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-base);
+}
+
+.cpRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-family: var(--ds-font-family-code);
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.cpTag {
+  color: var(--dsw-alias-label-dimmed);
+}
+
+.cpCurrent {
+  color: #22c55e;
+  font-size: 10.5px;
+}
+
+.cpRestoreBtn {
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-family: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .cpRestoreBtn:hover {
+    border-color: var(--dsw-alias-brand-primary);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+/* Slash Command Palette (D:\cli-harn inspired) */
+.slashMenu {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2);
+  border: 1px solid var(--dsw-alias-border-l2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  z-index: 20;
+}
+
+.slashItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .slashItem:hover {
+    background: var(--dsw-alias-button-ghost-active-fill);
+  }
+}
+
+.slashCmd {
+  font-family: var(--ds-font-family-code);
+  font-weight: 600;
+  color: var(--dsw-alias-brand-text);
+}
+
+.slashDesc {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bottom IDE Status Bar (Cursor / VS Code / DSH feel) */
+.statusBar {
+  height: 26px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--dsw-alias-bg-layer-2);
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  font-family: var(--ds-font-family-code);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+  flex-shrink: 0;
+}
+
+.statusLeft,
+.statusRight {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.statusItem {
+  white-space: nowrap;
+}
+
+.statusBtn {
+  border: none;
+  background: transparent;
+  padding: 0 4px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .statusBtn:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
 }
 
 .summaryStrip {

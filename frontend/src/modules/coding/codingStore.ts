@@ -6,6 +6,7 @@ import {
   fetchCodingTasks,
   iterateCodingTask,
   saveCodingFile,
+  undoCodingTask,
   type CodingTask,
 } from './codingApi.js'
 
@@ -24,6 +25,7 @@ interface CodingState {
   submitTask: (prompt: string) => Promise<void>
   iterateTask: (id: string, prompt: string) => Promise<void>
   updateFile: (id: string, path: string, content: string) => Promise<void>
+  undoTask: (id: string, version?: number) => Promise<void>
   removeTask: (id: string) => Promise<void>
 }
 
@@ -109,6 +111,20 @@ export const useCodingStore = create<CodingState>((set, get) => ({
       set({
         savingFile: false,
         error: err instanceof Error ? err.message : 'Failed to save file',
+      })
+    }
+  },
+
+  undoTask: async (id, version) => {
+    set({ error: null })
+    try {
+      const task = await undoCodingTask(id, version)
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === id ? task : t)),
+      }))
+    } catch (err) {
+      set({
+        error: err instanceof Error ? err.message : 'Failed to restore checkpoint',
       })
     }
   },

@@ -132,6 +132,16 @@ export const saveCodingFile = async (
   return data.task
 }
 
+export const undoCodingTask = async (id: string, version?: number): Promise<CodingTask> => {
+  const res = await request(`${BASE}/tasks/${encodeURIComponent(id)}/undo`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(version !== undefined ? { version } : {}),
+  })
+  const data = (await res.json()) as { task: CodingTask }
+  return data.task
+}
+
 export const deleteCodingTask = async (id: string): Promise<void> => {
   await request(`${BASE}/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

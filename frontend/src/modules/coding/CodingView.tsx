@@ -36,6 +36,16 @@ const STARTERS = [
   },
 ]
 
+const SLASH_COMMANDS = [
+  { cmd: '/diff', desc: 'Open line-by-line diff viewer' },
+  { cmd: '/review', desc: 'Review & fix bugs, contrast, polish' },
+  { cmd: '/undo', desc: 'Restore previous checkpoint' },
+  { cmd: '/checks', desc: 'Open static audit checks' },
+  { cmd: '/preview', desc: 'Switch to full live preview' },
+  { cmd: '/export', desc: 'Download multi-file .zip' },
+  { cmd: '/new', desc: 'Start a new workspace' },
+]
+
 function langForFile(filePath: string): { lang: string; dotColor: string } {
   if (filePath.endsWith('.html')) {return { lang: 'markup', dotColor: '#E34C26' }}
   if (filePath.endsWith('.css')) {return { lang: 'css', dotColor: '#264DE4' }}
@@ -64,6 +74,7 @@ export const CodingView = (_props: { siderCollapsed: boolean }) => {
   const submitTask = useCodingStore((state) => state.submitTask)
   const iterateTask = useCodingStore((state) => state.iterateTask)
   const updateFile = useCodingStore((state) => state.updateFile)
+  const undoTask = useCodingStore((state) => state.undoTask)
   const removeTask = useCodingStore((state) => state.removeTask)
   const newTask = useCodingStore((state) => state.newTask)
 
@@ -79,6 +90,8 @@ export const CodingView = (_props: { siderCollapsed: boolean }) => {
   const [draftContent, setDraftContent] = useState('')
   const [bottomTab, setBottomTab] = useState<'terminal' | 'checks'>('terminal')
   const [bottomOpen, setBottomOpen] = useState(true)
+  const [explorerOpen, setExplorerOpen] = useState(true)
+  const [permMode, setPermMode] = useState<'Accept Edits' | 'Ask'>('Accept Edits')
   const [copied, setCopied] = useState(false)
   const [selectedDiffVersion, setSelectedDiffVersion] = useState<number | null>(null)
 
@@ -184,13 +197,61 @@ export const CodingView = (_props: { siderCollapsed: boolean }) => {
     setCenterMode('split')
   }
 
+  const executeSlash = async (cmd: string) => {
+    setAgentInput('')
+    if (!activeTask) {return}
+    switch (cmd) {
+      case '/diff':
+        setCenterMode('diff')
+        break
+      case '/checks':
+        setBottomTab('checks')
+        setBottomOpen(true)
+        break
+      case '/preview':
+        setCenterMode('preview')
+        break
+      case '/export':
+        handleExportZip()
+        break
+      case '/new':
+        newTask()
+        break
+      case '/undo':
+        if (activeTask.versions.length > 1) {
+          await undoTask(activeTask.id)
+        }
+        break
+      case '/review':
+        if (activeTask.status !== 'running' && !creating) {
+          await iterateTask(
+            activeTask.id,
+            'Review the workspace carefully and fix any layout, contrast, responsiveness, or JavaScript bugs while keeping the design calm and minimal.'
+          )
+        }
+        break
+      default:
+        break
+    }
+  }
+
   const handleAgentSend = async (e: FormEvent) => {
     e.preventDefault()
     const clean = agentInput.trim()
-    if (!clean || !activeTask || creating || activeTask.status === 'running') {return}
+    if (!clean || !activeTask) {return}
+    if (SLASH_COMMANDS.some((s) => s.cmd === clean.toLowerCase())) {
+      await executeSlash(clean.toLowerCase())
+      return
+    }
+    if (creating || activeTask.status === 'running') {return}
     await iterateTask(activeTask.id, clean)
     setAgentInput('')
   }
+
+  const showSlashMenu = agentInput.startsWith('/')
+  const filteredSlash = showSlashMenu
+    ? SLASH_COMMANDS.filter((s) => s.cmd.startsWith(agentInput.trim().toLowerCase()))
+    : []
 
   const handleSaveManual = async () => {
     if (!activeTask) {return}
@@ -293,6 +354,13 @@ export const CodingView = (_props: { siderCollapsed: boolean }) => {
         <div className={styles.titleRight}>
           {activeTask ? (
             <>
+              <button
+                type="button"
+                className={styles.topBtn}
+                onClick={() => setExplorerOpen((v) => !v)}
+              >
+                {explorerOpen ? 'Hide files' : 'Files'}
+              </button>
               <button
                 type="button"
                 className={styles.topBtn}
@@ -400,8 +468,9 @@ export const CodingView = (_props: { siderCollapsed: boolean }) => {
           </div>
         </div>
       ) : (
-        <div className={styles.workbench}>
-          {/* ZONE 1: Left File Explorer */}
+        <div className={clsx(styles.workbench, !explorerOpen && styles.workbenchNoExplorer)}>
+          {/* ZONE 1: Left File Explorer (collapsible) */}
+          {explorerOpen ? (
           <aside className={styles.explorerPane}>
             <div className={styles.explorerHeader}>EXPLORER</div>
             <div className={styles.explorerList}>
@@ -462,6 +531,7 @@ export const CodingView = (_props: { siderCollapsed: boolean }) => {
               ))}
             </div>
           </aside>
+          ) : null}
 
           {/* ZONE 2 + 3: Center Editor/Diff/Preview + Bottom Terminal */}
           <section className={styles.centerColumn}>
@@ -827,6 +897,20 @@ export const CodingView = (_props: { siderCollapsed: boolean }) => {
                         ))}
                       </div>
                     ) : null}
+                    <div className={styles.cpRow}>
+                      <span className={styles.cpTag}>cp-{ver.version}</span>
+                      {activeTask.versions.length > 1 && ver.version < (latestVersion?.version ?? 0) ? (
+                        <button
+                          type="button"
+                          className={styles.cpRestoreBtn}
+                          onClick={() => void undoTask(activeTask.id, ver.version)}
+                        >
+                          Restore
+                        </button>
+                      ) : (
+                        <span className={styles.cpCurrent}>head</span>
+                      )}
+                    </div>
                   </div>
                 )
               })}
@@ -876,16 +960,25 @@ export const CodingView = (_props: { siderCollapsed: boolean }) => {
             </div>
 
             <div className={styles.agentFooter}>
-              {latestVersion ? (
-                <div className={styles.summaryStrip}>
-                  <span>{fileList.length} files</span>
-                  <span>{formatBytesCompact(latestVersion.html.length)}</span>
+              {showSlashMenu && filteredSlash.length > 0 ? (
+                <div className={styles.slashMenu} role="listbox" aria-label="Slash commands">
+                  {filteredSlash.map((item) => (
+                    <button
+                      key={item.cmd}
+                      type="button"
+                      className={styles.slashItem}
+                      onClick={() => void executeSlash(item.cmd)}
+                    >
+                      <span className={styles.slashCmd}>{item.cmd}</span>
+                      <span className={styles.slashDesc}>{item.desc}</span>
+                    </button>
+                  ))}
                 </div>
               ) : null}
               <form className={styles.composer} onSubmit={(e) => void handleAgentSend(e)}>
                 <input
                   className={styles.composerInput}
-                  placeholder="Edit files, add feature, fix bug..."
+                  placeholder="Type / for commands or ask to edit..."
                   value={agentInput}
                   disabled={activeTask.status === 'running' || creating}
                   onChange={(e) => setAgentInput(e.target.value)}
@@ -903,6 +996,41 @@ export const CodingView = (_props: { siderCollapsed: boolean }) => {
           </aside>
         </div>
       )}
+
+      {/* VS Code / Cursor / DSH style bottom status bar */}
+      <footer className={styles.statusBar}>
+        <div className={styles.statusLeft}>
+          <span className={styles.statusItem}>sarvam-105b</span>
+          <button
+            type="button"
+            className={styles.statusBtn}
+            onClick={() => setPermMode((m) => (m === 'Accept Edits' ? 'Ask' : 'Accept Edits'))}
+            title="Cycle harness permission mode"
+          >
+            mode: {permMode}
+          </button>
+          {activeTask ? (
+            <span className={styles.statusItem}>{activeTask.id}</span>
+          ) : null}
+        </div>
+        <div className={styles.statusRight}>
+          {activeTask ? (
+            <>
+              <span className={styles.statusItem}>{fileList.length} files</span>
+              {latestVersion ? (
+                <>
+                  <span className={styles.statusItem}>
+                    {latestVersion.auditChecks.filter((c) => c.ok).length}/{latestVersion.auditChecks.length} checks
+                  </span>
+                  <span className={styles.statusItem}>{formatBytesCompact(latestVersion.html.length)}</span>
+                </>
+              ) : null}
+            </>
+          ) : (
+            <span className={styles.statusItem}>ready</span>
+          )}
+        </div>
+      </footer>
     </div>
   )
 }

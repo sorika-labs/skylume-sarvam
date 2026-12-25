@@ -722,6 +722,32 @@ codingRouter.patch("/tasks/:id/files", (req: Request, res: Response) => {
   return res.json({ task });
 });
 
+// Real checkpoint rollback (/undo): restores workspace files to a previous version snapshot
+codingRouter.post("/tasks/:id/undo", (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const task = tasks.find((t) => t.id === id);
+  if (!task) {
+    return res.status(404).json({ error: { message: "Workspace not found." } });
+  }
+  if (task.versions.length <= 1) {
+    return res.status(400).json({ error: { message: "Nothing earlier to restore." } });
+  }
+  const body = (req.body ?? {}) as { version?: unknown };
+  const targetVerNum = typeof body.version === "number" ? body.version : task.versions[task.versions.length - 2].version;
+  const target = task.versions.find((v) => v.version === targetVerNum);
+  if (!target) {
+    return res.status(404).json({ error: { message: "Checkpoint not found." } });
+  }
+
+  task.files = { ...target.files };
+  task.targetFiles = Object.keys(task.files);
+  task.versions = task.versions.filter((v) => v.version <= target.version);
+  task.updatedAt = new Date().toISOString();
+  pushLog(task, "warn", `$ apricity undo -> restored checkpoint v${target.version}`);
+  saveTasks();
+  return res.json({ task });
+});
+
 codingRouter.delete("/tasks/:id", (req: Request, res: Response) => {
   const id = String(req.params.id);
   const idx = tasks.findIndex((t) => t.id === id);
