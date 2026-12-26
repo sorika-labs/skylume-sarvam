@@ -208,8 +208,10 @@ const OutputScreen = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [currentSec, setCurrentSec] = useState(0)
-  const fullMediaUrl = project.mediaUrl ? `${CONTENT_STUDIO_API_ORIGIN}${project.mediaUrl}` : null
-  const fullSrtUrl = project.srtUrl ? `${CONTENT_STUDIO_API_ORIGIN}${project.srtUrl}` : null
+  const resolveAssetUrl = (raw?: string | null) =>
+    raw ? (/^https?:\/\//i.test(raw) ? raw : `${CONTENT_STUDIO_API_ORIGIN}${raw}`) : null
+  const fullMediaUrl = resolveAssetUrl(project.mediaUrl)
+  const fullSrtUrl = resolveAssetUrl(project.srtUrl)
 
   useEffect(() => {
     setCurrentSec(0)
@@ -299,28 +301,30 @@ const OutputScreen = ({
           </div>
         </div>
 
-        <div className={styles.rightStack}>
-          <div className={styles.panel}>
-            <div className={styles.panelHeader}>
-              <span className={styles.sectionTitle}>Captions</span>
-            </div>
-            <div className={styles.cueList}>
-              {project.cues.map((cue) => (
-                <button
-                  key={cue.id}
-                  type="button"
-                  className={clsx(styles.cueRow, activeCue?.id === cue.id && styles.cueRowActive)}
-                  onClick={() => seekTo(cue.startSec)}
-                >
-                  <span className={styles.cueTime}>
-                    {cue.startLabel}–{cue.endLabel}
-                  </span>
-                  <span className={styles.cueText}>{cue.text}</span>
-                </button>
-              ))}
-            </div>
+        <div className={clsx(styles.panel, styles.captionsPanel)}>
+          <div className={styles.panelHeader}>
+            <span className={styles.sectionTitle}>Captions</span>
+            <span className={styles.badgePill}>{project.cues.length} cues</span>
           </div>
+          <div className={styles.cueList}>
+            {project.cues.map((cue) => (
+              <button
+                key={cue.id}
+                type="button"
+                className={clsx(styles.cueRow, activeCue?.id === cue.id && styles.cueRowActive)}
+                onClick={() => seekTo(cue.startSec)}
+              >
+                <span className={styles.cueTime}>
+                  {cue.startLabel}–{cue.endLabel}
+                </span>
+                <span className={styles.cueText}>{cue.text}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
 
+      <div className={styles.rightStack}>
           <div className={styles.panel}>
             <span className={styles.sectionTitle}>Steps</span>
             <div className={styles.stageList}>
@@ -347,7 +351,6 @@ const OutputScreen = ({
             </div>
           </div>
         </div>
-      </div>
     </div>
   )
 }

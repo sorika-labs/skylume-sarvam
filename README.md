@@ -2,7 +2,7 @@
 
 **One calm AI workspace for Work, Code, and Indic Video — powered by Sarvam AI.**
 
-> Solo build for the **Sarvam AI Year-End Hackathon** · **Open Innovation** track (`#SarvamYearEndHackathon`) · Status: **Active Development (WIP)**
+> Solo build for the **Sarvam AI Year-End Hackathon** · **Open Innovation** track (`#SarvamYearEndHackathon`) · **Live Preview:** [skylume-sarvam.vercel.app](https://skylume-sarvam.vercel.app) · **API Health:** [HF Space Backend](https://caelis-1-skylume-1-backend.hf.space/api/sarvam/health)
 
 ![Apricity Content Studio WIP-1 Demo](assets/wip-1-demo.gif)
 
@@ -34,7 +34,7 @@ Switch smoothly between **Work** and **Code** right from the top-center pill on 
 | --- | --- | --- |
 | **Sarvam 105B & Token Factory** | `/api/sarvam/v1/chat/completions` (`sarvam-105b`, `glm5.3-flash`, `glm5.3`, `sarvam-105b-conversations`) | Built-in server-side SSE proxy powering **Work** & **Code** chat, multi-model picker, and configurable `reasoning_effort` (`none / low / medium / high`). |
 | **Dictate (Voice Input)** | `/api/sarvam/stt` → `POST /speech-to-text` (`saaras:v4`, `mode=codemix`) | Browser mic button right in the **Work | Code** composer — speak in English, Hindi, or Hinglish straight into the prompt. |
-| **Document AI** | `/api/sarvam/doc-ai/parse` → `POST /doc-ai/v1/job/parse` | Composer PDF/scan button powered by Sarvam Vision — parses Indic PDFs & images into structured Markdown right into chat. |
+| **Document AI + Vision OCR Fallback** | `/api/sarvam/doc-ai/parse` + automatic chat proxy OCR | Parses Indic PDFs, scans, and chat-uploaded images into Markdown for text-only models (`sarvam-105b`) via Sarvam Document AI. |
 | **Saaras** | `saaras:v4` | Word-level ASR timestamps (`timestamp_granularity="word"`) for frame-locked captions + Roman Hinglish transliteration (`mode="translit"`). |
 | **Mayura / Translate** | `https://api.sarvam.ai/translate` (`mayura:v1`) | Translates scripts & captions across **11 scheduled Indian languages**. |
 | **Dubbing API** | `https://api.sarvam.ai/dubbing/jobs` | Async video dubbing with `voice_cloning: true` preserving original speaker identity. |
@@ -53,9 +53,10 @@ Switch smoothly between **Work** and **Code** right from the top-center pill on 
 
 ```mermaid
 flowchart LR
-  U["Browser / Desktop UI<br/>(packages/web + packages/ui)"] -->|"HTTP + WebSocket<br/>(single port 3030)"| S["Apricity Server (Hono)<br/>packages/server"]
-  S -->|"SSE proxy (key server-side)"| LLM["Sarvam 105B<br/>sarvam-105b"]
-  S -->|"stdio RPC"| CLI["Coding Agent Runtime<br/>apps/apricity-cli"]
+  U["Vercel Web UI<br/>(packages/web + Matter)"] -->|"HTTPS /api/* + wss://"| S["HF Docker Space Backend<br/>(Hono, port 7860)"]
+  S -->|"SSE proxy + OCR fallback"| LLM["Sarvam Token Factory<br/>sarvam-105b / glm5.3"]
+  S -->|"Cloud Projects & Personalization"| SB["Supabase (PostgreSQL + RLS)"]
+  S -->|"Ephemeral media CDN + auto-delete"| IK["ImageKit CDN"]
   S --> CS["Content Studio Pipeline<br/>FFmpeg + OpenCV reframe.py"]
   CS --> ASR["Sarvam Saaras v4<br/>Word-level ASR / Hinglish"]
   CS --> TR["Sarvam Mayura v1<br/>11-language Translate"]
@@ -139,17 +140,19 @@ Open **`http://localhost:3030`**. Fresh Web sessions open directly into **Work**
 
 ---
 
-## Design & Engineering Notes
+## Design & Security Notes
 
-- **Security:** `SARVAM_API_KEY` stays strictly **server-side**; the browser only hits `/api/sarvam/v1/...` with a placeholder marker.
-- **Ergonomics & UI Craft:** Apple/Sarvam/Google-inspired calm hierarchy across Workspace, Settings, and Content Studio — unified `affectUI` shimmer skeletons, zero colored left borders, comfortable `32–44px` hit targets, `overscroll-behavior: contain`, light/dark mode parity, and plain copy (`prefers-reduced-motion` safe).
+- **Security:** `SARVAM_API_KEY`, Supabase secret key, and ImageKit private key stay strictly **server-side** inside encrypted HF Space Secrets. In public web mode (`APRICITY_PUBLIC_WEB_MODE=1`), host filesystem browsing and `POST /api/fs/mkdir` are disabled (`403 Forbidden`); Web users pick/create virtual **Cloud Projects** backed by Supabase (`public.projects`).
+- **Ephemeral Storage:** Finished Content Studio videos & SRTs (plus `/api/media/upload` assets) are uploaded directly to **ImageKit CDN** and temporary server files (`uploads/`, `asr_chunks/`, `dub/`, `.ass`) are deleted immediately after processing.
+- **UI & Typography:** Refined midnight-navy dark theme and cool-porcelain light theme, **Matter** / **Matter Mono** typography, animated **Apricity harness** splash reveal, matched scrollable Content Studio captions panel, fullscreen-safe `object-fit: contain` video player, unified `affectUI` shimmer skeletons, and comfortable `32–44px` hit targets (`prefers-reduced-motion` safe).
 - **Attribution:** Selected MIT components adapted from [`flohoeller/affectui`](https://github.com/flohoeller/affectui) (`ShimmerLoader`, `NumberTicker`, `ThinkingLoader`, `LayerStack`) and MIT [`bot-avatars`](https://www.npmjs.com/package/bot-avatars) (animated Clover brand mark). See `apricity-harness/LICENSE` and `apricity-harness/NOTICE.md`.
 
 ## Current Limitations
 
 - **YouTube rate limits:** Cloud/anonymous IPs can hit YouTube `429` / bot checks during `yt-dlp` fetch. Local MP4 upload works reliably without limits.
 - **Voice cloning / dubbing tier:** Official `/dubbing/jobs` and `/voices/clone` endpoints depend on Sarvam API key access; `dubbingEngine.ts` automatically falls back to `bulbul` TTS when restricted.
-- **Live deployment:** Public single-container HF Docker Space deployment is in progress next.
+- **Sandbox boundary:** Public web mode enforces a strict application-level path jail (`fileService` + `403` on `/api/fs/mkdir`), not full microVM isolation (like Vercel Sandbox / E2B). Untrusted code execution is planned on an isolated microVM runner.
+- **Font license note:** The bundled Matter font weights are marked `Personal Use Only / TRIAL`; swap for a licensed or open-source font prior to commercial release.
 
 ## License
 

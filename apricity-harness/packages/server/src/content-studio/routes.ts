@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { Hono } from "hono";
+import { isImageKitConfigured, uploadFileToImageKit } from "../imagekit.js";
 import { callSarvamJson, loadServerEnvFiles } from "../sarvam.js";
 import { dubVideoWithSarvam, translateTextSarvam } from "./dubbingEngine.js";
 import {
@@ -625,6 +626,63 @@ async function runPipelineJob(
         status: "ready",
         detail: "Interactive template preview ready (no video file was downloaded).",
       });
+    }
+
+    // Stage 6: Persist final assets to ImageKit CDN & immediately purge temp disk files
+    if (isImageKitConfigured()) {
+      const finalVideoFile = fs.existsSync(renderedPath)
+        ? renderedPath
+        : fs.existsSync(clipPath)
+          ? clipPath
+          : null;
+      let videoUploadedToCloud = false;
+      if (finalVideoFile) {
+        addLog(project, "Uploading output video to ImageKit CDN...");
+        const uploadedVideo = await uploadFileToImageKit(
+          finalVideoFile,
+          `${project.id}_${path.basename(finalVideoFile)}`,
+          `/apricity/content-studio/${project.id}`,
+        );
+        if (uploadedVideo) {
+          project.mediaUrl = uploadedVideo.url;
+          videoUploadedToCloud = true;
+          addLog(project, "Video saved on ImageKit CDN.");
+        }
+      }
+      if (fs.existsSync(srtPath)) {
+        const uploadedSrt = await uploadFileToImageKit(
+          srtPath,
+          `${project.id}_captions.srt`,
+          `/apricity/content-studio/${project.id}`,
+        );
+        if (uploadedSrt) {
+          project.srtUrl = uploadedSrt.url;
+        }
+      }
+      if (videoUploadedToCloud) {
+        try {
+          fs.rmSync(workDir, { recursive: true, force: true });
+          addLog(project, "Cleaned up temporary server files.");
+        } catch {
+          // ignore cleanup error
+        }
+      }
+    }
+
+    // Always remove intermediate temp chunks & source uploads right after processing
+    for (const tempSub of ["asr_chunks", "dub", "captions.ass", "_none.ass"]) {
+      try {
+        fs.rmSync(path.join(workDir, tempSub), { recursive: true, force: true });
+      } catch {
+        // ignore
+      }
+    }
+    if (project.uploadedFilename) {
+      try {
+        fs.rmSync(path.join(uploadsDir, path.basename(project.uploadedFilename)), { force: true });
+      } catch {
+        // ignore
+      }
     }
 
     project.progressPct = 100;

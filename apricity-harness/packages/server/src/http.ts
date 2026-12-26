@@ -47,6 +47,7 @@ import {
   type SourceServerWorkspaceIdentityMapper,
 } from "@apricity/services/node";
 import { createHostCapabilityStore } from "./hostCapability.js";
+import { isImageKitConfigured, uploadFileToImageKit } from "./imagekit.js";
 import { resolveMediaTools } from "./content-studio/mediaEngine.js";
 import { mountContentStudioRoutes } from "./content-studio/routes.js";
 import { getSarvamStatus, routeIntent } from "./sarvam.js";
@@ -663,6 +664,39 @@ export function createHttpServer(
     return c.json(clean);
   });
 
+  // Ephemeral media upload to ImageKit CDN (never keeps user images/videos on server disk).
+  app.post("/api/media/upload", async (c) => {
+    if (!isImageKitConfigured()) {
+      return c.json({ error: { message: "ImageKit storage is not configured." } }, 503);
+    }
+    try {
+      const formData = await c.req.formData();
+      const file = formData.get("file");
+      if (!(file instanceof File) || file.size === 0) {
+        return c.json({ error: { message: "No file provided." } }, 400);
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        return c.json({ error: { message: "File exceeds 50 MB limit." } }, 413);
+      }
+      const safeExt = extname(file.name).replace(/[^.a-zA-Z0-9]/g, "") || ".bin";
+      const safeName = `${Date.now()}_${randomUUID().slice(0, 8)}${safeExt}`;
+      const tmpPath = nodePath.join(tmpdir(), `apricity_ik_${safeName}`);
+      try {
+        await writeFile(tmpPath, Buffer.from(await file.arrayBuffer()));
+        const uploaded = await uploadFileToImageKit(tmpPath, safeName, "/apricity/chat-media");
+        if (!uploaded) {
+          return c.json({ error: { message: "Cloud upload failed." } }, 502);
+        }
+        return c.json({ ok: true, ...uploaded }, 201);
+      } finally {
+        await rm(tmpPath, { force: true }).catch(() => {});
+      }
+    } catch (err) {
+      console.warn("[media:upload] error:", err);
+      return c.json({ error: { message: "Upload failed." } }, 500);
+    }
+  });
+
   // Apricity Sarvam Token Factory proxy (key stays strictly server-side)
   const ALLOWED_SARVAM_MODELS = new Set([
     "sarvam-105b",
@@ -718,10 +752,129 @@ export function createHttpServer(
       content: buildPrioritySystemPrompt(profile),
     };
     const incomingMessages = rawBody["messages"] as Array<Record<string, unknown>>;
+    const isTextOnlySarvamModel =
+      resolvedModel === "sarvam-105b" || resolvedModel === "sarvam-105b-conversations";
+
+    // Transparently extract text from uploaded images via Sarvam Document AI for text-only models.
+    const extractImageTextViaDocAi = async (imageUrl: string): Promise<string | null> => {
+      try {
+        let imgBytes: Buffer | null = null;
+        let mime = "image/png";
+        let ext = ".png";
+        if (imageUrl.startsWith("data:")) {
+          const match = /^data:([^;,]+);base64,(.+)$/s.exec(imageUrl);
+          if (!match) return null;
+          mime = match[1]!.toLowerCase();
+          ext = mime.includes("jpeg") || mime.includes("jpg") ? ".jpg" : mime.includes("webp") ? ".webp" : ".png";
+          imgBytes = Buffer.from(match[2]!, "base64");
+        } else if (/^https?:\/\//i.test(imageUrl)) {
+          const fetched = await fetch(imageUrl);
+          if (!fetched.ok) return null;
+          mime = (fetched.headers.get("content-type") ?? "image/png").split(";")[0]!.trim();
+          ext = mime.includes("jpeg") || mime.includes("jpg") ? ".jpg" : mime.includes("webp") ? ".webp" : ".png";
+          imgBytes = Buffer.from(await fetched.arrayBuffer());
+        }
+        if (!imgBytes || imgBytes.length === 0 || imgBytes.length > 12 * 1024 * 1024) return null;
+
+        const form = new FormData();
+        form.append("file", new Blob([new Uint8Array(imgBytes)], { type: mime }), `upload${ext}`);
+        form.append("output_format", "markdown");
+        const submitResp = await fetch("https://api.sarvam.ai/doc-ai/v1/job/parse", {
+          method: "POST",
+          headers: { "api-subscription-key": apiKey },
+          body: form,
+        });
+        if (!submitResp.ok) {
+          console.warn(`[sarvam:vision-ocr] submit ${submitResp.status}`);
+          return null;
+        }
+        const submitJson = (await submitResp.json()) as {
+          job_id?: string;
+          data?: { job_id?: string };
+        };
+        const jobId = submitJson.job_id ?? submitJson.data?.job_id;
+        if (!jobId) return null;
+
+        for (let i = 0; i < 10; i++) {
+          await new Promise((r) => setTimeout(r, 1500));
+          const stResp = await fetch(
+            `https://api.sarvam.ai/doc-ai/v1/job/${encodeURIComponent(jobId)}/status`,
+            { headers: { "api-subscription-key": apiKey } },
+          );
+          if (!stResp.ok) continue;
+          const stJson = (await stResp.json()) as {
+            status?: string;
+            data?: { status?: string };
+          };
+          const jobState = (stJson.status ?? stJson.data?.status ?? "").toLowerCase();
+          if (jobState === "completed" || jobState === "done" || jobState === "success") {
+            const resResp = await fetch(
+              `https://api.sarvam.ai/doc-ai/v1/job/${encodeURIComponent(jobId)}/results`,
+              { headers: { "api-subscription-key": apiKey } },
+            );
+            if (!resResp.ok) return null;
+            const resText = await resResp.text();
+            try {
+              const parsed = JSON.parse(resText) as {
+                markdown?: string;
+                text?: string;
+                content?: string;
+                data?: { markdown?: string; text?: string; pages?: Array<{ markdown?: string; text?: string }> };
+              };
+              const pageText = Array.isArray(parsed.data?.pages)
+                ? parsed.data!.pages.map((p) => p.markdown ?? p.text ?? "").filter(Boolean).join("\n\n")
+                : "";
+              return (
+                parsed.markdown ??
+                parsed.text ??
+                parsed.content ??
+                parsed.data?.markdown ??
+                parsed.data?.text ??
+                pageText
+              ).trim().slice(0, 8000) || null;
+            } catch {
+              return resText.trim().slice(0, 8000) || null;
+            }
+          }
+          if (jobState === "failed" || jobState === "error") return null;
+        }
+        return null;
+      } catch (err) {
+        console.warn("[sarvam:vision-ocr] error:", err);
+        return null;
+      }
+    };
+
+    const normalizedMessages: Array<Record<string, unknown>> = [];
+    for (const msg of incomingMessages) {
+      if (isTextOnlySarvamModel && Array.isArray(msg["content"])) {
+        const textParts: string[] = [];
+        for (const part of msg["content"] as Array<Record<string, unknown>>) {
+          if (part["type"] === "text" && typeof part["text"] === "string") {
+            textParts.push(part["text"]);
+          } else if (part["type"] === "image_url") {
+            const imgObj = part["image_url"] as { url?: unknown } | string | undefined;
+            const url = typeof imgObj === "string" ? imgObj : typeof imgObj?.url === "string" ? imgObj.url : "";
+            if (url) {
+              const extracted = await extractImageTextViaDocAi(url);
+              textParts.push(
+                extracted
+                  ? `\n\n[Attached image — content extracted via Sarvam Document AI]\n${extracted}\n`
+                  : "\n\n[User attached an image. Sarvam 105B is text-only and no readable text could be extracted from it. Suggest switching to a vision model like GLM 5.3 for visual analysis.]\n",
+              );
+            }
+          }
+        }
+        normalizedMessages.push({ ...msg, content: textParts.join("").trim() || " " });
+      } else {
+        normalizedMessages.push(msg);
+      }
+    }
+
     const payload: Record<string, unknown> = {
       ...rawBody,
       model: resolvedModel,
-      messages: [prioritySystemMessage, ...incomingMessages],
+      messages: [prioritySystemMessage, ...normalizedMessages],
       reasoning_effort: validEffort,
       max_tokens:
         typeof rawBody["max_tokens"] === "number" && rawBody["max_tokens"] > 0
