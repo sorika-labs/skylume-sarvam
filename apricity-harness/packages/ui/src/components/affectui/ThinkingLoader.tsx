@@ -227,7 +227,7 @@ const css = /* css */ `
   background: var(--ui-tlc-bg);
   box-shadow: var(--ui-tlc-shadow);
   color: var(--ui-tlc-text);
-  font-family: var(--aui-font, "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  font-family: var(--aui-font, var(--font-sans, "Matter"));
   font-size: var(--ui-tlc-font);
   font-weight: 500;
   line-height: var(--ui-tlc-lh);

@@ -542,12 +542,12 @@ const css = /* css */ `
   --ui-tclc-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --ui-tclc-focus: var(--aui-focus, rgba(0, 96, 226, 0.7));
   --ui-tclc-ease: var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1));
-  --ui-tclc-mono: var(--aui-font-mono, ui-monospace, "SF Mono", Menlo, monospace);
+  --ui-tclc-mono: var(--aui-font-mono, var(--font-mono, "Matter Mono"));
   box-sizing: border-box;
   container-type: inline-size;
   min-width: 0;
   color: var(--ui-tclc-ink);
-  font-family: var(--aui-font, "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  font-family: var(--aui-font, var(--font-sans, "Matter"));
   font-size: 13px;
   line-height: 20px;
   font-weight: 400;

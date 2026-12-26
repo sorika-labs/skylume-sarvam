@@ -39,6 +39,7 @@ apricity-harness/**/.env.local
 apricity-harness/uploads/
 apricity-harness/**/node_modules/
 apricity-harness/**/dist/
+apricity-harness/packages/font/
 !apricity-harness/packages/ui/src/assets/notification-sounds/*.mp3
 
 # Python / OS / IDE

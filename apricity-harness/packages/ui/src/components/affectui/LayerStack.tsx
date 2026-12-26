@@ -195,7 +195,7 @@ const css = /* css */ `
   width: 100%;
   aspect-ratio: 3 / 2;
   container-type: inline-size;
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans, "Matter");
   -webkit-font-smoothing: antialiased;
 }
 .ui-lyr *, .ui-lyr *::before, .ui-lyr *::after { box-sizing: border-box; }

@@ -217,18 +217,77 @@ body {
  * 日文界面例外：汉字先交给下方的 Apricity Han JP / SC 字体，再回到 system-ui，
  * 见下方「Apricity Han」规则与 docs/ui/ja-locale-han-font-pairing.md。
  */
+/* === Matter Global Font (UI & Mono, no Latin fallback; video caption previews stay separate) === */
+@font-face {
+  font-family: "Matter";
+  src: url("./assets/fonts/matter/Matter-TRIAL-Light.otf") format("opentype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Matter";
+  src: url("./assets/fonts/matter/Matter-TRIAL-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Matter";
+  src: url("./assets/fonts/matter/Matter-TRIAL-RegularItalic.otf") format("opentype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Matter";
+  src: url("./assets/fonts/matter/Matter-TRIAL-Medium.otf") format("opentype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Matter";
+  src: url("./assets/fonts/matter/Matter-TRIAL-SemiBold.otf") format("opentype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Matter";
+  src: url("./assets/fonts/matter/Matter-TRIAL-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Matter Mono";
+  src: url("./assets/fonts/matter/MatterMono-TRIAL-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Matter Mono";
+  src: url("./assets/fonts/matter/MatterMono-TRIAL-Medium.otf") format("opentype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Matter Mono";
+  src: url("./assets/fonts/matter/MatterMono-TRIAL-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root:lang(ja) {
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
-    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP",
-    "Noto Sans JP", "Microsoft YaHei UI", "PingFang SC", monospace;
+  --font-mono: "Matter Mono";
 }
 
 :root:lang(ko) {
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
-    "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR",
-    "Microsoft YaHei UI", "PingFang SC", monospace;
+  --font-mono: "Matter Mono";
 }
 
 /*
@@ -273,9 +332,7 @@ body {
 }
 
 :root:lang(ja) {
-  --font-sans:
-    "Apricity Han JP", "Apricity Han SC", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
-    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: "Matter";
   --default-font-family: var(--font-sans);
 }
 
@@ -286,10 +343,17 @@ body {
  * （不分层的规则优先级高于所有 @layer，会把等宽字体也改掉）。
  */
 @layer base {
+  html,
+  body,
+  button,
+  input,
+  textarea,
+  select {
+    font-family: "Matter";
+  }
+
   :root:lang(ja) [lang]:not(:lang(ja)) {
-    --font-sans:
-      ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
-      "Segoe UI Symbol", "Noto Color Emoji";
+    --font-sans: "Matter";
     --default-font-family: var(--font-sans);
     font-family: var(--font-sans);
   }
@@ -298,11 +362,9 @@ body {
 /* === 主题变量 === */
 
 @theme {
-  /* 修复原因：Windows 的 Consolas 不含中文字形，Tailwind 默认栈最终会让中文落到宋体。
-   * 保留各平台西文等宽字体，并在通用 monospace 前显式加入各平台 CJK 无衬线字体。 */
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
-    "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", monospace;
+  --font-sans: "Matter";
+  --default-font-family: "Matter";
+  --font-mono: "Matter Mono";
   /* 设置页直接恢复通用大字号会绕过 UI 字号体系；专用 token 保留默认 24px / 30px，并跟随界面字号缩放。 */
   --text-ui-settings-title: calc(var(--ui-font-size) + 10px);
   --text-ui-settings-title--line-height: calc(4 / 3);
