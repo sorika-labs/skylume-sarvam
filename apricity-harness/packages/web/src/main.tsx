@@ -417,6 +417,10 @@ function toWebRemoteControlFailure(
 }
 
 function resolveDefaultWsOrigin(): string {
+  const backendUrl = (import.meta.env.VITE_BACKEND_URL as string | undefined)?.trim();
+  if (backendUrl) {
+    return backendUrl.replace(/\/+$/, "").replace(/^http/i, "ws");
+  }
   return `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`;
 }
 
