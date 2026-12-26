@@ -1,12 +1,279 @@
 import { useEffect, useState, useRef, useEffectEvent } from "react";
 import type { IServiceAccessor } from "@apricity/services";
 import type { FileEntry } from "@apricity/shared";
-import { FolderIcon, FolderPlus, FolderSymlinkIcon, LoaderCircle } from "lucide-react";
+import {
+  Cloud,
+  FolderIcon,
+  FolderPlus,
+  FolderSymlinkIcon,
+  LoaderCircle,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { cn } from "@/components/lib/utils.js";
+
+function isDesktopRuntime(): boolean {
+  if (typeof document === "undefined") return false;
+  const cls = document.documentElement.classList;
+  return (
+    cls.contains("platform-mac-desktop") ||
+    cls.contains("platform-windows-desktop") ||
+    cls.contains("platform-linux-desktop")
+  );
+}
+
+interface CloudProjectItem {
+  id: string;
+  name: string;
+  slug: string;
+  workspacePath: string;
+  createdAt: string;
+  source: "supabase" | "local";
+}
+
+function CloudProjectsPicker({
+  onSelect,
+  onCancel,
+  embedded = false,
+  selecting,
+  selectLabel,
+}: {
+  onSelect: (path: string) => void;
+  onCancel: () => void;
+  embedded?: boolean;
+  selecting?: boolean;
+  selectLabel?: string;
+}) {
+  const [projects, setProjects] = useState<CloudProjectItem[]>([]);
+  const [storageMode, setStorageMode] = useState<"supabase" | "local" | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [newName, setNewName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadProjects = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const resp = await fetch("/api/cloud-projects", { cache: "no-store" });
+      const data = (await resp.json().catch(() => null)) as {
+        projects?: CloudProjectItem[];
+        storage?: "supabase" | "local";
+        error?: string;
+      } | null;
+      if (!resp.ok || !Array.isArray(data?.projects)) {
+        throw new Error(data?.error || "Could not load projects.");
+      }
+      setProjects(data.projects);
+      setStorageMode(data.storage ?? "supabase");
+      setSelectedId((prev) =>
+        prev && data.projects!.some((p) => p.id === prev) ? prev : (data.projects![0]?.id ?? null),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load projects.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadProjects();
+  }, []);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newName.trim();
+    if (!trimmed || creating) return;
+    setCreating(true);
+    setError("");
+    try {
+      const resp = await fetch("/api/cloud-projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const data = (await resp.json().catch(() => null)) as {
+        project?: CloudProjectItem;
+        error?: string;
+      } | null;
+      if (!resp.ok || !data?.project) {
+        throw new Error(data?.error || "Could not create project.");
+      }
+      setProjects((prev) => [data.project!, ...prev]);
+      setSelectedId(data.project.id);
+      setStorageMode(data.project.source);
+      setNewName("");
+      onSelect(data.project.workspacePath);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create project.");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    try {
+      await fetch(`/api/cloud-projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+      setProjects((prev) => {
+        const next = prev.filter((item) => item.id !== id);
+        if (selectedId === id) {
+          setSelectedId(next[0]?.id ?? null);
+        }
+        return next;
+      });
+    } catch {
+      setError("Could not delete project.");
+    }
+  };
+
+  const selectedProject = projects.find((item) => item.id === selectedId) ?? null;
+
+  const content = (
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-4",
+        embedded && "rounded-lg border border-border bg-surface p-4",
+      )}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 text-ui-lg font-semibold text-foreground">
+            <Cloud className="size-4 text-primary" />
+            <span>Projects</span>
+          </div>
+          <p className="mt-1 text-ui-sm text-foreground-subtle">
+            {storageMode === "supabase"
+              ? "Stored in Supabase. Server files stay private."
+              : "Cloud workspace list. Server files stay private."}
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleCreate} className="flex items-center gap-2">
+        <Input
+          type="text"
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          placeholder="New project name"
+          disabled={creating}
+          autoFocus
+          className="h-10 min-w-0 flex-1 text-ui-base max-md:text-mobile-input-safe"
+        />
+        <Button
+          type="submit"
+          size="lg"
+          disabled={!newName.trim() || creating}
+          className="h-10 shrink-0 gap-1.5 px-4 text-ui-base"
+        >
+          {creating ? (
+            <LoaderCircle className="size-4 animate-spin" />
+          ) : (
+            <FolderPlus className="size-4" />
+          )}
+          <span>Create</span>
+        </Button>
+      </form>
+
+      {error ? <div className="text-ui-sm text-destructive">{error}</div> : null}
+
+      <div className="flex min-h-40 flex-1 flex-col overflow-y-auto rounded-lg border border-border bg-background">
+        {loading ? (
+          <div className="flex flex-1 items-center justify-center p-6 text-ui-sm text-foreground-subtle">
+            <LoaderCircle className="mr-2 size-4 animate-spin" />
+            Loading projects…
+          </div>
+        ) : projects.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+            <FolderIcon className="mb-2 size-6 text-foreground-subtle/60" />
+            <div className="text-ui-base font-medium text-foreground">No projects yet</div>
+            <div className="mt-1 text-ui-sm text-foreground-subtle">
+              Create your first project above.
+            </div>
+          </div>
+        ) : (
+          projects.map((project) => {
+            const isSelected = project.id === selectedId;
+            return (
+              <div
+                key={project.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelectedId(project.id)}
+                onDoubleClick={() => onSelect(project.workspacePath)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedId(project.id);
+                  }
+                }}
+                className={cn(
+                  "group flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors",
+                  isSelected ? "bg-hover text-foreground" : "hover:bg-hover/60",
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <FolderIcon className="size-4 shrink-0 text-foreground-subtle" />
+                  <span className="truncate text-ui-base font-medium">{project.name}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Delete ${project.name}`}
+                  onClick={(e) => void handleDelete(e, project.id)}
+                  className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground-subtle opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      <div className="flex shrink-0 justify-end gap-2">
+        <Button type="button" variant="secondary" size="lg" className="h-10 px-5" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          size="lg"
+          disabled={!selectedProject || selecting}
+          className="h-10 px-5"
+          onClick={() => {
+            if (selectedProject) {
+              onSelect(selectedProject.workspacePath);
+            }
+          }}
+        >
+          {selecting ? <LoaderCircle className="mr-2 size-4 animate-spin" /> : null}
+          <span>{selectLabel ?? "Open project"}</span>
+        </Button>
+      </div>
+    </div>
+  );
+
+  if (embedded) {
+    return <div className="flex min-h-0 flex-1 flex-col">{content}</div>;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/30 backdrop-blur-sm"
+      onClick={(e) => e.target === e.currentTarget && onCancel()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onCancel();
+      }}
+    >
+      <div className="flex h-[min(32rem,calc(100vh-4rem))] w-[min(34rem,calc(100vw-2rem))] flex-col rounded-xl border border-border bg-popover p-5 shadow-xl">
+        {content}
+      </div>
+    </div>
+  );
+}
 
 export function createDirectoryBrowserReadParams(
   path: string,
@@ -46,7 +313,38 @@ export function createDirectoryBrowserRequestGuard(): {
  * 通过 fileService.readdir 浏览远程/本地服务器的目录结构，
  * 适用于 web 端无法调用系统原生文件选择器的场景。
  */
-export function DirectoryBrowser({
+export function DirectoryBrowser(props: {
+  services: {
+    fileService: Pick<IServiceAccessor["fileService"], "readdir">;
+    systemService: { info(): Promise<{ homedir: string }> };
+  };
+  onSelect: (path: string) => void;
+  onCancel: () => void;
+  onPathChange?: (path: string) => void;
+  initialPath?: string;
+  onNavigationStateChange?: (ready: boolean) => void;
+  navigationRevision?: number;
+  embedded?: boolean;
+  showSelectionActions?: boolean;
+  selectLabel?: string;
+  selecting?: boolean;
+  formatError?: (error: unknown) => string;
+}) {
+  if (!isDesktopRuntime()) {
+    return (
+      <CloudProjectsPicker
+        onSelect={props.onSelect}
+        onCancel={props.onCancel}
+        embedded={props.embedded}
+        selecting={props.selecting}
+        selectLabel={props.selectLabel}
+      />
+    );
+  }
+  return <DesktopDirectoryBrowser {...props} />;
+}
+
+function DesktopDirectoryBrowser({
   services,
   onSelect,
   onCancel,

@@ -2,7 +2,7 @@
 import type { Dirent } from "node:fs";
 import { mkdir, open, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { extname, join, relative, sep } from "node:path";
+import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type {
   FileBinaryPreview,
   FileEntry,
@@ -28,7 +28,20 @@ import {
   writeWorkspaceFileSearchIgnore,
 } from "./workspaceFileIgnore.js";
 import { createServiceLogger } from "../logger/serviceLogger.js";
-import { getConversationWorkspaceDir } from "../paths.js";
+import { getAppConfigDir, getConversationWorkspaceDir } from "../paths.js";
+
+function assertPublicWebSandboxPath(targetPath: string): void {
+  if (process.env["APRICITY_PUBLIC_WEB_MODE"]?.trim() !== "1") return;
+  const resolved = resolve(targetPath);
+  const allowedRoots = [resolve(getAppConfigDir(), "chats"), resolve(getConversationWorkspaceDir())];
+  const inside = allowedRoots.some((root) => {
+    const rel = relative(root, resolved);
+    return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  });
+  if (!inside) {
+    throw new Error("Host filesystem access is disabled on the public web server.");
+  }
+}
 const DEFAULT_TEXT_READ_BYTES = 128 * 1024;
 // 文本读取的硬上限，本地与远程 Source Server 共用。必须与 UI 的 FILE_VIEWER_MAX_TEXT_BYTES
 // （packages/ui/src/lib/codeViewer.ts）一致，否则预览拿不到 UI 期望的长度。
@@ -444,6 +457,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
 
   return {
     async readdir(params: { path: string; includeHidden?: boolean }): Promise<FileEntry[]> {
+      assertPublicWebSandboxPath(params.path);
       const entries = await readDirectoryEntries(params.path);
       const visibleEntries = await Promise.all(
         entries
@@ -468,6 +482,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       });
     },
     async stat(params: { path: string }) {
+      assertPublicWebSandboxPath(params.path);
       const fileStat = await stat(params.path);
       // markdown 链接点击时需要区分文件和目录。
       // 之前统一当文件打开，目录会落到 CodeViewer 里读文件失败；这里把判断收口到服务层，
@@ -498,6 +513,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       );
     },
     async resolvePath(params: { path: string }): Promise<string> {
+      assertPublicWebSandboxPath(params.path);
       // 远程 workspace 可能通过符号链接别名输入（/dev vs /home/dev）。
       // 这里统一走 realpath，供上层做稳定身份计算，避免同目录被识别成两个 workspace。
       return realpath(params.path);
@@ -554,6 +570,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       offset?: number;
       length?: number;
     }): Promise<FileTextSlice> {
+      assertPublicWebSandboxPath(params.path);
       const fileStat = await stat(params.path);
       if (!fileStat.isFile()) {
         throw new Error(`Path is not a file: ${params.path}`);
@@ -599,6 +616,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       offset: number;
       length: number;
     }): Promise<Uint8Array> {
+      assertPublicWebSandboxPath(params.path);
       const fileStat = await stat(params.path);
       if (!fileStat.isFile()) {
         throw new Error(`Path is not a file: ${params.path}`);
@@ -622,6 +640,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       }
     },
     async readMediaPreview(params: { path: string; maxBytes?: number }): Promise<FileMediaPreview> {
+      assertPublicWebSandboxPath(params.path);
       const fileStat = await stat(params.path);
       if (!fileStat.isFile()) {
         throw new Error(`Path is not a file: ${params.path}`);
@@ -643,6 +662,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       path: string;
       maxBytes?: number;
     }): Promise<FileBinaryPreview> {
+      assertPublicWebSandboxPath(params.path);
       const fileStat = await stat(params.path);
       if (!fileStat.isFile()) {
         throw new Error(`Path is not a file: ${params.path}`);
@@ -662,6 +682,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       };
     },
     async searchWorkspaceFiles(params: WorkspaceFileSearchParams): Promise<WorkspaceFileEntry[]> {
+      assertPublicWebSandboxPath(params.rootPath);
       const requestedLimit = params.limit ?? WORKSPACE_FILE_SEARCH_DISPLAY_CAP;
       if (!Number.isFinite(requestedLimit) || typeof params.query !== "string") {
         throw new Error("Invalid workspace file search query or limit");
@@ -680,6 +701,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       return searchHostFileCandidates(await index.candidates, params.query, limit);
     },
     async listWorkspaceFilesLength(params: { rootPath: string }): Promise<number> {
+      assertPublicWebSandboxPath(params.rootPath);
       const { packed } = await ensureWorkspaceFileIndex(params.rootPath);
       return packed.length;
     },
@@ -688,6 +710,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       offset: number;
       length: number;
     }): Promise<string> {
+      assertPublicWebSandboxPath(params.rootPath);
       const { packed } = await ensureWorkspaceFileIndex(params.rootPath);
       const offset = Math.max(0, Math.trunc(params.offset));
       if (offset >= packed.length) {
@@ -708,6 +731,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       return transformWorkspaceFileSearchIgnore(params.rootPath, params.transform);
     },
     async readDesignSourceFile(params: { path: string }): Promise<{ content: string }> {
+      assertPublicWebSandboxPath(params.path);
       return { content: await readDesignSource(params.path) };
     },
     async writeDesignSourceFile(params: {
@@ -715,6 +739,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       expectedContent: string;
       content: string;
     }): Promise<{ written: boolean }> {
+      assertPublicWebSandboxPath(params.path);
       // Bugfix（!3450 CR-02）：以前「读、比较、写」是分开的两步，两个 tab 同时提交时都能通过比较，后写的覆盖先写的。
       // 现在按文件串行：后进来的在前一个写完后才比较，内容已变就返回 changed。设计工具之外的写入者（Agent、编辑器）
       // 不经过这里，仍只靠内容比较兜底，窗口限于这一次读写之间。

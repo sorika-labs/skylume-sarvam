@@ -5,6 +5,7 @@ FROM node:24-bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     NODE_ENV=production \
+    APRICITY_PUBLIC_WEB_MODE=1 \
     PORT=7860 \
     HOST=0.0.0.0 \
     APRICITY_SERVER_HOST=0.0.0.0 \

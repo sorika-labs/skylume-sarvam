@@ -51,7 +51,10 @@ import { resolveMediaTools } from "./content-studio/mediaEngine.js";
 import { mountContentStudioRoutes } from "./content-studio/routes.js";
 import { getSarvamStatus, routeIntent } from "./sarvam.js";
 import {
+  createCloudProjectInSupabase,
+  deleteCloudProjectInSupabase,
   fetchPersonalizationFromSupabase,
+  listCloudProjectsFromSupabase,
   upsertPersonalizationToSupabase,
 } from "./supabase.js";
 
@@ -431,8 +434,172 @@ export function createHttpServer(
   app.get("/api/v1/client/configs", (c) =>
     c.json({ code: 0, data: { configs: { clientConfigRefreshIntervalSeconds: 3600 } } }),
   );
-  // Create a new folder directly on the connected server/Colab host from the Choose folder dialog.
+  const isPublicWebMode = process.env["APRICITY_PUBLIC_WEB_MODE"]?.trim() === "1";
+
+  const cloudProjectsRoot = nodePath.join(getAppConfigDir(), "chats");
+  const cloudProjectsFallbackFile = nodePath.join(getAppConfigDir(), "cloud-projects.json");
+
+  interface CloudProjectItem {
+    id: string;
+    name: string;
+    slug: string;
+    workspacePath: string;
+    createdAt: string;
+    source: "supabase" | "local";
+  }
+
+  function slugifyProjectName(name: string): string {
+    const base = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48);
+    return base || "project";
+  }
+
+  function resolveCloudWorkspaceDir(id: string): string {
+    const safeId = id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    if (!safeId) {
+      throw new Error("Invalid project id");
+    }
+    const target = resolve(cloudProjectsRoot, `cloud-${safeId}`);
+    if (!isInsideDirectory(resolve(cloudProjectsRoot), target)) {
+      throw new Error("Invalid project path");
+    }
+    return target;
+  }
+
+  async function readFallbackCloudProjects(): Promise<Array<{ id: string; name: string; slug: string; createdAt: string }>> {
+    try {
+      const raw = await readFile(cloudProjectsFallbackFile, "utf8");
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function writeFallbackCloudProjects(
+    items: Array<{ id: string; name: string; slug: string; createdAt: string }>,
+  ): Promise<void> {
+    await mkdir(getAppConfigDir(), { recursive: true });
+    await writeFile(cloudProjectsFallbackFile, JSON.stringify(items, null, 2), "utf8");
+  }
+
+  // Virtual cloud projects backed by Supabase (server filesystem is never exposed to web users).
+  app.get("/api/cloud-projects", async (c) => {
+    const remoteRows = await listCloudProjectsFromSupabase();
+    if (remoteRows !== null) {
+      const projects: CloudProjectItem[] = [];
+      for (const row of remoteRows) {
+        try {
+          const workspacePath = resolveCloudWorkspaceDir(row.id);
+          await mkdir(workspacePath, { recursive: true });
+          projects.push({
+            id: row.id,
+            name: row.name,
+            slug: row.slug || slugifyProjectName(row.name),
+            workspacePath,
+            createdAt: row.created_at,
+            source: "supabase",
+          });
+        } catch {
+          // skip invalid id
+        }
+      }
+      return c.json({ projects, storage: "supabase" });
+    }
+    const localRows = await readFallbackCloudProjects();
+    const projects: CloudProjectItem[] = [];
+    for (const row of localRows) {
+      try {
+        const workspacePath = resolveCloudWorkspaceDir(row.id);
+        await mkdir(workspacePath, { recursive: true });
+        projects.push({
+          id: row.id,
+          name: row.name,
+          slug: row.slug,
+          workspacePath,
+          createdAt: row.createdAt,
+          source: "local",
+        });
+      } catch {
+        // skip invalid id
+      }
+    }
+    return c.json({ projects, storage: "local" });
+  });
+
+  app.post("/api/cloud-projects", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      name?: unknown;
+      mode?: unknown;
+    } | null;
+    const name = typeof body?.name === "string" ? body.name.trim().slice(0, 80) : "";
+    if (!name || /[\\/]/.test(name)) {
+      return c.json({ error: "Enter a valid project name." }, 400);
+    }
+    const slug = `${slugifyProjectName(name)}-${randomUUID().slice(0, 6)}`;
+    const mode = body?.mode === "coding" ? "coding" : "office";
+
+    const createdRemote = await createCloudProjectInSupabase({ name, slug, mode });
+    if (createdRemote) {
+      const workspacePath = resolveCloudWorkspaceDir(createdRemote.id);
+      await mkdir(workspacePath, { recursive: true });
+      const project: CloudProjectItem = {
+        id: createdRemote.id,
+        name: createdRemote.name,
+        slug: createdRemote.slug || slug,
+        workspacePath,
+        createdAt: createdRemote.created_at,
+        source: "supabase",
+      };
+      return c.json({ project }, 201);
+    }
+
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    const workspacePath = resolveCloudWorkspaceDir(id);
+    await mkdir(workspacePath, { recursive: true });
+    const existing = await readFallbackCloudProjects();
+    existing.unshift({ id, name, slug, createdAt });
+    await writeFallbackCloudProjects(existing);
+    return c.json(
+      {
+        project: {
+          id,
+          name,
+          slug,
+          workspacePath,
+          createdAt,
+          source: "local",
+        } satisfies CloudProjectItem,
+      },
+      201,
+    );
+  });
+
+  app.delete("/api/cloud-projects/:id", async (c) => {
+    const id = c.req.param("id").trim();
+    if (!id) {
+      return c.json({ error: "Missing project id." }, 400);
+    }
+    const deletedRemote = await deleteCloudProjectInSupabase(id);
+    if (!deletedRemote) {
+      const existing = await readFallbackCloudProjects();
+      await writeFallbackCloudProjects(existing.filter((item) => item.id !== id));
+    }
+    return c.json({ ok: true });
+  });
+
+  // Create a new folder — disabled for arbitrary server paths in public web mode.
   app.post("/api/fs/mkdir", async (c) => {
+    if (isPublicWebMode) {
+      return c.json(
+        { error: "Direct server folder creation is disabled. Use Cloud Projects instead." },
+        403,
+      );
+    }
     const body = (await c.req.json().catch(() => null)) as {
       parentPath?: unknown;
       name?: unknown;
