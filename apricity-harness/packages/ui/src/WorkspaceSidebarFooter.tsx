@@ -74,10 +74,29 @@ function getSidebarProfileName(user?: UserInfo | null): string {
   return "Apricity";
 }
 
+function readSupabaseSidebarUser(): { displayName: string; email: string } | null {
+  try {
+    const raw =
+      typeof window !== "undefined" ? window.localStorage.getItem("apricity-supabase-auth") : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { user?: { displayName?: string; email?: string } };
+    const email = parsed?.user?.email?.trim();
+    if (!email) return null;
+    const displayName = parsed?.user?.displayName?.trim() || email.split("@")[0] || "User";
+    return { displayName, email };
+  } catch {
+    return null;
+  }
+}
+
 function getSidebarProfileBadge(
   user: UserInfo | null | undefined,
+  supabaseUser: { displayName: string; email: string } | null,
   formatMessage: ReturnType<typeof useApricityIntl>["intl"]["formatMessage"],
 ): string {
+  if (supabaseUser) {
+    return supabaseUser.displayName;
+  }
   if (user) {
     return getSidebarProfileName(user);
   }
@@ -85,8 +104,15 @@ function getSidebarProfileBadge(
   return formatMessage({ id: "sidebar.profile.notLoggedIn" });
 }
 
-function getAvatarFallbackText(user: UserInfo | null | undefined): string {
-  const source = user?.displayName?.trim() || user?.username?.trim() || "A";
+function getAvatarFallbackText(
+  user: UserInfo | null | undefined,
+  supabaseUser: { displayName: string; email: string } | null,
+): string {
+  const source =
+    supabaseUser?.displayName?.trim() ||
+    user?.displayName?.trim() ||
+    user?.username?.trim() ||
+    "A";
   return source[0]?.toUpperCase() ?? "A";
 }
 
@@ -140,9 +166,37 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
   const zoomOutShortcutLabel = useShortcutCommandLabel("zoomOut");
   const resetZoomShortcutLabel = useShortcutCommandLabel("resetZoom");
   const isRestoringOAuthSession = useApricityStore((state) => state.isRestoringOAuthSession);
-  const profileBadge = getSidebarProfileBadge(user, intl.formatMessage);
-  const avatarFallbackText = getAvatarFallbackText(user);
-  const avatarKey = user?.avatarUrl ?? user?.id ?? "guest";
+  const [supabaseUser, setSupabaseUser] = useState<{ displayName: string; email: string } | null>(
+    () => readSupabaseSidebarUser(),
+  );
+  useEffect(() => {
+    const sync = () => setSupabaseUser(readSupabaseSidebarUser());
+    window.addEventListener("apricity-auth-change", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("apricity-auth-change", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  const profileBadge = getSidebarProfileBadge(user, supabaseUser, intl.formatMessage);
+  const avatarFallbackText = getAvatarFallbackText(user, supabaseUser);
+  const avatarKey = user?.avatarUrl ?? supabaseUser?.email ?? user?.id ?? "guest";
+  const effectiveOnLogin = useCallback(() => {
+    const openAuth = (window as unknown as { __apricityOpenAuth?: () => void }).__apricityOpenAuth;
+    if (openAuth) {
+      openAuth();
+      return;
+    }
+    onLogin?.();
+  }, [onLogin]);
+  const effectiveOnLogout = useCallback(() => {
+    const signOut = (window as unknown as { __apricitySignOut?: () => void }).__apricitySignOut;
+    if (supabaseUser && signOut) {
+      signOut();
+      return;
+    }
+    onLogout?.();
+  }, [onLogout, supabaseUser]);
   const showAuthRestoreLoading = !user && isRestoringOAuthSession;
   const usageSummaryState = useWorkspaceSidebarFooterUsageSummaryState({
     enabled: true,
@@ -444,18 +498,18 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
                 </Badge>
               </DropdownMenuItem>
             ) : null}
-            {onLogin && !user ? (
+            {!user && !supabaseUser ? (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={onLogin} data-testid={TID_LOGIN_MENU_ITEM}>
+                <DropdownMenuItem onSelect={effectiveOnLogin} data-testid={TID_LOGIN_MENU_ITEM}>
                   <LogInIcon className="size-4" />
                   {intl.formatMessage({ id: "app.login" })}
                 </DropdownMenuItem>
               </>
             ) : null}
-            {onLogout ? <DropdownMenuSeparator /> : null}
-            {onLogout ? (
-              <DropdownMenuItem onSelect={onLogout} data-testid={TID_LOGOUT_BUTTON}>
+            {onLogout || supabaseUser ? <DropdownMenuSeparator /> : null}
+            {onLogout || supabaseUser ? (
+              <DropdownMenuItem onSelect={effectiveOnLogout} data-testid={TID_LOGOUT_BUTTON}>
                 <LogOut className="size-4" />
                 {intl.formatMessage({ id: "app.logout" })}
               </DropdownMenuItem>
