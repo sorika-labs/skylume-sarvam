@@ -1,146 +1,154 @@
 # Apricity
 
-> **Status: Work in Progress (Active Development)** — Solo build for the **Sarvam AI Year-End Hackathon** (**Open Innovation** track, `#SarvamYearEndHackathon`).
+**One calm AI workspace for Work, Code, and Indic Video — powered by Sarvam AI.**
 
-Most AI tools are either one cluttered chatbot or five disconnected apps for coding, research, and video. **Apricity** brings them into one calm workspace with **3 isolated modules** powered by **Sarvam AI**.
-
----
-
-## Preview (Work in Progress)
+> Solo build for the **Sarvam AI Year-End Hackathon** · **Open Innovation** track (`#SarvamYearEndHackathon`) · Status: **Active Development (WIP)**
 
 ![Apricity Content Studio WIP-1 Demo](assets/wip-1-demo.gif)
 
-*2.5× speed preview of the 64s WIP walkthrough (`WIP-1`).*
+*2.5× speed walkthrough of Apricity Content Studio generating word-synced Indic captions and video previews.*
 
 ---
 
-## Latest Progress (WIP)
+## Why Apricity?
 
-- **11 Indian languages supported** in Content Studio translation, captions, and dubbing (**Hindi, Tamil, Telugu, Bengali, Marathi, Kannada, Gujarati, Malayalam, Punjabi, Odia (`od-IN`), Assamese (`as-IN`)**) — plus **English** and **Roman Hinglish** (`mode="translit"`).
-- **Unified `apricity-harness/` workspace live:** Consolidated the coding IDE harness with native **Hono** Content Studio integration (`HTTP 206 Range` streaming, Linux `Noto Sans Devanagari` fallback, safe OpenCV `reframe.py` fallback, server-side `New folder` directory browser for remote/Colab hosts).
-- **Built-in Sarvam 105B (zero key leak):** Pre-wired into the message composer via a server-side OpenAI-compatible SSE proxy (`/api/sarvam/v1/chat/completions`, `reasoning_effort: "none"` default). **Settings → Model Settings** stays clean for optional user-supplied custom providers (**Claude / Anthropic**, **OpenAI**, or any **OpenAI-compatible** endpoint).
-- **UI/UX polish:** Full design-token parity between Content Studio and `@apricity/ui` light/dark themes, refined Apple/Sarvam/Google control sizing (`32–44px`), instant press feedback, contained overlay scrolling, and removal of leftover vendor watermarks/404s.
-- **Content Studio — end-to-end live:** Local trim / partial YouTube fetch, **Sarvam `saaras:v4`** word-level sync, floating boxless caption templates (**Serif Glow** & **Editorial Kinetic** recommended), auto face-track / podcast split framing, and **Mayura + Bulbul** dubbing.
-- **Speed & reliability fixes:**
-  - Direct `yt-dlp.exe` binary auto-detection (`scanPythonScriptsForYtDlp()`), eliminating slow Python cold-start false `"yt-dlp missing"` errors.
-  - Fast `libmp3lame` audio chunking for `saaras:v4` word-level ASR.
-  - Fixed template font-bundling (`project.template.id` passed on captioned renders), raised render timeout (`180s → 420s`), and removed silent raw-clip fallback on burn-in errors (`~11s` render on a 45s clip).
+Most AI workflows force people to bounce between five noisy apps — one for chat, one for coding, one for transcription, one for translation, and another for video captions and dubbing.
 
----
+**Apricity** brings all three into a single, calm, keyboard-friendly workspace built natively on **Sarvam AI**:
 
-## Workspaces
+| Mode | Who it's for | What works today |
+| --- | --- | --- |
+| **Work** *(default on Web)* | Research, writing, daily tasks | Zero-setup chat backed by auto-bound `Quick Chats` sandbox, clean results without terminal clutter, powered by **`sarvam-105b`**. |
+| **Code** *(default on Desktop)* | Developers & builders | Full agent harness (`apricity-harness/`) with project folders, file tree, terminal, git diff, reasoning-effort control (`none / low / medium / high`), and optional custom providers (**Anthropic, OpenAI, OpenAI-compatible**). |
+| **Content Studio** | Creators & educators | Upload MP4 or trim a YouTube segment → **`saaras:v4`** word-level sync → CPU OpenCV smart framing (face-track / podcast split) → **8 floating boxless caption templates** → **`mayura:v1`** translation + **Sarvam voice-cloned / Bulbul dubbing** across **11 Indian languages**. |
 
-1. **Work** (`backend/modules/work/`, `frontend/src/modules/work/`)
-   - Streaming conversational workspace powered by **Sarvam 105B**.
-   - Structured intent router (`POST /route`) returning `{ capability, reasoning, suggested_steps }` across `video`, `translation`, `document`, and `unclear`.
-
-2. **Coding** (`backend/modules/coding/`, `frontend/src/modules/coding/`)
-   - Multi-file Web IDE prototype powered by **Sarvam 105B** (`reasoning_effort: "none"`, `max_tokens: 16384`).
-   - Explorer, PrismJS syntax-highlighted editor, real LCS line-by-line diff, live preview/split iframe, checks, `.zip` export, `/` slash commands, and checkpoint undo.
-   - Interactive `LayerStack` workflow overview.
-
-3. **Content Studio** (`backend/modules/content-studio/`, `frontend/src/modules/content-studio/`)
-   - Focused, no-chat video clipping and captioning pipeline designed to run smoothly on CPU laptops:
-     - **Partial YouTube window download** (`yt-dlp --js-runtimes node --download-sections "*start-end" --force-keyframes-at-cuts`, capped at 720p) — never downloads the full video.
-     - **Local video upload & fast trim** (`ffmpeg -preset veryfast -crf 26`).
-     - **AutoClip-style `SmartRangePicker`** with dual handles, presets (`30s / 1m / 2m / 3m / 5m`), chapter quick-select, and editable `MM:SS` clocks.
-     - **Smart framing (CPU OpenCV, zero GPU):** Auto-detects 2-speaker podcast **split view** (top/bottom `720×640`), single-speaker **face track**, or center crop via `reframe.py`.
-     - **YouTube captions first + Sarvam `saaras:v4` word-level sync:** Uses YouTube captions when available in the selected window; falls back automatically to **Sarvam `saaras:v4`** (`timestamp_granularity="word"`) locked directly to the trimmed audio.
-     - **Indic typography & Hinglish:** Auto-bundles `Nirmala UI` with `Spacing=0` and libass `:shaping=complex` for crisp Devanagari matras; supports **Roman Hinglish** via `mode="translit"`.
-     - **8 floating boxless caption templates** (`BorderStyle=1`, zero background boxes):
-       - **Serif Glow** *(Recommended)* — glowing warm yellow `Georgia Italic` hero line over crisp white bold sans with smooth ghost-to-bright word-by-word fade-in.
-       - **Editorial Kinetic** *(Recommended)* — rotates across mixed-font stacks (`Georgia Italic` / `French Script MT` + `Segoe UI` + `Bebas Neue` punch word with stopword filtering), two-tone horizontal lines, italic single-word pops, and all-caps italic sweeps.
-       - **Cinema Stack** — soft progressive white reveal with staggered glowing red/yellow hero words.
-       - **Soft Glow**, **Minimal Clean**, **Warm Podcast**, **Editorial Sage**, **Soft Focus**.
-     - **Dubbing pipeline (`dubbingEngine.ts`):** Translates via **Sarvam `mayura:v1`** and attempts official dubbing / voice cloning, falling back cleanly to **Bulbul TTS** (`bulbul:v3` / `bulbul:v4-flash`) replacing original speaker audio 100%.
-     - **Async live progress & playback:** `202 Accepted` background jobs with `affectUI` **`NumberTicker`**, **`ShimmerLoader`**, and **`ThinkingLoader`**, persistent sidebar History, `HTTP 206 Range` MP4 streaming, clickable caption seeking, and MP4/SRT downloads.
-
----
-
-## Supported Languages (11 Scheduled Indian Languages + English & Hinglish)
-
-| Language | Code | Language | Code |
-| --- | --- | --- | --- |
-| **Hindi** | `hi-IN` | **Gujarati** | `gu-IN` |
-| **Tamil** | `ta-IN` | **Malayalam** | `ml-IN` |
-| **Telugu** | `te-IN` | **Punjabi** | `pa-IN` |
-| **Bengali** | `bn-IN` | **Odia** | `od-IN` |
-| **Marathi** | `mr-IN` | **Assamese** | `as-IN` |
-| **Kannada** | `kn-IN` | **English / Hinglish** | `en-IN` / `translit` |
+Switch smoothly between **Work** and **Code** right from the top-center pill on the Home screen, or jump into **Content Studio** from the left sidebar.
 
 ---
 
 ## Sarvam AI Stack
 
-| Product / Model | Used For |
-| --- | --- |
-| **`sarvam-105b`** | Streaming Work chat, `/route` intent router, Coding task planner, Hinglish line cleanup & caption emphasis picks |
-| **`saaras:v4`** | Word-level timestamped transcription (`timestamp_granularity="word"`) & Hinglish transliteration (`mode="translit"`) |
-| **`mayura:v1`** | Caption & voiceover translation across Indian languages |
-| **`bulbul:v3` / `v4-flash`** | Dubbed voiceover synthesis (with video dubbing / voice-cloning API paths when enabled on the key tier) |
+### Live in This Repo (Verified in Code)
+
+| Sarvam Product / API | Endpoint / Model | Role in Apricity |
+| --- | --- | --- |
+| **Sarvam 105B** | `/api/sarvam/v1/chat/completions` (`sarvam-105b`) | Built-in server-side SSE proxy powering **Work** & **Code** chat, streaming replies, and configurable `reasoning_effort`. |
+| **Saaras** | `saaras:v4` | Word-level ASR timestamps (`timestamp_granularity="word"`) for frame-locked captions + Roman Hinglish transliteration (`mode="translit"`). |
+| **Mayura / Translate** | `https://api.sarvam.ai/translate` (`mayura:v1`) | Translates scripts & captions across **11 scheduled Indian languages**. |
+| **Dubbing API** | `https://api.sarvam.ai/dubbing/jobs` | Async video dubbing with `voice_cloning: true` preserving original speaker identity. |
+| **Instant Voice Cloning** | `POST /voices/create` + `POST /voices/clone` | 12-second reference sample cloning (`language_code` synthesis) when the async dubbing job isn't used. |
+| **Bulbul TTS** | `bulbul:v3` / `bulbul:v4-flash` | Clean voiceover fallback replacing original audio 100% if cloning endpoints are unavailable on a key tier. |
+
+### Planned Roadmap *(Not Yet Built)*
+
+These Sarvam capabilities fit naturally into Apricity's next milestones:
+
+- **Dictate** — push-to-talk multilingual voice input straight into the **Work | Code** composer.
+- **Document AI** — Indic PDF, invoice, and scanned-document parsing directly inside **Work** mode.
+- **Voice Agents** — hands-free spoken task & research sessions inside the workspace.
+- **Cowork** — shared multi-step workspace automations combining **Work**, **Code**, and **Content Studio**.
+- **Token Factory & Sarvam Prism** — future observability, evaluation, and optimization hooks for agent runs.
 
 ---
 
-## UI & Design
+## Architecture
 
-- Calm, utility-first layout inspired by **Sarvam AI**, **Apple**, and **Google** ergonomics: `40–44px` comfortable hit targets, plain copy, zero colored left borders, exception-only status badges, single shimmer skeleton, and `tabular-nums` anti-layout-shift counters.
-- Selective MIT-licensed components adapted from [`flohoeller/affectui`](https://github.com/flohoeller/affectui) (`NumberTicker`, `ShimmerLoader`, `ThinkingLoader`, `LayerStack`) with a React 18 singleton style helper (`ensureStyle.ts`).
-
----
-
-## Project Structure
-
-```text
-backend/
-  server.ts                      # Express API, SSE chat bridge, module mounts
-  router.ts                      # Sarvam 105B intent router & streaming client
-  http-hardening.ts              # CORS allowlist & security headers
-  modules/
-    coding/routes.ts             # Coding task planner API
-    work/routes.ts               # Work routing API
-    content-studio/
-      routes.ts                  # Async job runner, uploads, HTTP 206 Range streaming
-      mediaEngine.ts             # yt-dlp window fetch, ffmpeg, Sarvam STT, ASS renderer
-      dubbingEngine.ts           # Mayura translation & dubbing / Bulbul TTS fallback
-      pipeline.ts                # Time parsing, range specs, word cue grouping
-      reframe.py                 # Lightweight CPU OpenCV face-track & podcast split
-      templates.ts               # 8 floating boxless caption templates
-frontend/
-  src/
-    components/
-      affectui/                  # MIT affectUI components (React 18 safe)
-      sider/                     # Mode switcher, Back to Home, scoped live History
-    modules/
-      coding/                    # Coding planner view + LayerStack
-      work/                      # Work chat wrapper
-      content-studio/            # Studio composer, SmartRangePicker, Waiting & Output views
+```mermaid
+flowchart LR
+  U["Browser / Desktop UI<br/>(packages/web + packages/ui)"] -->|"HTTP + WebSocket<br/>(single port 3030)"| S["Apricity Server (Hono)<br/>packages/server"]
+  S -->|"SSE proxy (key server-side)"| LLM["Sarvam 105B<br/>sarvam-105b"]
+  S -->|"stdio RPC"| CLI["Coding Agent Runtime<br/>apps/apricity-cli"]
+  S --> CS["Content Studio Pipeline<br/>FFmpeg + OpenCV reframe.py"]
+  CS --> ASR["Sarvam Saaras v4<br/>Word-level ASR / Hinglish"]
+  CS --> TR["Sarvam Mayura v1<br/>11-language Translate"]
+  CS --> DUB["Sarvam Dubbing / Voice Clone<br/>+ Bulbul v3 / v4-flash"]
 ```
 
 ---
 
-## Security
+## Supported Languages in Content Studio
 
-- `SARVAM_API_KEY` lives **strictly server-side** in `backend/.env` (gitignored, never exposed to the browser).
-- User uploads, rendered clips, temporary fonts, `.srt`/`.ass` artifacts, and `.env` files are excluded via `.gitignore`.
+**11 Scheduled Indian Languages** + **English** + **Roman Hinglish** (`mode="translit"`):
+
+| Language | Code | Language | Code | Language | Code |
+| --- | --- | --- | --- | --- | --- |
+| Hindi | `hi-IN` | Marathi | `mr-IN` | Malayalam | `ml-IN` |
+| Tamil | `ta-IN` | Kannada | `kn-IN` | Punjabi | `pa-IN` |
+| Telugu | `te-IN` | Gujarati | `gu-IN` | Odia | `od-IN` |
+| Bengali | `bn-IN` | Assamese | `as-IN` | English / Hinglish | `en-IN` / `translit` |
+
+### Caption Templates (8 Boxless Floating Styles)
+
+- **Serif Glow** *(Recommended)* — glowing warm-yellow `Georgia Italic` hero line over crisp bold sans.
+- **Editorial Kinetic** *(Recommended)* — mixed-font typography with stopword-filtered punch words.
+- Plus **Cinema Stack**, **Soft Glow**, **Minimal Clean**, **Warm Podcast**, **Editorial Sage**, and **Soft Focus**.
+- Auto-bundles crisp Indic fonts (`Noto Sans Devanagari` on Linux, `Nirmala UI` on Windows) with libass complex shaping.
 
 ---
 
-## Local Setup
+## Repository Structure
 
-1. **Configure env:** Copy `backend/.env.example` to `backend/.env` and set `SARVAM_API_KEY`.
-   - Optional on Windows if not on `PATH`: set `FFMPEG_PATH` and `FFPROBE_PATH` in `backend/.env`.
-2. **Tools:** Ensure `ffmpeg`/`ffprobe`, `node` (for `yt-dlp --js-runtimes node`), `python` with `opencv-python` (for face-track/split), and an up-to-date `yt-dlp` (`python -m pip install -U yt-dlp`) are available.
-3. **Run backend:** `cd backend && npm install && npm run dev` (port `4001`).
-4. **Run frontend:** `cd frontend && npm install && npm run dev` (port `8090`).
+```text
+apricity-harness/                    # Primary live application (unified web + desktop + server)
+  packages/
+    web/                             # Vite web frontend entry (builds to packages/web/dist)
+    ui/                              # Shared React UI: Work|Code pill, Sidebars, Settings, Content Studio
+    server/
+      src/entry-http.ts              # Single-port HTTP + WS server + auto Quick Chats setup
+      src/http.ts                    # Hono routes & server-side /api/sarvam/v1 proxy
+      src/sarvam.ts                  # Env loader & Sarvam status
+      src/content-studio/            # FFmpeg pipeline, reframe.py, dubbingEngine.ts, 8 ASS templates
+    services/                        # Project, session, task-group, usage-stats, and agent services
+    provider/ & provider-node/       # Model registry & provider config runtime
+    desktop/                         # Preserved Electron desktop shell
+  apps/apricity-cli/                 # Child-process coding agent runtime (stdio protocol)
+
+frontend/ & backend/                 # Legacy v0 prototype (kept temporarily as fallback)
+assets/wip-1-demo.gif                # README walkthrough preview
+```
+
+---
+
+## Quick Start (`apricity-harness`)
+
+**Requirements:** **Node.js 24+**, **pnpm 10+**, `ffmpeg`/`ffprobe`, `python3` with `opencv-python-headless`, `fonts-noto-core` (Linux), and optionally `yt-dlp`.
+
+```bash
+# 1. Install dependencies
+cd apricity-harness
+pnpm install --no-frozen-lockfile
+
+# 2. Configure credential secret + Sarvam API key (never commit keys)
+mkdir -p ~/.apricity/v2
+openssl rand -hex 32 > ~/.apricity/v2/credential-secret
+chmod 600 ~/.apricity/v2/credential-secret
+export SARVAM_API_KEY="YOUR_SARVAM_API_KEY"
+
+# 3. Build agent CLI deps, server, and web UI
+pnpm --filter "@apricity/cli^..." --workspace-concurrency=1 build
+pnpm --filter @apricity/server build
+pnpm --filter @apricity/web build
+
+# 4. Run UI + API + WebSocket + Content Studio on a single port (3030)
+APRICITY_WEB_STATIC_ROOT="$PWD/packages/web/dist" node packages/server/dist/entry-http.js
+```
+
+Open **`http://localhost:3030`**. Fresh Web sessions open directly into **Work** mode with **`Quick Chats`** ready; toggle **Code** at the top center or open **Content Studio** from the sidebar.
+
+---
+
+## Design & Engineering Notes
+
+- **Security:** `SARVAM_API_KEY` stays strictly **server-side**; the browser only hits `/api/sarvam/v1/...` with a placeholder marker.
+- **Ergonomics & UI Craft:** Apple/Sarvam/Google-inspired calm hierarchy across Workspace, Settings, and Content Studio — unified `affectUI` shimmer skeletons, zero colored left borders, comfortable `32–44px` hit targets, `overscroll-behavior: contain`, light/dark mode parity, and plain copy (`prefers-reduced-motion` safe).
+- **Attribution:** Selected MIT components adapted from [`flohoeller/affectui`](https://github.com/flohoeller/affectui) (`ShimmerLoader`, `NumberTicker`, `ThinkingLoader`, `LayerStack`) and MIT [`bot-avatars`](https://www.npmjs.com/package/bot-avatars) (animated Clover brand mark). See `apricity-harness/LICENSE` and `apricity-harness/NOTICE.md`.
 
 ## Current Limitations
 
-- **Anonymous YouTube rate limits:** Heavy repeated requests from one IP can temporarily trigger YouTube `429 Too Many Requests` / bot checks during `yt-dlp` metadata, subtitle, or download calls. Local MP4 upload always works without rate limits.
-- **Voice cloning / official dubbing endpoint:** Availability depends on the Sarvam API key tier; `dubbingEngine.ts` automatically falls back to Bulbul TTS when those endpoints aren't enabled.
-- **Coding harness execution:** Task planning is live; automated repo edits, diffs, and verification hooks are next.
-
----
+- **YouTube rate limits:** Cloud/anonymous IPs can hit YouTube `429` / bot checks during `yt-dlp` fetch. Local MP4 upload works reliably without limits.
+- **Voice cloning / dubbing tier:** Official `/dubbing/jobs` and `/voices/clone` endpoints depend on Sarvam API key access; `dubbingEngine.ts` automatically falls back to `bulbul` TTS when restricted.
+- **Live deployment:** Public single-container HF Docker Space deployment is in progress next.
 
 ## License
 
-**Non-Commercial Only — All Rights Reserved.** Commercial use is **strictly prohibited** without prior explicit written permission from the author. See [LICENSE](./LICENSE).
+See [LICENSE](./LICENSE) for repository terms, and [apricity-harness/LICENSE](./apricity-harness/LICENSE) + [apricity-harness/NOTICE.md](./apricity-harness/NOTICE.md) for Apache-2.0 harness notices.
