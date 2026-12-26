@@ -884,6 +884,16 @@ export function createHttpServer(
         "Content-Type": staticContentType(filePath),
       });
     });
+  } else {
+    app.get("/", (c) =>
+      c.json({
+        ok: true,
+        service: "apricity-backend",
+        version: APRICITY_VERSION,
+        health: "/api/sarvam/health",
+        sarvam: getSarvamStatus(),
+      }),
+    );
   }
 
   const server = serve({ fetch: app.fetch, hostname: options.host, port }, () => {

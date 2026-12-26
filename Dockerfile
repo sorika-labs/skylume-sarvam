@@ -34,17 +34,15 @@ WORKDIR /app/apricity-harness
 # Copy full workspace manifests + sources
 COPY apricity-harness/ ./
 
-# Install dependencies and build CLI runtime deps, server, and web frontend
+# Install backend + CLI dependencies and build (frontend is hosted separately on Vercel to stay well under HF builder RAM)
+ENV NODE_OPTIONS="--max-old-space-size=3072"
 RUN pnpm install --no-frozen-lockfile \
     && pnpm --filter "@apricity/cli^..." --workspace-concurrency=1 build \
-    && pnpm --filter @apricity/server build \
-    && pnpm --filter @apricity/web build
+    && pnpm --filter @apricity/server build
 
 # Prepare writable config & upload directories for HF Space non-root/default user
-RUN mkdir -p /data/.apricity/v2 /app/apricity-harness/uploads \
-    && chmod -R 777 /data /app/apricity-harness/uploads
-
-ENV APRICITY_WEB_STATIC_ROOT=/app/apricity-harness/packages/web/dist
+RUN mkdir -p /home/node/.apricity/v2 /app/apricity-harness/uploads \
+    && chmod -R 777 /home/node /app/apricity-harness/uploads
 
 # Ensure credential-secret exists at container boot (override via HF Secret APRICITY_CREDENTIAL_SECRET_FILE if desired)
 CMD sh -c 'mkdir -p "$HOME/.apricity/v2"; if [ ! -f "$HOME/.apricity/v2/credential-secret" ]; then if [ -n "$APRICITY_CREDENTIAL_SECRET" ]; then printf "%s" "$APRICITY_CREDENTIAL_SECRET" > "$HOME/.apricity/v2/credential-secret"; else node -e "process.stdout.write(require(\"crypto\").randomBytes(32).toString(\"hex\"))" > "$HOME/.apricity/v2/credential-secret"; fi; chmod 600 "$HOME/.apricity/v2/credential-secret"; fi; exec node packages/server/dist/entry-http.js'
