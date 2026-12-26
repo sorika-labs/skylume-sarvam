@@ -32,22 +32,20 @@ Switch smoothly between **Work** and **Code** right from the top-center pill on 
 
 | Sarvam Product / API | Endpoint / Model | Role in Apricity |
 | --- | --- | --- |
-| **Sarvam 105B** | `/api/sarvam/v1/chat/completions` (`sarvam-105b`) | Built-in server-side SSE proxy powering **Work** & **Code** chat, streaming replies, and configurable `reasoning_effort`. |
+| **Sarvam 105B & Token Factory** | `/api/sarvam/v1/chat/completions` (`sarvam-105b`, `glm5.3-flash`, `glm5.3`, `sarvam-105b-conversations`) | Built-in server-side SSE proxy powering **Work** & **Code** chat, multi-model picker, and configurable `reasoning_effort` (`none / low / medium / high`). |
+| **Dictate (Voice Input)** | `/api/sarvam/stt` → `POST /speech-to-text` (`saaras:v4`, `mode=codemix`) | Browser mic button right in the **Work | Code** composer — speak in English, Hindi, or Hinglish straight into the prompt. |
+| **Document AI** | `/api/sarvam/doc-ai/parse` → `POST /doc-ai/v1/job/parse` | Composer PDF/scan button powered by Sarvam Vision — parses Indic PDFs & images into structured Markdown right into chat. |
 | **Saaras** | `saaras:v4` | Word-level ASR timestamps (`timestamp_granularity="word"`) for frame-locked captions + Roman Hinglish transliteration (`mode="translit"`). |
 | **Mayura / Translate** | `https://api.sarvam.ai/translate` (`mayura:v1`) | Translates scripts & captions across **11 scheduled Indian languages**. |
 | **Dubbing API** | `https://api.sarvam.ai/dubbing/jobs` | Async video dubbing with `voice_cloning: true` preserving original speaker identity. |
 | **Instant Voice Cloning** | `POST /voices/create` + `POST /voices/clone` | 12-second reference sample cloning (`language_code` synthesis) when the async dubbing job isn't used. |
 | **Bulbul TTS** | `bulbul:v3` / `bulbul:v4-flash` | Clean voiceover fallback replacing original audio 100% if cloning endpoints are unavailable on a key tier. |
+| **Content Studio & Work (Cowork)** | `packages/server/src/content-studio/` & `Work` mode | End-to-end Indic video pipeline + zero-setup `Quick Chats` workspace with scheduled automations and subagents (in `Code` mode). |
 
 ### Planned Roadmap *(Not Yet Built)*
 
-These Sarvam capabilities fit naturally into Apricity's next milestones:
-
-- **Dictate** — push-to-talk multilingual voice input straight into the **Work | Code** composer.
-- **Document AI** — Indic PDF, invoice, and scanned-document parsing directly inside **Work** mode.
-- **Voice Agents** — hands-free spoken task & research sessions inside the workspace.
-- **Cowork** — shared multi-step workspace automations combining **Work**, **Code**, and **Content Studio**.
-- **Token Factory & Sarvam Prism** — future observability, evaluation, and optimization hooks for agent runs.
+- **Voice Agents** — real-time hands-free spoken task & research loop inside the workspace.
+- **Sarvam Prism** — future observability & evaluation hooks for agent runs.
 
 ---
 

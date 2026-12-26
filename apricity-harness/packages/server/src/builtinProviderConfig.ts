@@ -64,7 +64,10 @@ const CUSTOM_PROVIDER_TEMPLATES = [
  * - Clean custom provider templates (Claude, OpenAI, Custom OpenAI-compatible) for user keys
  */
 export function buildBuiltinProviderConfigJson(params: BuiltinProviderConfigParams): string {
-  const modelId = params.sarvamModel.trim() || "sarvam-105b";
+  const defaultModelId = params.sarvamModel.trim() || "sarvam-105b";
+  const tokenFactoryModelIds = Array.from(
+    new Set([defaultModelId, "glm5.3-flash", "glm5.3"]),
+  );
   const providerRules = params.sarvamConfigured
     ? [
         {
@@ -84,50 +87,48 @@ export function buildBuiltinProviderConfigJson(params: BuiltinProviderConfigPara
               type: "openai-chat-completions",
               baseUrl: `http://127.0.0.1:${params.port}/api/sarvam/v1`,
             },
-            builtinModelIds: [modelId],
+            builtinModelIds: tokenFactoryModelIds,
           },
         },
       ]
     : [];
 
   const builtinProviderModelRules = params.sarvamConfigured
-    ? [
-        {
-          providerId: "sarvam-builtin",
-          modelId,
-          config: {
-            enabled: true,
-            properties: {
-              requiresMfjsToolSchema: false,
-              contextWindow: 65536,
-              inputFormat: {
-                supportsText: true,
-                supportsImage: false,
-                supportsVideo: false,
-                supportsAudio: false,
-                supportsPdf: false,
-              },
-              outputFormat: {
-                supportsText: true,
-              },
-              supportsToolCall: true,
-              supportsJsonSchemaOutput: true,
-              supportsNativeWebSearch: false,
-              supportsMidConversationSystem: true,
+    ? tokenFactoryModelIds.map((modelId) => ({
+        providerId: "sarvam-builtin",
+        modelId,
+        config: {
+          enabled: true,
+          properties: {
+            requiresMfjsToolSchema: false,
+            contextWindow: 131072,
+            inputFormat: {
+              supportsText: true,
+              supportsImage: false,
+              supportsVideo: false,
+              supportsAudio: false,
+              supportsPdf: false,
             },
-            optionSpecs: {
-              reasoningLevel: {
-                values: ["none", "low", "medium", "high"],
-                map: '{ "reasoning_effort": reasoningLevel }',
-              },
-              maxOutputTokens: {
-                max: 16384,
-                map: '{ "max_tokens": maxOutputTokens }',
-              },
+            outputFormat: {
+              supportsText: true,
+            },
+            supportsToolCall: true,
+            supportsJsonSchemaOutput: true,
+            supportsNativeWebSearch: false,
+            supportsMidConversationSystem: true,
+          },
+          optionSpecs: {
+            reasoningLevel: {
+              values: ["none", "low", "medium", "high"],
+              map: '{ "reasoning_effort": reasoningLevel }',
+            },
+            maxOutputTokens: {
+              max: 16384,
+              map: '{ "max_tokens": maxOutputTokens }',
             },
           },
         },
-      ]
+      }))
     : [];
 
   return JSON.stringify({

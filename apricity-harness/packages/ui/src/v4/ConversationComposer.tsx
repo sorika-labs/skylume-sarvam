@@ -108,6 +108,10 @@ import {
   useVoiceInputShortcut,
   VoiceInputButton,
 } from "@/voice-input/index.js";
+import {
+  SarvamDictateButton,
+  SarvamDocumentAiButton,
+} from "@/v4/composer/SarvamComposerTools.js";
 import { ImagePreviewDialog } from "@/components/ai-elements/image-preview-dialog.js";
 import {
   ChatMediaAttachmentPreviewDialog,
@@ -2825,6 +2829,16 @@ function ConversationComposerImpl({
             />
           </span>
         ) : null}
+        {!isWebRemoteControl && remoteAvailable ? (
+          <SarvamDocumentAiButton
+            disabled={disabled || blockingRequestId !== null}
+            onParsed={(text, filename) => {
+              const snippet = `\n\n[Document: ${filename}]\n${text.slice(0, 6000)}\n`;
+              inputApiRef.current?.appendText(snippet);
+              inputApiRef.current?.focus();
+            }}
+          />
+        ) : null}
         {voiceInput.available && remoteAvailable ? (
           <VoiceInputButton
             state={voiceInput.state}
@@ -2833,6 +2847,15 @@ function ConversationComposerImpl({
             permissionGuide={voiceInput.permissionGuide}
             shortcut={voiceInputShortcut}
             disabled={voiceInputBlocked}
+          />
+        ) : !isWebRemoteControl && remoteAvailable ? (
+          <SarvamDictateButton
+            disabled={voiceInputBlocked}
+            onTranscript={(text) => {
+              const current = inputApiRef.current?.getText() ?? "";
+              inputApiRef.current?.appendText(current.trim() ? ` ${text}` : text);
+              inputApiRef.current?.focus();
+            }}
           />
         ) : null}
         {showStopControl ? (

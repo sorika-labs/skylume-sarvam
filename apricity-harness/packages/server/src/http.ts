@@ -400,19 +400,26 @@ export function createHttpServer(
     }
   });
 
-  // Apricity Sarvam 105B health + intent router + OpenAI-compatible proxy (key stays strictly server-side)
+  // Apricity Sarvam Token Factory proxy (key stays strictly server-side)
+  const ALLOWED_SARVAM_MODELS = new Set([
+    "sarvam-105b",
+    "sarvam-105b-conversations",
+    "glm5.3",
+    "glm5.3-flash",
+  ]);
   app.get("/api/sarvam/health", (c) => c.json({ ok: true, ...getSarvamStatus() }));
   app.get("/api/sarvam/v1/models", (c) => {
     const status = getSarvamStatus();
+    const ids = Array.from(
+      new Set([status.model, "glm5.3-flash", "glm5.3", "sarvam-105b-conversations"]),
+    );
     return c.json({
       object: "list",
-      data: [
-        {
-          id: status.model,
-          object: "model",
-          owned_by: "sarvam-ai",
-        },
-      ],
+      data: ids.map((id) => ({
+        id,
+        object: "model",
+        owned_by: "sarvam-ai",
+      })),
     });
   });
   app.post("/api/sarvam/v1/chat/completions", async (c) => {
@@ -428,6 +435,12 @@ export function createHttpServer(
     if (!rawBody || !Array.isArray(rawBody["messages"])) {
       return c.json({ error: { message: "Invalid chat completions payload.", type: "invalid_request" } }, 400);
     }
+    const requestedModel =
+      typeof rawBody["model"] === "string" ? rawBody["model"].trim() : "";
+    const resolvedModel =
+      requestedModel && (ALLOWED_SARVAM_MODELS.has(requestedModel) || requestedModel === status.model)
+        ? requestedModel
+        : status.model;
     const requestedEffort = rawBody["reasoning_effort"];
     const validEffort =
       requestedEffort === "none" ||
@@ -438,7 +451,7 @@ export function createHttpServer(
         : "none";
     const payload: Record<string, unknown> = {
       ...rawBody,
-      model: status.model,
+      model: resolvedModel,
       reasoning_effort: validEffort,
       max_tokens:
         typeof rawBody["max_tokens"] === "number" && rawBody["max_tokens"] > 0
@@ -464,6 +477,158 @@ export function createHttpServer(
           : {}),
       },
     });
+  });
+
+  // Sarvam Dictate (Speech-to-Text via saaras:v4)
+  app.post("/api/sarvam/stt", async (c) => {
+    const apiKey = process.env["SARVAM_API_KEY"]?.trim();
+    if (!apiKey) {
+      return c.json({ error: { message: "SARVAM_API_KEY is not configured on the server." } }, 503);
+    }
+    try {
+      const formData = await c.req.formData();
+      const file = formData.get("file");
+      if (!(file instanceof File) || file.size === 0) {
+        return c.json({ error: { message: "Audio file is required." } }, 400);
+      }
+      const modeRaw = formData.get("mode");
+      const mode =
+        typeof modeRaw === "string" &&
+        ["transcribe", "translate", "verbatim", "translit", "codemix"].includes(modeRaw)
+          ? modeRaw
+          : "codemix";
+      const upstreamForm = new FormData();
+      upstreamForm.append("file", file, file.name || "dictation.webm");
+      upstreamForm.append("model", "saaras:v4");
+      upstreamForm.append("mode", mode);
+      const upstream = await fetch("https://api.sarvam.ai/speech-to-text", {
+        method: "POST",
+        headers: { "api-subscription-key": apiKey },
+        body: upstreamForm,
+      });
+      const text = await upstream.text();
+      if (!upstream.ok) {
+        console.warn(`[sarvam:stt] upstream ${upstream.status}: ${text.slice(0, 200)}`);
+        return c.json({ error: { message: "Speech transcription failed. Please try again." } }, 502);
+      }
+      const data = JSON.parse(text) as { transcript?: string; language_code?: string };
+      return c.json({
+        transcript: (data.transcript ?? "").trim(),
+        language_code: data.language_code ?? null,
+      });
+    } catch (err) {
+      console.warn("[sarvam:stt] error:", err);
+      return c.json({ error: { message: "Speech transcription failed." } }, 500);
+    }
+  });
+
+  // Sarvam Document AI (async parse job for PDFs, scans, and images across 22 Indian languages + English)
+  app.post("/api/sarvam/doc-ai/parse", async (c) => {
+    const apiKey = process.env["SARVAM_API_KEY"]?.trim();
+    if (!apiKey) {
+      return c.json({ error: { message: "SARVAM_API_KEY is not configured on the server." } }, 503);
+    }
+    try {
+      const formData = await c.req.formData();
+      const file = formData.get("file");
+      if (!(file instanceof File) || file.size === 0) {
+        return c.json({ error: { message: "Document file is required." } }, 400);
+      }
+      const upstreamForm = new FormData();
+      upstreamForm.append("file", file, file.name || "document.pdf");
+      upstreamForm.append("output_format", "markdown");
+
+      const submitResp = await fetch("https://api.sarvam.ai/doc-ai/v1/job/parse", {
+        method: "POST",
+        headers: { "api-subscription-key": apiKey },
+        body: upstreamForm,
+      });
+      const submitText = await submitResp.text();
+      if (!submitResp.ok) {
+        console.warn(`[sarvam:doc-ai] submit ${submitResp.status}: ${submitText.slice(0, 240)}`);
+        return c.json(
+          { error: { message: `Document AI unavailable (${submitResp.status}).` } },
+          502,
+        );
+      }
+      const submitJson = JSON.parse(submitText) as {
+        job_id?: string;
+        data?: { job_id?: string };
+      };
+      const jobId = submitJson.job_id ?? submitJson.data?.job_id;
+      if (!jobId) {
+        return c.json({ error: { message: "Document AI did not return a job ID." } }, 502);
+      }
+
+      // Poll up to ~60s for short PDFs/images
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const statusResp = await fetch(
+          `https://api.sarvam.ai/doc-ai/v1/job/${encodeURIComponent(jobId)}/status`,
+          { headers: { "api-subscription-key": apiKey } },
+        );
+        if (!statusResp.ok) continue;
+        const statusJson = (await statusResp.json()) as {
+          status?: string;
+          job_state?: string;
+          data?: { status?: string; job_state?: string };
+        };
+        const state = String(
+          statusJson.status ??
+            statusJson.job_state ??
+            statusJson.data?.status ??
+            statusJson.data?.job_state ??
+            "",
+        ).toLowerCase();
+        if (state.includes("fail") || state.includes("error")) {
+          return c.json({ error: { message: "Document parsing failed." } }, 502);
+        }
+        if (
+          state.includes("complete") ||
+          state.includes("done") ||
+          state.includes("succeed")
+        ) {
+          const resResp = await fetch(
+            `https://api.sarvam.ai/doc-ai/v1/job/${encodeURIComponent(jobId)}/results`,
+            { headers: { "api-subscription-key": apiKey } },
+          );
+          if (!resResp.ok) {
+            return c.json({ error: { message: "Could not fetch parsed document." } }, 502);
+          }
+          const resJson = (await resResp.json()) as Record<string, unknown>;
+          const extractText = (node: unknown): string => {
+            if (typeof node === "string") return node;
+            if (!node || typeof node !== "object") return "";
+            const rec = node as Record<string, unknown>;
+            for (const key of ["markdown", "text", "content"]) {
+              if (typeof rec[key] === "string" && (rec[key] as string).trim()) {
+                return rec[key] as string;
+              }
+            }
+            if (Array.isArray(rec["pages"])) {
+              return rec["pages"]
+                .map((p) => extractText(p))
+                .filter(Boolean)
+                .join("\n\n");
+            }
+            if (rec["data"]) return extractText(rec["data"]);
+            if (rec["result"]) return extractText(rec["result"]);
+            return "";
+          };
+          const parsedText = extractText(resJson).trim();
+          return c.json({
+            ok: true,
+            jobId,
+            filename: file.name,
+            text: parsedText || JSON.stringify(resJson).slice(0, 4000),
+          });
+        }
+      }
+      return c.json({ error: { message: "Document AI timed out. Try a smaller file." } }, 504);
+    } catch (err) {
+      console.warn("[sarvam:doc-ai] error:", err);
+      return c.json({ error: { message: "Document parsing failed." } }, 500);
+    }
   });
   app.post("/api/route", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { text?: unknown; input?: unknown };
