@@ -718,6 +718,7 @@ export function SettingsPage({
     );
   }, [selectedUsageCodingPlanSource, usageActiveTab, usageCodingPlanSources]);
   const setNewUserOnboardingOpen = useApricityStore((state) => state.setNewUserOnboardingOpen);
+  const isWorkMode = useApricityStore((state) => state.interfaceMode === "office");
   // 「通用」页「打开引导」打开职业引导；迁移向导只从数据同步页「迁移」进入。
   const openOccupationOnboarding = () => setNewUserOnboardingOpen(true);
   const requestMigrationDialog = useApricityStore((state) => state.requestOnboardingDialog);
@@ -741,10 +742,13 @@ export function SettingsPage({
     if (setting) setSearchTarget({ id: setting });
   };
   useEffect(() => {
-    if (!isSettingsSectionAvailable(activeSection, Boolean(isDesktop))) {
+    if (
+      !isSettingsSectionAvailable(activeSection, Boolean(isDesktop)) ||
+      (isWorkMode && activeSection === "subagents")
+    ) {
       setActiveSettingsSection("general");
     }
-  }, [activeSection, isDesktop, setActiveSettingsSection]);
+  }, [activeSection, isDesktop, isWorkMode, setActiveSettingsSection]);
   const handleOpenCodingPlanUpgradeSettings = useCallback(
     (
       providerId: string,
@@ -1676,7 +1680,11 @@ export function SettingsPage({
                           {groupLabel}
                         </div>
                         {group.sections
-                          .filter(({ id }) => isSettingsSectionAvailable(id, Boolean(isDesktop)))
+                          .filter(
+                            ({ id }) =>
+                              isSettingsSectionAvailable(id, Boolean(isDesktop)) &&
+                              !(isWorkMode && id === "subagents"),
+                          )
                           .map(({ id, icon: Icon, titleId }) => {
                             const isActive = activeSection === id;
                             const label = intl.formatMessage({ id: titleId });

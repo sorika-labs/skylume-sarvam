@@ -3973,12 +3973,12 @@ const enUS: Record<string, string> = {
   "settings.nav.appearanceDescription": "Theme, UI font size, and code presentation",
   "settings.themeCardTitle": "Theme",
   "settings.themeCardDescription": "Use light, dark, or follow the system setting",
-  "chat.empty.greeting.office": "What's on your plate today? Leave it to me.",
+  "chat.empty.greeting.office": "What are we working on today?",
   "settings.interfaceMode": "Interface mode",
-  "settings.interfaceMode.office": "Office mode",
-  "settings.interfaceMode.coding": "Coding mode",
+  "settings.interfaceMode.office": "Work mode",
+  "settings.interfaceMode.coding": "Code mode",
   "settings.interfaceMode.description":
-    "Summaries only (Office) or full code output.",
+    "Clean results (Work) or full terminal & code (Code).",
   "chat.toolCall.execute.conciseCompleted": "Ran a command",
   "chat.contextOptimization.started": "Optimizing conversation",
   "chat.contextOptimization.skipped": "No conversation optimization needed",
@@ -5897,7 +5897,7 @@ const enUS: Record<string, string> = {
   "settings.skills.diagnostics.code.skill_not_found": "Skill not found",
   "settings.subagents.title": "Subagents",
   "settings.subagents.description":
-    "Manage user-level subagent Markdown files consumed by Apricity Agent.",
+    "Helper agents for parallel subtasks.",
   "settings.subagents.workspaceScopeUnsupported":
     "Workspace-level creation or editing is unsupported",
   "settings.subagents.searchPlaceholder": "Search subagents...",

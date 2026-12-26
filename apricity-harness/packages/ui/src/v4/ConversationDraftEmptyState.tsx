@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/components/lib/utils.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
+import { ModeSwitchPill } from "@/ModeSwitchPill.js";
 import { logger } from "@/logger.js";
 
 const GREETING_BOUNDARY_HOURS = [5, 9, 12, 14, 18, 23] as const;
@@ -174,6 +175,7 @@ export function ConversationDraftEmptyState({
         className,
       )}
     >
+      {!compactForRemoteControl ? <ModeSwitchPill /> : null}
       <p
         ref={greetingContainerRef}
         data-v4-draft-greeting="true"

@@ -2,8 +2,24 @@ export type InterfaceMode = "office" | "coding";
 
 export const INTERFACE_MODE_STORAGE_KEY = "apricity-interface-mode";
 
+function isDesktopRuntime(): boolean {
+  if (typeof document === "undefined") return false;
+  const cls = document.documentElement.classList;
+  return (
+    cls.contains("platform-mac-desktop") ||
+    cls.contains("platform-windows-desktop") ||
+    cls.contains("platform-linux-desktop")
+  );
+}
+
 export function normalizeInterfaceMode(value: unknown): InterfaceMode {
-  // localStorage（apricity-interface-mode）里可能还存着改名前的旧值 "general"/"concise"，
-  // 必须映射到新名 office，否则这些存量用户升级后会被归一成 coding，静默丢失选择。
-  return value === "office" || value === "general" || value === "concise" ? "office" : "coding";
+  // Map legacy stored names ("general"/"concise") to "office" (Work mode).
+  if (value === "office" || value === "general" || value === "concise") {
+    return "office";
+  }
+  if (value === "coding") {
+    return "coding";
+  }
+  // Fresh users default to Work mode on Web (no forced folder picker) and Code mode on Desktop.
+  return isDesktopRuntime() ? "coding" : "office";
 }
