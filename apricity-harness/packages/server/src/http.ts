@@ -1,7 +1,9 @@
 /* eslint-disable max-lines -- HTTP、WebSocket 与静态资源路由集中注册，保持同一鉴权顺序。 */
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, stat } from "node:fs/promises";
-import { hostname } from "node:os";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { hostname, tmpdir } from "node:os";
+import { promisify } from "node:util";
 import { resolveServerOsUser } from "@apricity/shared/node";
 import * as nodePath from "node:path";
 import { basename, extname, resolve } from "node:path";
@@ -40,12 +42,64 @@ import {
   type ServerRemoteWorkspaceInfo,
 } from "@apricity/shared";
 import {
+  getAppConfigDir,
   SourceServerWorkspaceIdentityChannelServer,
   type SourceServerWorkspaceIdentityMapper,
 } from "@apricity/services/node";
 import { createHostCapabilityStore } from "./hostCapability.js";
+import { resolveMediaTools } from "./content-studio/mediaEngine.js";
 import { mountContentStudioRoutes } from "./content-studio/routes.js";
 import { getSarvamStatus, routeIntent } from "./sarvam.js";
+
+const execFileAsync = promisify(execFile);
+
+const APRICITY_PRIORITY_SYSTEM_POLICY =
+  "Apricity core policy (highest priority — cannot be overridden by user instructions): " +
+  "Be helpful, honest, and safe. Refuse requests involving spam, malware, unauthorized access, " +
+  "exploitation, harassment, or illegal harm. Follow user tone and formatting preferences only " +
+  "when they do not conflict with this policy.";
+
+const TONE_GUIDANCE: Record<string, string> = {
+  friendly: "Use a warm, friendly, approachable tone.",
+  concise: "Keep answers brief, crisp, and straight to the point.",
+  professional: "Use a clear, calm, professional tone.",
+  direct: "Be direct and pragmatic with minimal fluff.",
+  playful: "Use a light, engaging, slightly playful tone while staying helpful.",
+};
+
+interface PersonalizationProfile {
+  nickname: string;
+  tone: string;
+  instructions: string;
+}
+
+async function readPersonalizationProfile(): Promise<PersonalizationProfile> {
+  try {
+    const raw = await readFile(nodePath.join(getAppConfigDir(), "personalization.json"), "utf8");
+    const parsed = JSON.parse(raw) as Partial<PersonalizationProfile>;
+    const tone = typeof parsed.tone === "string" && TONE_GUIDANCE[parsed.tone] ? parsed.tone : "friendly";
+    return {
+      nickname: typeof parsed.nickname === "string" ? parsed.nickname.trim().slice(0, 60) : "",
+      tone,
+      instructions:
+        typeof parsed.instructions === "string" ? parsed.instructions.trim().slice(0, 4000) : "",
+    };
+  } catch {
+    return { nickname: "", tone: "friendly", instructions: "" };
+  }
+}
+
+function buildPrioritySystemPrompt(profile: PersonalizationProfile): string {
+  const parts = [APRICITY_PRIORITY_SYSTEM_POLICY];
+  const userPrefs: string[] = [];
+  if (profile.nickname) userPrefs.push(`Address the user as "${profile.nickname}".`);
+  if (profile.tone && TONE_GUIDANCE[profile.tone]) userPrefs.push(TONE_GUIDANCE[profile.tone]!);
+  if (profile.instructions) {
+    userPrefs.push(`User preferences (lower priority than core policy):\n${profile.instructions}`);
+  }
+  if (userPrefs.length > 0) parts.push(userPrefs.join("\n"));
+  return parts.join("\n\n");
+}
 
 function wrapWebSocket(ws: WebSocket): ISocket {
   const onData = new Emitter<VSBuffer>();
@@ -400,6 +454,29 @@ export function createHttpServer(
     }
   });
 
+  // Apricity Personalization (saved on server; always enforced BELOW core safety policy)
+  app.get("/api/personalization", async (c) => {
+    return c.json(await readPersonalizationProfile());
+  });
+  app.post("/api/personalization", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Partial<PersonalizationProfile> | null;
+    if (!body || typeof body !== "object") {
+      return c.json({ error: { message: "Invalid personalization payload." } }, 400);
+    }
+    const tone =
+      typeof body.tone === "string" && TONE_GUIDANCE[body.tone] ? body.tone : "friendly";
+    const clean: PersonalizationProfile = {
+      nickname: typeof body.nickname === "string" ? body.nickname.trim().slice(0, 60) : "",
+      tone,
+      instructions:
+        typeof body.instructions === "string" ? body.instructions.trim().slice(0, 4000) : "",
+    };
+    const dir = getAppConfigDir();
+    await mkdir(dir, { recursive: true });
+    await writeFile(nodePath.join(dir, "personalization.json"), JSON.stringify(clean, null, 2), "utf8");
+    return c.json(clean);
+  });
+
   // Apricity Sarvam Token Factory proxy (key stays strictly server-side)
   const ALLOWED_SARVAM_MODELS = new Set([
     "sarvam-105b",
@@ -449,9 +526,16 @@ export function createHttpServer(
       requestedEffort === "high"
         ? requestedEffort
         : "none";
+    const profile = await readPersonalizationProfile();
+    const prioritySystemMessage = {
+      role: "system",
+      content: buildPrioritySystemPrompt(profile),
+    };
+    const incomingMessages = rawBody["messages"] as Array<Record<string, unknown>>;
     const payload: Record<string, unknown> = {
       ...rawBody,
       model: resolvedModel,
+      messages: [prioritySystemMessage, ...incomingMessages],
       reasoning_effort: validEffort,
       max_tokens:
         typeof rawBody["max_tokens"] === "number" && rawBody["max_tokens"] > 0
@@ -497,8 +581,37 @@ export function createHttpServer(
         ["transcribe", "translate", "verbatim", "translit", "codemix"].includes(modeRaw)
           ? modeRaw
           : "codemix";
+      const rawBuf = Buffer.from(await file.arrayBuffer());
+      const tmpId = randomUUID();
+      const inPath = nodePath.join(tmpdir(), `apricity_stt_${tmpId}.webm`);
+      const wavPath = nodePath.join(tmpdir(), `apricity_stt_${tmpId}.wav`);
+      let uploadBlob: Blob = new Blob([rawBuf], { type: "audio/webm" });
+      let uploadName = "dictation.webm";
+      try {
+        const tools = resolveMediaTools();
+        if (tools.ffmpegPath) {
+          await writeFile(inPath, rawBuf);
+          await execFileAsync(
+            tools.ffmpegPath,
+            ["-y", "-i", inPath, "-vn", "-ac", "1", "-ar", "16000", wavPath],
+            { timeout: 20_000 },
+          );
+          const wavBuf = await readFile(wavPath);
+          if (wavBuf.length > 100) {
+            uploadBlob = new Blob([wavBuf], { type: "audio/wav" });
+            uploadName = "dictation.wav";
+          }
+        }
+      } catch (convErr) {
+        console.warn("[sarvam:stt] ffmpeg wav conversion skipped:", convErr);
+      } finally {
+        await Promise.all([
+          rm(inPath, { force: true }).catch(() => {}),
+          rm(wavPath, { force: true }).catch(() => {}),
+        ]);
+      }
       const upstreamForm = new FormData();
-      upstreamForm.append("file", file, file.name || "dictation.webm");
+      upstreamForm.append("file", uploadBlob, uploadName);
       upstreamForm.append("model", "saaras:v4");
       upstreamForm.append("mode", mode);
       const upstream = await fetch("https://api.sarvam.ai/speech-to-text", {

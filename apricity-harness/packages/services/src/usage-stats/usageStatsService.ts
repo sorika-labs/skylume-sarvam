@@ -14,6 +14,7 @@ export function createUsageStatsService(_dependencies: any): IUsageStatsService 
         longestStreakDays: 0,
       },
       heatmap: { weeks: [] },
+      dailyModelUsage: [],
       daily: [],
       models: [],
     }) as any;

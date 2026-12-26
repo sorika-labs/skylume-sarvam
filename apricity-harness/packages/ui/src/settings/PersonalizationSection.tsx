@@ -9,11 +9,55 @@ import {
   TID_SETTINGS_PERSONALIZATION_SIZE_HINT,
 } from "@apricity/shared/test-ids";
 import { Button } from "@/components/ui/button.js";
+import { Input } from "@/components/ui/input.js";
 import { toast } from "@/components/ui/toast.js";
+import { cn } from "@/components/lib/utils.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
 import { SettingsFormActions } from "@/settings/SettingsFormActions.js";
 import { SettingsFormTextarea } from "@/settings/SettingsFormTextarea.js";
+import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 import { logger } from "@/logger.js";
+
+const PERSONALIZATION_STORAGE_KEY = "apricity-personalization-profile";
+const TONE_OPTIONS = [
+  { id: "friendly", label: "Friendly" },
+  { id: "concise", label: "Concise" },
+  { id: "professional", label: "Professional" },
+  { id: "direct", label: "Direct" },
+  { id: "playful", label: "Playful" },
+] as const;
+
+type PersonalizationTone = (typeof TONE_OPTIONS)[number]["id"];
+
+interface PersonalizationProfile {
+  nickname: string;
+  tone: PersonalizationTone;
+  instructions: string;
+}
+
+const DEFAULT_PROFILE: PersonalizationProfile = {
+  nickname: "",
+  tone: "friendly",
+  instructions: "",
+};
+
+function readStoredProfile(): PersonalizationProfile {
+  try {
+    const raw = window.localStorage.getItem(PERSONALIZATION_STORAGE_KEY);
+    if (!raw) return DEFAULT_PROFILE;
+    const parsed = JSON.parse(raw) as Partial<PersonalizationProfile>;
+    const tone = TONE_OPTIONS.some((t) => t.id === parsed.tone)
+      ? (parsed.tone as PersonalizationTone)
+      : "friendly";
+    return {
+      nickname: typeof parsed.nickname === "string" ? parsed.nickname : "",
+      tone,
+      instructions: typeof parsed.instructions === "string" ? parsed.instructions : "",
+    };
+  } catch {
+    return DEFAULT_PROFILE;
+  }
+}
 
 type PersonalizationSettingService = Pick<
   ISettingService,
@@ -137,27 +181,198 @@ export function PersonalizationSection({
   isDesktop = false,
 }: {
   settingService: PersonalizationSettingService;
-  /** 仅桌面本地入口可编辑：手机远控的 base services 可能归属远程 Source
-   *（remoteWorkspaceServiceCollection 把远程 Source 的 settingService 注册进该
-   * workspace 的服务集合，文件路径不是跨机器身份），编辑会写错机器。 */
   isDesktop?: boolean;
 }) {
-  // Web 远控不发起任何个性化读写，只给本地桌面端指引（同 WorkspaceFileSearchSection
-  // 的无 workspace 分层先例：提前返回，不挂服务解析 hook 链）。
-  if (!isDesktop) {
-    return <LocalOnlyPersonalizationHint />;
-  }
-  return <DesktopPersonalizationEditor settingService={settingService} />;
-}
-
-function LocalOnlyPersonalizationHint() {
-  const { intl } = useApricityIntl();
   return (
-    <p className="text-ui-base leading-6 text-foreground-subtle">
-      {intl.formatMessage({ id: "settings.personalization.localOnly" })}
-    </p>
+    <div className="space-y-6">
+      <ApricityPersonalizationProfileInner />
+      {isDesktop ? <DesktopPersonalizationEditor settingService={settingService} /> : null}
+    </div>
   );
 }
+
+function ApricityPersonalizationProfileInner() {
+  const saved = usePersonalizationProfileStore((s) => s.saved);
+  const draft = usePersonalizationProfileStore((s) => s.draft);
+  const saving = usePersonalizationProfileStore((s) => s.saving);
+  const hydrated = usePersonalizationProfileStore((s) => s.hydrated);
+  const hydrate = usePersonalizationProfileStore((s) => s.hydrate);
+  const patchDraft = usePersonalizationProfileStore((s) => s.patchDraft);
+  const markSaved = usePersonalizationProfileStore((s) => s.markSaved);
+  const setSaving = usePersonalizationProfileStore((s) => s.setSaving);
+
+  useEffect(() => {
+    if (hydrated) return;
+    const local = readStoredProfile();
+    hydrate(local);
+    void fetch("/api/personalization")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: Partial<PersonalizationProfile> | null) => {
+        if (!data) return;
+        const merged: PersonalizationProfile = {
+          nickname: typeof data.nickname === "string" ? data.nickname : local.nickname,
+          tone: TONE_OPTIONS.some((t) => t.id === data.tone)
+            ? (data.tone as PersonalizationTone)
+            : local.tone,
+          instructions:
+            typeof data.instructions === "string" ? data.instructions : local.instructions,
+        };
+        try {
+          window.localStorage.setItem(PERSONALIZATION_STORAGE_KEY, JSON.stringify(merged));
+        } catch {
+          // ignore storage quota errors
+        }
+        hydrate(merged);
+      })
+      .catch(() => {
+        // stay on local profile if server route is unreachable
+      });
+  }, [hydrate, hydrated]);
+
+  const isDirty =
+    draft.nickname !== saved.nickname ||
+    draft.tone !== saved.tone ||
+    draft.instructions !== saved.instructions;
+
+  const handleSave = useCallback(async () => {
+    setSaving(true);
+    const clean: PersonalizationProfile = {
+      nickname: draft.nickname.trim().slice(0, 60),
+      tone: draft.tone,
+      instructions: draft.instructions.trim().slice(0, 4000),
+    };
+    try {
+      window.localStorage.setItem(PERSONALIZATION_STORAGE_KEY, JSON.stringify(clean));
+    } catch {
+      // ignore
+    }
+    try {
+      const resp = await fetch("/api/personalization", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(clean),
+      });
+      if (!resp.ok) {
+        toast("Saved locally (server sync failed).");
+      } else {
+        toast("Personalization saved.");
+      }
+      markSaved(clean);
+    } catch {
+      markSaved(clean);
+      toast("Saved locally.");
+    } finally {
+      setSaving(false);
+    }
+  }, [draft, markSaved, setSaving]);
+
+  return (
+    <div className="space-y-4">
+      <SettingsGroupCard>
+        <SettingsRow
+          label="Nickname"
+          description="What Apricity should call you."
+          control={
+            <Input
+              size="lg"
+              value={draft.nickname}
+              maxLength={60}
+              placeholder="e.g. Darsh"
+              onChange={(e) => patchDraft({ nickname: e.currentTarget.value })}
+              className="w-full max-w-[260px]"
+            />
+          }
+        />
+        <SettingsRow
+          label="Tone"
+          description="How replies should sound."
+          detail={
+            <div className="flex flex-wrap gap-2 pt-1" role="radiogroup" aria-label="Reply tone">
+              {TONE_OPTIONS.map((option) => {
+                const selected = draft.tone === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => patchDraft({ tone: option.id })}
+                    className={cn(
+                      "inline-flex h-9 items-center rounded-full border px-4 text-[13.5px] font-medium transition-[background-color,border-color,color,transform] duration-100 active:scale-[0.97]",
+                      selected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-foreground-subtle hover:border-border-hover hover:text-foreground",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          }
+        />
+      </SettingsGroupCard>
+
+      <SettingsGroupCard>
+        <div className="space-y-3 p-4">
+          <div>
+            <div className="text-ui-base font-medium text-foreground">Custom instructions</div>
+            <p className="mt-1 text-ui-sm text-foreground-subtle">
+              Tell Apricity your style or preferences. Core safety rules always come first.
+            </p>
+          </div>
+          <SettingsFormTextarea
+            value={draft.instructions}
+            maxLength={4000}
+            rows={5}
+            placeholder="e.g. Explain concepts with short examples. Prefer clean TypeScript."
+            onChange={(e) => patchDraft({ instructions: e.currentTarget.value })}
+          />
+          <div className="flex items-center justify-end gap-2">
+            {isDirty ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="default"
+                onClick={() => patchDraft(saved)}
+              >
+                Cancel
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="default"
+              disabled={!isDirty || saving}
+              onClick={() => void handleSave()}
+            >
+              {saving ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </div>
+      </SettingsGroupCard>
+    </div>
+  );
+}
+
+const usePersonalizationProfileStore = create<{
+  hydrated: boolean;
+  saving: boolean;
+  saved: PersonalizationProfile;
+  draft: PersonalizationProfile;
+  hydrate: (profile: PersonalizationProfile) => void;
+  patchDraft: (patch: Partial<PersonalizationProfile>) => void;
+  markSaved: (profile: PersonalizationProfile) => void;
+  setSaving: (saving: boolean) => void;
+}>((set) => ({
+  hydrated: false,
+  saving: false,
+  saved: DEFAULT_PROFILE,
+  draft: DEFAULT_PROFILE,
+  hydrate: (profile) => set({ hydrated: true, saved: profile, draft: profile }),
+  patchDraft: (patch) => set((state) => ({ draft: { ...state.draft, ...patch } })),
+  markSaved: (profile) => set({ saved: profile, draft: profile }),
+  setSaving: (saving) => set({ saving }),
+}));
 
 function DesktopPersonalizationEditor({
   settingService,

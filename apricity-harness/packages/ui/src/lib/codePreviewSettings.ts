@@ -16,9 +16,9 @@ export interface CodePreviewSettings {
 }
 
 export const DEFAULT_CODE_PREVIEW_SETTINGS: CodePreviewSettings = {
-  lightTheme: "github-light",
-  darkTheme: "github-dark",
+  lightTheme: "github-light-high-contrast",
+  darkTheme: "vitesse-dark",
   showLineNumbers: true,
   wrapLongLines: false,
-  fontSizePx: 12,
+  fontSizePx: 13,
 };

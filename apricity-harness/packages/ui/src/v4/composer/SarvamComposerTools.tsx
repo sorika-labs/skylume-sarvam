@@ -54,9 +54,8 @@ export function SarvamDictateButton({
       };
 
       recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, {
-          type: recorder.mimeType || "audio/webm",
-        });
+        // Sarvam /speech-to-text rejects "audio/webm;codecs=opus" MIME strings — always send clean "audio/webm".
+        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
         releaseStream();
         if (blob.size < 400) {
           setStatus("idle");
@@ -66,7 +65,7 @@ export function SarvamDictateButton({
         void (async () => {
           try {
             const form = new FormData();
-            form.append("file", blob, "dictation.webm");
+            form.append("file", new File([blob], "dictation.webm", { type: "audio/webm" }));
             form.append("mode", "codemix");
             const resp = await fetch("/api/sarvam/stt", { method: "POST", body: form });
             const data = (await resp.json().catch(() => ({}))) as {

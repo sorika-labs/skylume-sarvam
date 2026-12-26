@@ -80,15 +80,15 @@ export interface SystemInfo {
  * 新增语言的步骤见 docs/i18n/ui-locales.md。
  */
 export const SUPPORTED_LOCALES = [
-  "zh-CN",
   "en-US",
+  "hi-IN",
+  "zh-CN",
+  "ru-RU",
   "ja-JP",
   "ko-KR",
   "es-ES",
   "pt-BR",
-  "ru-RU",
   "id-ID",
-  "hi-IN",
   "tr-TR",
 ] as const;
 

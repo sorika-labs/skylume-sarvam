@@ -99,24 +99,8 @@ function loadFileManagerNavigationPreferences(): Record<string, boolean> {
 }
 
 function loadCodePreviewSettings(): CodePreviewSettings {
-  try {
-    const raw = readSafeLocalStorage(CODE_PREVIEW_SETTINGS_KEY);
-    if (!raw) {
-      return DEFAULT_CODE_PREVIEW_SETTINGS;
-    }
-
-    const parsed = JSON.parse(raw) as Partial<CodePreviewSettings>;
-    return {
-      ...DEFAULT_CODE_PREVIEW_SETTINGS,
-      ...parsed,
-      fontSizePx:
-        typeof parsed.fontSizePx === "number"
-          ? Math.min(20, Math.max(12, Math.round(parsed.fontSizePx)))
-          : DEFAULT_CODE_PREVIEW_SETTINGS.fontSizePx,
-    };
-  } catch {
-    return DEFAULT_CODE_PREVIEW_SETTINGS;
-  }
+  // Fixed Apricity defaults: GitHub HC Light, Vitesse Dark, 13px code font.
+  return DEFAULT_CODE_PREVIEW_SETTINGS;
 }
 
 function loadPerformanceMode(): boolean {
