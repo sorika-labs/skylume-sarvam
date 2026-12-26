@@ -175,9 +175,39 @@ async function tryOfficialSarvamDubJob(
         if (!expResp.ok) return { ok: false, reason: `export-status ${expResp.status}` };
         const expJson = (await expResp.json()) as Record<string, unknown>;
         const rawStr = JSON.stringify(expJson);
-        const mp4Match = /https:\/\/[^"\\]+\.mp4[^"\\]*/i.exec(rawStr);
-        if (!mp4Match) return { ok: false, reason: "no dubbed MP4 URL in export" };
-        const dl = await fetch(mp4Match[0]);
+        console.info(`[dubbing] export-status response: ${rawStr.slice(0, 600)}`);
+        // Match signed video URL even if the URL carries query params or omits literal ".mp4" before "?".
+        const findVideoUrl = (node: unknown): string | null => {
+          if (!node) return null;
+          if (typeof node === "string") {
+            return /^https:\/\//i.test(node) && (/\.mp4(\?|$)/i.test(node) || /video/i.test(node))
+              ? node
+              : null;
+          }
+          if (Array.isArray(node)) {
+            for (const item of node) {
+              const found = findVideoUrl(item);
+              if (found) return found;
+            }
+            return null;
+          }
+          if (typeof node === "object") {
+            const rec = node as Record<string, unknown>;
+            for (const key of ["video", "video_url", "download_url", "url"]) {
+              const val = rec[key];
+              if (typeof val === "string" && /^https:\/\//i.test(val)) return val;
+            }
+            for (const val of Object.values(rec)) {
+              const found = findVideoUrl(val);
+              if (found) return found;
+            }
+          }
+          return null;
+        };
+        const videoUrl =
+          /https:\/\/[^"\\]+\.mp4[^"\\]*/i.exec(rawStr)?.[0] ?? findVideoUrl(expJson);
+        if (!videoUrl) return { ok: false, reason: "no dubbed MP4 URL in export" };
+        const dl = await fetch(videoUrl);
         if (!dl.ok) return { ok: false, reason: `download failed (${dl.status})` };
         const arr = Buffer.from(await dl.arrayBuffer());
         fs.writeFileSync(outputVideoPath, arr);
@@ -274,17 +304,17 @@ async function synthesizeWithClonedVoice(
   outWavPath: string
 ): Promise<boolean> {
   try {
+    // Sarvam /voices/clone expects multipart/form-data (JSON causes "text: Field required").
+    const form = new FormData();
+    form.append("voice_id", voiceId);
+    form.append("text", text.slice(0, 950));
+    form.append("language_code", targetLangCode);
     const resp = await fetch("https://api.sarvam.ai/voices/clone", {
       method: "POST",
       headers: {
         "api-subscription-key": apiKey,
-        "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        voice_id: voiceId,
-        text: text.slice(0, 950),
-        language_code: targetLangCode,
-      }),
+      body: form,
     });
     const raw = await resp.text().catch(() => "");
     if (!resp.ok) {

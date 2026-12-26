@@ -30,6 +30,8 @@
    - `APRICITY_CREDENTIAL_SECRET` *(any 64-char hex string from `openssl rand -hex 32`)*
    - `SUPABASE_URL` *(optional — enables cloud sync)*
    - `SUPABASE_SERVICE_ROLE_KEY` *(optional — enables cloud sync)*
+   - `IMAGEKIT_PRIVATE_KEY` *(optional — saves rendered videos & images to ImageKit CDN)*
+   - `IMAGEKIT_URL_ENDPOINT` *(optional — e.g. `https://ik.imagekit.io/your_id`)*
 4. Once built, your single live HTTPS URL is ready:
    `https://<your-username>-<space-name>.hf.space`
 
