@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
-import { ApricityBrandMark } from "@apricity/ui";
+import { Eye, EyeOff, Globe, LoaderCircle, Lock, Mail, UserRound } from "lucide-react";
 
 export interface StoredAuthSession {
   accessToken: string;
@@ -75,12 +74,151 @@ export function installApiAuthInterceptor(): void {
   };
 }
 
+function GoogleMark() {
+  return (
+    <svg className="size-[18px] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+      />
+    </svg>
+  );
+}
+
+function ApricityShowcaseVisual() {
+  return (
+    <div
+      className="relative hidden overflow-hidden rounded-[22px] p-9 text-white lg:flex lg:flex-col lg:justify-between"
+      style={{
+        background:
+          "radial-gradient(120% 90% at 86% 84%, rgba(79, 108, 255, 0.55) 0%, rgba(45, 56, 152, 0.85) 45%, #232864 100%)",
+      }}
+    >
+      {/* Subtle soft ambient glow & translucent geometric fan petals */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 600 600"
+        className="pointer-events-none absolute -bottom-24 -right-24 h-[560px] w-[560px]"
+      >
+        <defs>
+          <linearGradient id="ap-petal-1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgba(130, 165, 255, 0.92)" />
+            <stop offset="55%" stopColor="rgba(56, 86, 255, 0.72)" />
+            <stop offset="100%" stopColor="rgba(18, 24, 72, 0.4)" />
+          </linearGradient>
+          <linearGradient id="ap-petal-2" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="rgba(185, 210, 255, 0.9)" />
+            <stop offset="45%" stopColor="rgba(79, 114, 255, 0.65)" />
+            <stop offset="100%" stopColor="rgba(30, 38, 105, 0.25)" />
+          </linearGradient>
+          <radialGradient id="ap-core-glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="rgba(14, 18, 52, 0.95)" />
+            <stop offset="70%" stopColor="rgba(26, 33, 88, 0.55)" />
+            <stop offset="100%" stopColor="rgba(45, 56, 152, 0)" />
+          </radialGradient>
+        </defs>
+        <g transform="translate(360,360)">
+          <rect
+            x="-64"
+            y="-280"
+            width="128"
+            height="220"
+            rx="16"
+            transform="rotate(-78)"
+            fill="url(#ap-petal-2)"
+            stroke="rgba(255,255,255,0.45)"
+            strokeWidth="1.5"
+          />
+          <rect
+            x="-68"
+            y="-295"
+            width="136"
+            height="235"
+            rx="16"
+            transform="rotate(-44)"
+            fill="url(#ap-petal-1)"
+            stroke="rgba(255,255,255,0.55)"
+            strokeWidth="1.5"
+          />
+          <rect
+            x="-70"
+            y="-300"
+            width="140"
+            height="240"
+            rx="16"
+            transform="rotate(-8)"
+            fill="url(#ap-petal-2)"
+            stroke="rgba(255,255,255,0.6)"
+            strokeWidth="1.5"
+          />
+          <rect
+            x="-66"
+            y="-280"
+            width="132"
+            height="225"
+            rx="16"
+            transform="rotate(28)"
+            fill="url(#ap-petal-1)"
+            stroke="rgba(255,255,255,0.4)"
+            strokeWidth="1.5"
+          />
+          <circle cx="0" cy="0" r="108" fill="url(#ap-core-glow)" />
+        </g>
+      </svg>
+
+      {/* Top brand block */}
+      <div className="relative z-10">
+        <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-white shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
+          <svg viewBox="0 0 32 32" className="size-7" aria-hidden="true">
+            <rect x="6" y="6" width="10" height="10" rx="5" fill="#2563eb" />
+            <rect x="16" y="6" width="10" height="10" rx="5" fill="#4f46e5" />
+            <rect x="6" y="16" width="10" height="10" rx="5" fill="#3b82f6" />
+            <rect x="16" y="16" width="10" height="10" rx="5" fill="#6366f1" />
+          </svg>
+        </div>
+        <div className="text-[19px] font-bold tracking-[0.04em] text-white">APRICITY</div>
+        <p className="mt-1.5 max-w-[300px] text-[15px] leading-relaxed text-white/75">
+          All-in-one workspace has never been simpler.
+        </p>
+      </div>
+
+      {/* Bottom 2-column subtle info */}
+      <div className="relative z-10 grid grid-cols-2 gap-6 border-t border-white/15 pt-6">
+        <div>
+          <div className="text-[13.5px] font-semibold text-white">Work &amp; Content</div>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-white/70">
+            Sarvam 105B, Dictate &amp; word-synced Indic captions in one space.
+          </p>
+        </div>
+        <div>
+          <div className="text-[13.5px] font-semibold text-white">Private by default</div>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-white/70">
+            Your projects, clips, and settings stay isolated via Supabase Auth.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Non-blocking soft auth flow:
  * - App opens directly into the workspace (no hard wall).
- * - Unauthenticated users see a clean prompt popup: [OK / Sign in] and [Later].
- * - Choosing Later dismisses the popup; Content Studio stays usable, while other
- *   workspace actions prompt sign-in so private data never mixes across accounts.
+ * - Unauthenticated users see a clean light popup: [OK] and [Later].
+ * - Clicking OK (or sidebar Connect) opens the forced-LIGHT split-screen Login / Register view.
+ * - Choosing Later keeps Content Studio usable; private workspace actions prompt sign-in.
  */
 export function SupabaseAuthGate({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<StoredAuthSession | null>(() => readStoredAuthSession());
@@ -91,6 +229,7 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [keepLoggedIn, setKeepLoggedIn] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -124,7 +263,6 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     const verify = async () => {
-      // Handle Supabase Google OAuth implicit callback hash (#access_token=...&refresh_token=...)
       if (window.location.hash && window.location.hash.includes("access_token=")) {
         const hashParams = new URLSearchParams(window.location.hash.slice(1));
         const accessToken = hashParams.get("access_token")?.trim() || "";
@@ -191,7 +329,6 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
           }
         }
       } catch {
-        // Transient network error — keep cached session usable
         return;
       }
       writeStoredAuthSession(null);
@@ -206,17 +343,15 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // When a guest clicks Later, allow Content Studio freely and prompt sign-in for chat/send actions.
   useEffect(() => {
     if (session || dialogView !== "closed") return;
     const isContentStudioActive = () =>
-      Boolean(document.querySelector('aside button span')?.textContent?.includes("Back to"));
+      Boolean(document.querySelector("aside button span")?.textContent?.includes("Back to"));
 
     const guardComposerInteraction = (e: Event) => {
       if (isContentStudioActive()) return;
       const target = e.target as HTMLElement | null;
       if (!target) return;
-      // Allow clicking sidebar navigation (Content Studio, Settings, Connect) and header toggles
       if (target.closest("aside") || target.closest("[data-desktop-logo-badge]")) return;
       const isComposer = Boolean(
         target.closest("textarea") ||
@@ -301,45 +436,50 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
     }
   };
 
-  const activeIndex = mode === "signup" ? 1 : 0;
-
   return (
     <>
       {children}
 
+      {/* Soft welcome prompt (forced light theme regardless of system/app dark mode) */}
       {!session && dialogView === "prompt" ? (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="apricity-auth-prompt-title"
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/45 px-4 backdrop-blur-[3px]"
+          style={{ colorScheme: "light" }}
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/35 px-4 backdrop-blur-[3px]"
         >
-          <section className="w-full max-w-[380px] rounded-2xl border border-border bg-card p-6 text-center shadow-[0_18px_50px_rgb(0_0_0/30%)]">
+          <section className="w-full max-w-[390px] rounded-2xl border border-[#e5e7eb] bg-white p-6 text-center text-[#0f172a] shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
             <div className="mb-3 flex justify-center pointer-events-none">
-              <ApricityBrandMark />
+              <div className="flex size-12 items-center justify-center rounded-full border border-[#e5e7eb] bg-[#f8fafc]">
+                <UserRound className="size-5 text-[#334155]" />
+              </div>
             </div>
             <h2
               id="apricity-auth-prompt-title"
-              className="text-[20px] font-semibold tracking-[-0.02em] text-foreground"
+              className="text-[20px] font-semibold tracking-[-0.02em] text-[#0f172a]"
             >
               Sign in to use Apricity
             </h2>
-            <p className="mt-2 text-ui-sm leading-relaxed text-foreground-subtle">
-              Create a free account to save chats, projects, and settings privately. You can still
-              try Content Studio if you skip for now.
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#64748b]">
+              Save your chats, projects, and settings privately. Skip for now to explore Content
+              Studio.
             </p>
             <div className="mt-5 flex gap-2.5">
               <button
                 type="button"
                 onClick={() => setDialogView("closed")}
-                className="h-11 flex-1 cursor-pointer rounded-xl border border-border bg-background text-ui-base font-medium text-foreground transition hover:border-border-hover hover:bg-hover active:scale-[0.985]"
+                className="h-11 flex-1 cursor-pointer rounded-xl border border-[#e2e8f0] bg-white text-[14px] font-medium text-[#334155] transition hover:bg-[#f8fafc] active:scale-[0.985]"
               >
                 Later
               </button>
               <button
                 type="button"
                 onClick={() => setDialogView("form")}
-                className="h-11 flex-1 cursor-pointer rounded-xl bg-[#2563eb] text-ui-base font-medium text-white shadow-xs transition hover:bg-[#1d4ed8] active:scale-[0.985]"
+                style={{
+                  background: "linear-gradient(180deg, #4b55b8 0%, #37408f 100%)",
+                }}
+                className="h-11 flex-1 cursor-pointer rounded-xl text-[14px] font-medium text-white shadow-[0_4px_12px_rgba(55,64,143,0.28)] transition hover:opacity-95 active:scale-[0.985]"
               >
                 OK
               </button>
@@ -348,207 +488,211 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
         </div>
       ) : null}
 
+      {/* Full-screen Split Auth View (strictly LIGHT theme regardless of system/app dark mode) */}
       {!session && dialogView === "form" ? (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/55 px-4 py-8 backdrop-blur-[4px]"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setDialogView("closed");
-          }}
+          style={{ colorScheme: "light" }}
+          className="fixed inset-0 z-[100] grid min-h-dvh w-full grid-cols-1 overflow-y-auto bg-white p-3 text-[#0f172a] lg:grid-cols-2 lg:gap-3"
         >
-          <section className="relative w-full max-w-[400px] rounded-2xl border border-border bg-card p-6 shadow-[0_18px_50px_rgb(0_0_0/32%)] sm:p-7">
-            <div className="mb-6 flex flex-col items-center text-center">
-              <div className="mb-3 pointer-events-none">
-                <ApricityBrandMark />
+          {/* Left Form Panel */}
+          <div className="flex min-h-[calc(100dvh-1.5rem)] flex-col justify-between px-4 py-4 sm:px-8 sm:py-5">
+            {/* Top Bar */}
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setDialogView("closed")}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg text-[#0f172a]"
+              >
+                <div className="flex size-8 items-center justify-center rounded-full bg-[#37408f]">
+                  <span className="size-3 rounded-full bg-white/90" />
+                </div>
+                <span className="text-[15px] font-semibold tracking-[-0.01em] text-[#0f172a]">
+                  Apricity
+                </span>
+              </button>
+
+              <div className="flex items-center gap-2.5 text-[13px] text-[#64748b]">
+                <span className="hidden sm:inline">
+                  {mode === "login" ? "Don't have an account?" : "Already have an account?"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode((m) => (m === "login" ? "signup" : "login"));
+                    setError("");
+                  }}
+                  className="h-9 cursor-pointer rounded-lg border border-[#e2e8f0] bg-white px-3.5 text-[13px] font-medium text-[#0f172a] transition hover:bg-[#f8fafc] active:scale-[0.98]"
+                >
+                  {mode === "login" ? "Register" : "Login"}
+                </button>
               </div>
-              <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">
-                {mode === "signup" ? "Create your account" : "Welcome back"}
-              </h1>
-              <p className="mt-1 text-ui-sm text-foreground-subtle">
-                {mode === "signup"
-                  ? "Your projects, captions, and settings stay private."
-                  : "Sign in to access your private workspace."}
-              </p>
             </div>
 
-            <div
-              role="tablist"
-              aria-label="Authentication mode"
-              className="relative mb-5 grid grid-cols-2 items-center rounded-xl border border-border bg-background p-1"
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  transform: `translateX(${activeIndex * 100}%)`,
-                  transitionTimingFunction: "var(--ease-out)",
-                }}
-                className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-card shadow-xs transition-transform duration-[180ms] motion-reduce:transition-none"
-              />
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "login"}
-                onClick={() => {
-                  setMode("login");
-                  setError("");
-                }}
-                className={`relative z-10 h-9 cursor-pointer rounded-lg text-ui-base font-medium transition-colors ${
-                  mode === "login"
-                    ? "text-foreground"
-                    : "text-foreground-subtle hover:text-foreground"
-                }`}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "signup"}
-                onClick={() => {
-                  setMode("signup");
-                  setError("");
-                }}
-                className={`relative z-10 h-9 cursor-pointer rounded-lg text-ui-base font-medium transition-colors ${
-                  mode === "signup"
-                    ? "text-foreground"
-                    : "text-foreground-subtle hover:text-foreground"
-                }`}
-              >
-                Sign up
-              </button>
-            </div>
+            {/* Centered Auth Form */}
+            <div className="mx-auto my-8 w-full max-w-[360px]">
+              <div className="mb-6 flex flex-col items-center text-center">
+                <div className="mb-4 flex size-14 items-center justify-center rounded-full border border-[#eef2f6] bg-[#f8fafc] shadow-xs">
+                  <UserRound className="size-6 text-[#475569]" strokeWidth={1.75} />
+                </div>
+                <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-[#0f172a]">
+                  {mode === "login" ? "Login to your account" : "Create your account"}
+                </h1>
+                <p className="mt-1 text-[13.5px] text-[#64748b]">
+                  {mode === "login"
+                    ? "Enter your details to login."
+                    : "Start using Apricity in seconds."}
+                </p>
+              </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              {mode === "signup" ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleGoogleAuth()}
+                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#e2e8f0] bg-white text-[14px] font-medium text-[#0f172a] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:bg-[#f8fafc] active:scale-[0.985] disabled:opacity-60"
+              >
+                <GoogleMark />
+                <span>{mode === "login" ? "Continue with Google" : "Sign up with Google"}</span>
+              </button>
+
+              <div className="my-5 flex items-center gap-3 text-[11.5px] font-medium uppercase tracking-[0.06em] text-[#94a3b8]">
+                <span className="h-px flex-1 bg-[#e2e8f0]" />
+                <span>or</span>
+                <span className="h-px flex-1 bg-[#e2e8f0]" />
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {mode === "signup" ? (
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="apricity-auth-name"
+                      className="block text-[13px] font-medium text-[#1e293b]"
+                    >
+                      Full Name<span className="text-[#4f46e5]">*</span>
+                    </label>
+                    <div className="relative">
+                      <UserRound className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#94a3b8]" />
+                      <input
+                        id="apricity-auth-name"
+                        type="text"
+                        autoComplete="name"
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        placeholder="Your name"
+                        className="h-11 w-full rounded-xl border border-[#e2e8f0] bg-white pl-10 pr-3.5 text-[14px] text-[#0f172a] placeholder:text-[#94a3b8] transition focus:border-[#4b55b8] focus:outline-none focus:ring-2 focus:ring-[#4b55b8]/15"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
                 <div className="space-y-1.5">
                   <label
-                    htmlFor="apricity-auth-name"
-                    className="block text-ui-sm font-medium text-foreground-subtle"
+                    htmlFor="apricity-auth-email"
+                    className="block text-[13px] font-medium text-[#1e293b]"
                   >
-                    Name
+                    Email Address<span className="text-[#4f46e5]">*</span>
                   </label>
-                  <input
-                    id="apricity-auth-name"
-                    type="text"
-                    autoComplete="name"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Your name"
-                    className="h-11 w-full rounded-xl border border-input-border bg-input px-3.5 text-ui-base text-foreground placeholder:text-foreground-subtlest focus:border-brand focus:outline-none"
-                  />
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#94a3b8]" />
+                    <input
+                      id="apricity-auth-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="hello@example.com"
+                      className="h-11 w-full rounded-xl border border-[#e2e8f0] bg-white pl-10 pr-3.5 text-[14px] text-[#0f172a] placeholder:text-[#94a3b8] transition focus:border-[#4b55b8] focus:outline-none focus:ring-2 focus:ring-[#4b55b8]/15"
+                    />
+                  </div>
                 </div>
-              ) : null}
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="apricity-auth-email"
-                  className="block text-ui-sm font-medium text-foreground-subtle"
-                >
-                  Email
-                </label>
-                <input
-                  id="apricity-auth-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="h-11 w-full rounded-xl border border-input-border bg-input px-3.5 text-ui-base text-foreground placeholder:text-foreground-subtlest focus:border-brand focus:outline-none"
-                />
-              </div>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="apricity-auth-password"
+                    className="block text-[13px] font-medium text-[#1e293b]"
+                  >
+                    Password<span className="text-[#4f46e5]">*</span>
+                  </label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#94a3b8]" />
+                    <input
+                      id="apricity-auth-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={mode === "signup" ? "At least 6 characters" : "••••••••••••"}
+                      className="h-11 w-full rounded-xl border border-[#e2e8f0] bg-white pl-10 pr-11 text-[14px] text-[#0f172a] placeholder:text-[#94a3b8] transition focus:border-[#4b55b8] focus:outline-none focus:ring-2 focus:ring-[#4b55b8]/15"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#94a3b8] transition hover:bg-[#f1f5f9] hover:text-[#334155]"
+                    >
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="apricity-auth-password"
-                  className="block text-ui-sm font-medium text-foreground-subtle"
-                >
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    id="apricity-auth-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === "signup" ? "At least 6 characters" : "Enter password"}
-                    className="h-11 w-full rounded-xl border border-input-border bg-input pl-3.5 pr-11 text-ui-base text-foreground placeholder:text-foreground-subtlest focus:border-brand focus:outline-none"
-                  />
+                <div className="flex items-center justify-between gap-2 pt-0.5 text-[13px]">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-[#475569]">
+                    <input
+                      type="checkbox"
+                      checked={keepLoggedIn}
+                      onChange={(e) => setKeepLoggedIn(e.target.checked)}
+                      className="size-4 rounded border-[#cbd5e1] accent-[#37408f]"
+                    />
+                    <span>Keep me logged in</span>
+                  </label>
                   <button
                     type="button"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-foreground-subtle transition hover:bg-hover hover:text-foreground"
+                    onClick={() => setDialogView("closed")}
+                    className="cursor-pointer font-medium text-[#37408f] underline-offset-4 hover:underline"
                   >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    Use Studio only
                   </button>
                 </div>
-              </div>
 
-              {error ? (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-ui-sm text-destructive"
+                {error ? (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700"
+                  >
+                    {error}
+                  </div>
+                ) : null}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  style={{
+                    background: "linear-gradient(180deg, #4b55b8 0%, #37408f 100%)",
+                  }}
+                  className="mt-1 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-[14px] font-medium text-white shadow-[0_6px_18px_rgba(55,64,143,0.28)] transition hover:opacity-95 active:scale-[0.985] disabled:opacity-60"
                 >
-                  {error}
-                </div>
-              ) : null}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="mt-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#2563eb] text-ui-base font-medium text-white shadow-xs transition-[background-color,transform] duration-100 hover:bg-[#1d4ed8] active:scale-[0.985] disabled:opacity-60"
-              >
-                {submitting ? <LoaderCircle className="size-4 animate-spin" /> : null}
-                <span>{mode === "signup" ? "Create account" : "Sign in"}</span>
-              </button>
-            </form>
-
-            <div className="my-4 flex items-center gap-3 text-ui-xs text-foreground-subtlest">
-              <span className="h-px flex-1 bg-border" />
-              <span>or</span>
-              <span className="h-px flex-1 bg-border" />
+                  {submitting ? <LoaderCircle className="size-4 animate-spin" /> : null}
+                  <span>{mode === "login" ? "Login" : "Create account"}</span>
+                </button>
+              </form>
             </div>
 
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => void handleGoogleAuth()}
-              className="flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-border bg-background text-ui-base font-medium text-foreground transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-hover active:scale-[0.985] disabled:opacity-60"
-            >
-              <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  fill="#4285F4"
-                  d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                />
-              </svg>
-              <span>{mode === "signup" ? "Sign up with Google" : "Sign in with Google"}</span>
-            </button>
+            {/* Footer */}
+            <div className="flex items-center justify-between text-[12.5px] text-[#94a3b8]">
+              <span>© 2026 Apricity</span>
+              <span className="inline-flex items-center gap-1.5 text-[#64748b]">
+                <Globe className="size-3.5" />
+                <span>ENG</span>
+              </span>
+            </div>
+          </div>
 
-            <button
-              type="button"
-              onClick={() => setDialogView("closed")}
-              className="mt-3 h-9 w-full cursor-pointer rounded-lg text-ui-sm text-foreground-subtle transition hover:text-foreground"
-            >
-              Later — browse Content Studio
-            </button>
-          </section>
+          {/* Right Sapphire Showcase Panel */}
+          <ApricityShowcaseVisual />
         </div>
       ) : null}
     </>

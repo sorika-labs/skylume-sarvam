@@ -293,9 +293,8 @@ export function createApricityStore(
       writeSafeLocalStorage(INTERFACE_MODE_STORAGE_KEY, interfaceMode);
       set({ interfaceMode });
     },
-    // 默认主题统一收敛到 Zai dark，避免首次启动时 store 与其他主题入口表现不一致。
-    // 仍然优先尊重 localStorage 中已保存的用户选择，不覆盖已有偏好。
-    theme: normalizeThemePreference((readSafeLocalStorage("apricity-theme") as Theme) || "apricity-dark"),
+    // Default theme is crisp Steel Slate Light for fresh users; saved user preferences still win.
+    theme: normalizeThemePreference((readSafeLocalStorage("apricity-theme") as Theme) || "apricity-light"),
     setTheme: (theme: Theme) => {
       const normalizedTheme = normalizeThemePreference(theme);
       writeSafeLocalStorage("apricity-theme", normalizedTheme);

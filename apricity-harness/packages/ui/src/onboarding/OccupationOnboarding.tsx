@@ -108,6 +108,35 @@ export function OccupationOnboarding({
     update,
   });
 
+  const [hasWebAuthSession, setHasWebAuthSession] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return Boolean(window.localStorage.getItem("apricity-supabase-auth"));
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    const sync = () => {
+      try {
+        setHasWebAuthSession(Boolean(window.localStorage.getItem("apricity-supabase-auth")));
+      } catch {
+        setHasWebAuthSession(false);
+      }
+    };
+    window.addEventListener("apricity-auth-change", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("apricity-auth-change", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  const isDesktopPlatform =
+    typeof document !== "undefined" &&
+    (document.documentElement.classList.contains("platform-mac-desktop") ||
+      document.documentElement.classList.contains("platform-windows-desktop") ||
+      document.documentElement.classList.contains("platform-linux-desktop"));
+
   const [dismissed, setDismissed] = useState(false);
   const [step, setStep] = useState<0 | 1>(0);
   const [nickname, setNickname] = useState("");
@@ -115,7 +144,9 @@ export function OccupationOnboarding({
   const [destination, setDestination] = useState<StartDestination>("work");
   const [saving, setSaving] = useState(false);
 
-  const visible = requested || (needsOnboarding === true && !dismissed);
+  // On Web, only auto-open onboarding AFTER the user signs in / signs up.
+  const canAutoShow = isDesktopPlatform || hasWebAuthSession;
+  const visible = requested || (canAutoShow && needsOnboarding === true && !dismissed);
 
   useEffect(() => {
     if (!visible) return;
