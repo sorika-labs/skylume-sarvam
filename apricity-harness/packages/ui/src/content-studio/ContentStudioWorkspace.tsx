@@ -34,7 +34,10 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
   }, [loaded, loadStudio]);
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
+    <div
+      data-content-studio-active="true"
+      className="flex h-dvh w-full overflow-hidden bg-background text-foreground"
+    >
       <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-sidebar">
         <div className="flex h-14 shrink-0 items-center px-2.5 [app-region:drag]">
           <div className="[app-region:no-drag]">

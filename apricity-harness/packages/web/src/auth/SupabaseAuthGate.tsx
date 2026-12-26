@@ -346,17 +346,26 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (session || dialogView !== "closed") return;
     const isContentStudioActive = () =>
-      Boolean(document.querySelector("aside button span")?.textContent?.includes("Back to"));
+      Boolean(document.querySelector('[data-content-studio-active="true"]'));
 
     const guardComposerInteraction = (e: Event) => {
-      if (isContentStudioActive()) return;
       const target = e.target as HTMLElement | null;
       if (!target) return;
-      if (target.closest("aside") || target.closest("[data-desktop-logo-badge]")) return;
+      // Never block anything inside Content Studio!
+      if (isContentStudioActive() || target.closest('[data-content-studio-active="true"]')) {
+        return;
+      }
+      // Never block sidebar navigation, theme/language menus, settings, or auth dialogs
+      if (
+        target.closest("aside") ||
+        target.closest('[role="dialog"]') ||
+        target.closest('[role="menu"]') ||
+        target.closest("[data-desktop-logo-badge]")
+      ) {
+        return;
+      }
       const isComposer = Boolean(
-        target.closest("textarea") ||
-          target.closest("[contenteditable='true']") ||
-          target.closest("form"),
+        target.closest("textarea") || target.closest("[contenteditable='true']"),
       );
       if (isComposer) {
         e.preventDefault();
@@ -365,10 +374,8 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
       }
     };
     document.addEventListener("pointerdown", guardComposerInteraction, true);
-    document.addEventListener("keydown", guardComposerInteraction, true);
     return () => {
       document.removeEventListener("pointerdown", guardComposerInteraction, true);
-      document.removeEventListener("keydown", guardComposerInteraction, true);
     };
   }, [session, dialogView]);
 
