@@ -190,15 +190,10 @@ async function tryOfficialSarvamDubJob(
   }
 }
 
-/**
- * PATH 2: Try creating an instant voice clone from 12s of the original speaker's clip.
- */
-async function tryCreateInstantVoiceClone(
+async function extractSpeakerSampleWav(
   tools: ResolvedMediaTools,
-  apiKey: string,
   inputVideoPath: string,
-  workDir: string,
-  sourceLangCode: string
+  workDir: string
 ): Promise<string | null> {
   if (!tools.ffmpegPath) return null;
   const sampleWav = path.join(workDir, "speaker_sample.wav");
@@ -210,7 +205,7 @@ async function tryCreateInstantVoiceClone(
         "-i",
         inputVideoPath,
         "-t",
-        "12",
+        "15",
         "-vn",
         "-ac",
         "1",
@@ -221,28 +216,53 @@ async function tryCreateInstantVoiceClone(
       { timeout: 30_000 }
     );
     if (!fs.existsSync(sampleWav) || fs.statSync(sampleWav).size < 1000) return null;
+    return sampleWav;
+  } catch (err) {
+    console.warn("[dubbing] sample extract error:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
 
+/**
+ * PATH 2: Try creating an instant voice clone from up to 15s of the original speaker's clip.
+ */
+async function tryCreateInstantVoiceClone(
+  sampleWav: string,
+  apiKey: string,
+  sourceLangCode: string
+): Promise<{ voiceId: string | null; reason?: string }> {
+  try {
     const form = new FormData();
     form.append("file", new Blob([fs.readFileSync(sampleWav)], { type: "audio/wav" }), "sample.wav");
     form.append("name", `clip_speaker_${Date.now()}`);
     form.append("language", sourceLangCode);
-    form.append("remove_background_noise", "true");
 
     const resp = await fetch("https://api.sarvam.ai/voices/create", {
       method: "POST",
       headers: { "api-subscription-key": apiKey },
       body: form,
     });
+    const txt = await resp.text().catch(() => "");
     if (!resp.ok) {
-      const txt = await resp.text().catch(() => "");
-      console.warn(`[dubbing] voice clone create failed (${resp.status}): ${txt.slice(0, 140)}`);
-      return null;
+      console.warn(`[dubbing] voices/create failed (${resp.status}): ${txt.slice(0, 240)}`);
+      return { voiceId: null, reason: `voices/create ${resp.status}` };
     }
-    const data = (await resp.json()) as { voice_id?: string; id?: string };
-    return data.voice_id ?? data.id ?? null;
+    const data = JSON.parse(txt) as {
+      voice_id?: string;
+      id?: string;
+      data?: { voice_id?: string; id?: string };
+    };
+    const voiceId = data.voice_id ?? data.id ?? data.data?.voice_id ?? data.data?.id ?? null;
+    if (!voiceId) {
+      console.warn(`[dubbing] voices/create missing voice_id: ${txt.slice(0, 240)}`);
+      return { voiceId: null, reason: "voices/create missing voice_id" };
+    }
+    console.info(`[dubbing] Created cloned speaker voice: ${voiceId}`);
+    return { voiceId };
   } catch (err) {
-    console.warn("[dubbing] voice clone error:", err instanceof Error ? err.message : err);
-    return null;
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn("[dubbing] voices/create error:", msg);
+    return { voiceId: null, reason: msg };
   }
 }
 
@@ -266,21 +286,61 @@ async function synthesizeWithClonedVoice(
         language_code: targetLangCode,
       }),
     });
+    const raw = await resp.text().catch(() => "");
     if (!resp.ok) {
-      const errText = await resp.text().catch(() => "");
-      console.warn(`[dubbing] voice clone convert failed (${resp.status}): ${errText.slice(0, 140)}`);
+      console.warn(`[dubbing] voices/clone(voice_id) failed (${resp.status}): ${raw.slice(0, 200)}`);
       return false;
     }
-    const data = (await resp.json()) as { audios?: string[]; audio?: string };
-    const b64 = data.audios?.[0] ?? data.audio;
+    const data = JSON.parse(raw) as { audios?: string[]; audio?: string; data?: { audio?: string } };
+    const b64 = data.audios?.[0] ?? data.audio ?? data.data?.audio;
     if (b64) {
       fs.writeFileSync(outWavPath, Buffer.from(b64, "base64"));
       return true;
     }
-  } catch {
-    // fallback handled by caller
+  } catch (err) {
+    console.warn("[dubbing] voices/clone(voice_id) error:", err instanceof Error ? err.message : err);
   }
   return false;
+}
+
+/**
+ * PATH 3: One-shot inline ref_audio voice cloning (no saved voice_id quota needed!).
+ */
+async function synthesizeWithInlineRefAudio(
+  apiKey: string,
+  sampleWavBuffer: Buffer,
+  text: string,
+  targetLangCode: string,
+  outWavPath: string
+): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    const form = new FormData();
+    form.append("ref_audio", new Blob([new Uint8Array(sampleWavBuffer)], { type: "audio/wav" }), "reference.wav");
+    form.append("text", text.slice(0, 950));
+    form.append("language_code", targetLangCode);
+
+    const resp = await fetch("https://api.sarvam.ai/voices/clone", {
+      method: "POST",
+      headers: { "api-subscription-key": apiKey },
+      body: form,
+    });
+    const raw = await resp.text().catch(() => "");
+    if (!resp.ok) {
+      console.warn(`[dubbing] voices/clone(ref_audio) failed (${resp.status}): ${raw.slice(0, 200)}`);
+      return { ok: false, reason: `voices/clone ${resp.status}` };
+    }
+    const data = JSON.parse(raw) as { audios?: string[]; audio?: string; data?: { audio?: string } };
+    const b64 = data.audios?.[0] ?? data.audio ?? data.data?.audio;
+    if (b64) {
+      fs.writeFileSync(outWavPath, Buffer.from(b64, "base64"));
+      return { ok: true };
+    }
+    return { ok: false, reason: "voices/clone empty audio" };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn("[dubbing] voices/clone(ref_audio) error:", msg);
+    return { ok: false, reason: msg };
+  }
 }
 
 async function synthesizeSegmentBulbul(
@@ -373,14 +433,15 @@ export async function dubVideoWithSarvam(
     return { ok: false, segmentsDubbed: 0, method: "none", note: official.reason };
   }
 
-  // 2. Try Instant Voice Cloning from speaker's own 12s sample (preserves speaker identity!)
-  const clonedVoiceId = await tryCreateInstantVoiceClone(
-    tools,
-    apiKey,
-    inputVideoPath,
-    workDir,
-    sourceLanguageCode
-  );
+  // 2. Extract 15s speaker sample for voice cloning (saved voice_id OR one-shot inline ref_audio)
+  const sampleWav = await extractSpeakerSampleWav(tools, inputVideoPath, workDir);
+  const sampleWavBuffer = sampleWav && fs.existsSync(sampleWav) ? fs.readFileSync(sampleWav) : null;
+  const cloneCreate = sampleWav
+    ? await tryCreateInstantVoiceClone(sampleWav, apiKey, sourceLanguageCode)
+    : { voiceId: null, reason: "no sample audio" };
+  const clonedVoiceId = cloneCreate.voiceId;
+  let inlineCloneDisabled = false;
+  let lastCloneReason = cloneCreate.reason;
 
   const dubDir = path.join(workDir, "dub_segments");
   fs.rmSync(dubDir, { recursive: true, force: true });
@@ -397,6 +458,25 @@ export async function dubVideoWithSarvam(
     if (clonedVoiceId) {
       ok = await synthesizeWithClonedVoice(apiKey, clonedVoiceId, cue.text, targetLangCode, wavPath);
       if (ok) usedClone = true;
+    }
+    if (!ok && sampleWavBuffer && !inlineCloneDisabled) {
+      const inline = await synthesizeWithInlineRefAudio(
+        apiKey,
+        sampleWavBuffer,
+        cue.text,
+        targetLangCode,
+        wavPath
+      );
+      if (inline.ok) {
+        ok = true;
+        usedClone = true;
+      } else {
+        lastCloneReason = inline.reason ?? lastCloneReason;
+        // Stop retrying inline clone on 401/403/404 so segment dubbing stays fast.
+        if (inline.reason && /\b(401|403|404)\b/.test(inline.reason)) {
+          inlineCloneDisabled = true;
+        }
+      }
     }
     if (!ok) {
       ok = await synthesizeSegmentBulbul(apiKey, cue.text, targetLangCode, wavPath);
@@ -477,7 +557,7 @@ export async function dubVideoWithSarvam(
     segmentsDubbed: placed.length,
     method: usedClone ? "instant_voice_clone" : "bulbul_replace",
     note: usedClone
-      ? "Cloned speaker voice replacing original audio."
-      : "Dubbed with Sarvam Bulbul voiceover (original audio replaced).",
+      ? "Cloned creator voice (original audio replaced)."
+      : `Dubbed with Sarvam Bulbul voiceover (voice clone unavailable${lastCloneReason ? `: ${lastCloneReason}` : ""}).`,
   };
 }
