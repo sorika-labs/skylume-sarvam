@@ -18,11 +18,11 @@ Most AI workflows force people to bounce between five noisy apps — one for cha
 
 | Mode | Who it's for | What works today |
 | --- | --- | --- |
-| **Work** *(default on Web)* | Research, writing, daily tasks | Zero-setup chat backed by auto-bound `Quick Chats` sandbox, clean results without terminal clutter, powered by **`sarvam-105b`**. |
-| **Code** *(default on Desktop)* | Developers & builders | Full agent harness (`apricity-harness/`) with project folders, file tree, terminal, git diff, reasoning-effort control (`none / low / medium / high`), and optional custom providers (**Anthropic, OpenAI, OpenAI-compatible**). |
-| **Content Studio** | Creators & educators | Upload MP4 or trim a YouTube segment → **`saaras:v4`** word-level sync → CPU OpenCV smart framing (face-track / podcast split) → **8 floating boxless caption templates** → **`mayura:v1`** translation + **Sarvam voice-cloned / Bulbul dubbing** across **11 Indian languages**. |
+| **Work** *(Web + Desktop)* | Research, writing, daily tasks | Zero-setup chat backed by auto-bound `Quick Chats` workspace, **Supabase Auth** (`OK` / `Later` soft prompt, Google + Email), **`sarvam-105b`**, **`glm5.3-flash`** native vision, and **Doc AI OCR fallback** for text-only models. |
+| **Code** *(Desktop only)* | Developers & builders | Full agent harness (`apricity-harness/`) with project folders, file tree, terminal, git diff, reasoning-effort control (`none / low / medium / high`), and optional custom providers (**Anthropic, OpenAI, OpenAI-compatible**). |
+| **Content Studio** *(Guest + Signed-in)* | Creators & educators | Upload MP4 or trim a YouTube segment → **`saaras:v4`** word-level sync → CPU OpenCV smart framing → **8 floating boxless caption templates** → **`mayura:v1`** translation + **Sarvam voice-cloned / Bulbul dubbing** across **11 Indian languages** → **ImageKit CDN** + **Supabase** history. |
 
-Switch smoothly between **Work** and **Code** right from the top-center pill on the Home screen, or jump into **Content Studio** from the left sidebar.
+On **Web**, Apricity runs strictly in **Work** mode (with free guest access to **Content Studio**); on **Desktop**, switch smoothly between **Work** and **Code** from the top-center pill.
 
 ---
 
@@ -142,9 +142,10 @@ Open **`http://localhost:3030`**. Fresh Web sessions open directly into **Work**
 
 ## Design & Security Notes
 
-- **Security:** `SARVAM_API_KEY`, Supabase secret key, and ImageKit private key stay strictly **server-side** inside encrypted HF Space Secrets. In public web mode (`APRICITY_PUBLIC_WEB_MODE=1`), host filesystem browsing and `POST /api/fs/mkdir` are disabled (`403 Forbidden`); Web users pick/create virtual **Cloud Projects** backed by Supabase (`public.projects`).
-- **Ephemeral Storage:** Finished Content Studio videos & SRTs (plus `/api/media/upload` assets) are uploaded directly to **ImageKit CDN** and temporary server files (`uploads/`, `asr_chunks/`, `dub/`, `.ass`) are deleted immediately after processing.
-- **UI & Typography:** Refined midnight-navy dark theme and cool-porcelain light theme, **Matter** / **Matter Mono** typography, animated **Apricity harness** splash reveal, matched scrollable Content Studio captions panel, fullscreen-safe `object-fit: contain` video player, unified `affectUI` shimmer skeletons, and comfortable `32–44px` hit targets (`prefers-reduced-motion` safe).
+- **Security & Auth:** `SARVAM_API_KEY`, Supabase secret key, and ImageKit private key stay strictly **server-side** inside encrypted HF Space Secrets. Real **Supabase Auth** (Google OAuth + Email/Password) with split-screen forced-light UI, non-blocking **`OK / Later`** prompt, and post-login onboarding isolates **all 6 Supabase tables** (`profiles`, `personalization`, `projects`, `conversations`, `messages`, `content_studio_jobs`) per `owner_id`. In public web mode (`APRICITY_PUBLIC_WEB_MODE=1`), host filesystem browsing and `POST /api/fs/mkdir` are disabled (`403 Forbidden`).
+- **Ephemeral Storage & Persistence:** Finished Content Studio videos & SRTs (plus `/api/media/upload` assets) are uploaded directly to **ImageKit CDN** while metadata & chat conversations/messages mirror asynchronously to **Supabase**; temporary server files (`uploads/`, `asr_chunks/`, `dub/`, `.ass`) are deleted immediately after processing.
+- **Vision & OCR Pipeline:** `glm5.3-flash` and `glm5.3` receive uploaded images natively (`supportsImage: true`, `supportsPdf: true`); text-only `sarvam-105b` automatically extracts image/PDF text via **Sarvam Document AI** inside the server proxy.
+- **UI & Typography:** **Steel Slate** theme (light default + charcoal-blue dark), **Matter** / **Matter Mono** typography, animated **Apricity harness** splash reveal, matched scrollable Content Studio captions panel, fullscreen-safe `object-fit: contain` video player, unified `affectUI` shimmer skeletons, and comfortable `32–44px` hit targets (`prefers-reduced-motion` safe).
 - **Attribution:** Selected MIT components adapted from [`flohoeller/affectui`](https://github.com/flohoeller/affectui) (`ShimmerLoader`, `NumberTicker`, `ThinkingLoader`, `LayerStack`) and MIT [`bot-avatars`](https://www.npmjs.com/package/bot-avatars) (animated Clover brand mark). See `apricity-harness/LICENSE` and `apricity-harness/NOTICE.md`.
 
 ## Current Limitations
