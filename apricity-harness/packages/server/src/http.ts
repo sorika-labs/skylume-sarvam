@@ -50,6 +50,10 @@ import { createHostCapabilityStore } from "./hostCapability.js";
 import { resolveMediaTools } from "./content-studio/mediaEngine.js";
 import { mountContentStudioRoutes } from "./content-studio/routes.js";
 import { getSarvamStatus, routeIntent } from "./sarvam.js";
+import {
+  fetchPersonalizationFromSupabase,
+  upsertPersonalizationToSupabase,
+} from "./supabase.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -454,8 +458,17 @@ export function createHttpServer(
     }
   });
 
-  // Apricity Personalization (saved on server; always enforced BELOW core safety policy)
+  // Apricity Personalization (saved on server + optional Supabase sync; always enforced BELOW core safety policy)
   app.get("/api/personalization", async (c) => {
+    const remote = await fetchPersonalizationFromSupabase("default");
+    if (remote) {
+      const tone = TONE_GUIDANCE[remote.tone] ? remote.tone : "friendly";
+      return c.json({
+        nickname: remote.nickname ?? "",
+        tone,
+        instructions: remote.instructions ?? "",
+      });
+    }
     return c.json(await readPersonalizationProfile());
   });
   app.post("/api/personalization", async (c) => {
@@ -474,6 +487,12 @@ export function createHttpServer(
     const dir = getAppConfigDir();
     await mkdir(dir, { recursive: true });
     await writeFile(nodePath.join(dir, "personalization.json"), JSON.stringify(clean, null, 2), "utf8");
+    void upsertPersonalizationToSupabase({
+      scope_key: "default",
+      nickname: clean.nickname,
+      tone: clean.tone,
+      instructions: clean.instructions,
+    });
     return c.json(clean);
   });
 

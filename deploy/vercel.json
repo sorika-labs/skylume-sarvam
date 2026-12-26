@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://YOUR_HF_SPACE.hf.space/api/$1"
+    },
+    {
+      "source": "/ws",
+      "destination": "https://YOUR_HF_SPACE.hf.space/ws"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

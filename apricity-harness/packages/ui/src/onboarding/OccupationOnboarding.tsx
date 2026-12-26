@@ -1,80 +1,105 @@
-import { useSetInterfaceModeWithTelemetry } from "@/lib/appTelemetry.js";
-import { useOnboardingTelemetry } from "@/onboarding/useOnboardingTelemetry.js";
-import { OnboardingHeader } from "@/onboarding/OnboardingHeader.js";
-import { OccupationOnboardingVisual } from "@/onboarding/OccupationOnboardingVisual.js";
-import { occupations, type OccupationValue } from "@/onboarding/occupationOptions.js";
-import { OnboardingModeSelector } from "@/onboarding/OnboardingModeSelector.js";
-import { OnboardingOccupationGrid } from "@/onboarding/OnboardingOccupationGrid.js";
-import { useOnboardingTrigger } from "@/onboarding/useOnboardingTrigger.js";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useSettings } from "@/hooks/useSettingService.js";
+import { ArrowLeft, ArrowRight, Briefcase, Code2, Film, X } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { ApricityBrandMark } from "@/ApricityBrandMark.js";
+import { DesktopWindowControls } from "@/DesktopWindowControls.js";
+import { cn } from "@/components/lib/utils.js";
+import { Button } from "@/components/ui/button.js";
+import { Input } from "@/components/ui/input.js";
+import { useContentStudioStore } from "@/content-studio/contentStudioStore.js";
+import { useWorkspaceModeStore } from "@/content-studio/workspaceModeStore.js";
 import { useOnboardingRecordService } from "@/hooks/useOnboardingRecordService.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
-import { useEffectiveShortcutBindings } from "@/shortcuts/useShortcutBindings.js";
-import { matchesShortcutBinding } from "@/shortcuts/bindings.js";
-import { useApricityIntl } from "@/i18n/IntlProvider.js";
-import { Button } from "@/components/ui/button.js";
-import { Checkbox } from "@/components/ui/checkbox.js";
-import { useApricityStore } from "@/store/StoreProvider.js";
+import { useSettings } from "@/hooks/useSettingService.js";
 import type { InterfaceMode } from "@/lib/interfaceMode.js";
-import { logger } from "@/logger.js";
-import { DesktopWindowControls } from "@/DesktopWindowControls.js";
-import type { OnboardingRecordEntry } from "@apricity/shared";
+import { useOnboardingTrigger } from "@/onboarding/useOnboardingTrigger.js";
+import { useApricityStore } from "@/store/StoreProvider.js";
 
-/** 追加本地引导记录（userId 由 host 补全）；channel 缺失挂起时 5 秒超时按写失败处理。 */
-async function appendOnboardingRecord(
-  service: NonNullable<ReturnType<typeof useOnboardingRecordService>>,
-  deviceMid: string,
-  entry: Parameters<typeof service.appendRecord>[1],
-): Promise<void> {
-  await Promise.race([
-    service.appendRecord(deviceMid, entry),
-    new Promise((_, reject) => setTimeout(() => reject(new Error("appendRecord timeout")), 5000)),
-  ]);
+const PERSONALIZATION_STORAGE_KEY = "apricity-personalization-profile";
+const TONE_OPTIONS = [
+  { id: "friendly", label: "Friendly" },
+  { id: "concise", label: "Concise" },
+  { id: "professional", label: "Professional" },
+  { id: "direct", label: "Direct" },
+  { id: "playful", label: "Playful" },
+] as const;
+
+type ToneId = (typeof TONE_OPTIONS)[number]["id"];
+type StartDestination = "work" | "code" | "studio";
+
+const START_OPTIONS: ReadonlyArray<{
+  id: StartDestination;
+  title: string;
+  description: string;
+  Icon: typeof Briefcase;
+}> = [
+  {
+    id: "work",
+    title: "Work",
+    description: "Research, writing, and daily tasks with clean results.",
+    Icon: Briefcase,
+  },
+  {
+    id: "code",
+    title: "Code",
+    description: "Full project folders, terminal, diffs, and subagents.",
+    Icon: Code2,
+  },
+  {
+    id: "studio",
+    title: "Content Studio",
+    description: "Indic captions, smart framing, and voice-cloned dubbing.",
+    Icon: Film,
+  },
+];
+
+function readLocalProfile(): { nickname: string; tone: ToneId; instructions: string } {
+  try {
+    const raw = window.localStorage.getItem(PERSONALIZATION_STORAGE_KEY);
+    if (!raw) return { nickname: "", tone: "friendly", instructions: "" };
+    const parsed = JSON.parse(raw) as {
+      nickname?: unknown;
+      tone?: unknown;
+      instructions?: unknown;
+    };
+    const tone = TONE_OPTIONS.some((t) => t.id === parsed.tone)
+      ? (parsed.tone as ToneId)
+      : "friendly";
+    return {
+      nickname: typeof parsed.nickname === "string" ? parsed.nickname : "",
+      tone,
+      instructions: typeof parsed.instructions === "string" ? parsed.instructions : "",
+    };
+  } catch {
+    return { nickname: "", tone: "friendly", instructions: "" };
+  }
 }
 
+/**
+ * Clean 2-step Apricity Welcome onboarding:
+ *   Step 1: Nickname + Reply Tone (persisted locally + synced to /api/personalization)
+ *   Step 2: Choose starting workspace (Work, Code, or Content Studio)
+ */
 export function OccupationOnboarding({
   children,
   showWindowControls = false,
   showChildrenWhileLoading = false,
-  isMacDesktop,
-  isWindowsDesktop,
 }: {
   children: ReactNode;
-  /** Windows/Linux 自绘窗控：引导全屏覆盖主界面（含标题栏），需在此补最小化/最大化/关闭。 */
   showWindowControls?: boolean;
-  /** 独立设置页不依赖引导设置加载，避免应用级引导外层遮住设置内容。 */
   showChildrenWhileLoading?: boolean;
   isMacDesktop?: boolean;
   isWindowsDesktop?: boolean;
 }) {
-  const { settings, update } = useSettings();
+  const { update } = useSettings();
   const platform = usePlatform();
   const onboardingRecord = useOnboardingRecordService();
-  const shortcutBindings = useEffectiveShortcutBindings();
   const requested = useApricityStore((state) => state.newUserOnboardingOpen);
   const setRequested = useApricityStore((state) => state.setNewUserOnboardingOpen);
-  // 登录态变化（useRootOAuthEffects 登录成功后 setUser）时按 userId 重新判定是否触发引导。
   const userId = useApricityStore((state) => state.user?.id) ?? null;
-  const { intl } = useApricityIntl();
-  const t = (key: string) => intl.formatMessage({ id: `occupationOnboarding.${key}` });
-  const [occupation, setOccupation] = useState<OccupationValue | null>("developer");
-  const savedInterfaceMode = useApricityStore((state) => state.interfaceMode);
   const setInterfaceMode = useApricityStore((state) => state.setInterfaceMode);
-  const applyInterfaceMode = useSetInterfaceModeWithTelemetry(platform, "app.onboarding");
-  // mode 为 null 表示模式页被"跳过"（跳过是显式答案，记录里保留 null 而非兜底值）。
-  const [mode, setMode] = useState<InterfaceMode | null>(savedInterfaceMode);
-  const [step, setStep] = useState<0 | 1 | 2>(0);
-  const preferences = step === 2;
-  const requestOnboardingDialog = useApricityStore((state) => state.requestOnboardingDialog);
-  const [migration, setMigration] = useState(false);
-  const [memory, setMemory] = useState(savedInterfaceMode === "office");
-  const [suggestions, setSuggestions] = useState(savedInterfaceMode === "office");
-  const suggestionsEditedRef = useRef(false);
-  const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false);
-  const [error, setError] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const openContentStudio = useWorkspaceModeStore((state) => state.openContentStudio);
+  const resetStudio = useContentStudioStore((state) => state.newProject);
+
   const loadDeviceMid = useCallback(() => platform.getDeviceId(), [platform]);
   const [needsOnboarding, markOnboarded] = useOnboardingTrigger({
     onboardingRecord,
@@ -82,341 +107,255 @@ export function OccupationOnboarding({
     loadDeviceMid,
     update,
   });
-  const onboardingVisible = requested || (needsOnboarding === true && !dismissed);
-  const captureEnd = useOnboardingTelemetry({
-    platform,
-    visible:
-      Boolean(settings) &&
-      onboardingVisible &&
-      (requested || needsOnboarding !== null || Boolean(settings?.onboardingOccupation)),
-    step,
-    occupation,
-    mode,
-    memory,
-    suggestions,
-    migration,
-  });
-  const closeOnboarding = useCallback(() => {
-    if (savingRef.current) return;
-    captureEnd("close", intl.formatMessage({ id: "occupationOnboarding.close" }))();
-    setStep(0);
-    setDismissed(true);
-    setRequested(false);
-    if (onboardingRecord) {
-      void onboardingRecord.dismissOnboarding(platform.getDeviceId()).catch((cause: unknown) => {
-        logger.warn("[occupation-onboarding] Failed to persist dismiss decision", { error: String(cause) });
-      });
-    }
-  }, [captureEnd, intl, onboardingRecord, platform, setRequested]);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        shortcutBindings.toggleInterfaceMode.some((binding) =>
-          matchesShortcutBinding(event, binding),
-        )
-      ) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (saving) return;
-        const nextMode = savedInterfaceMode === "office" ? "coding" : "office";
-        setInterfaceMode(nextMode);
-        setMode(nextMode);
-        if (nextMode !== mode) {
-          setMemory(nextMode === "office");
-          if (nextMode === "office" && !suggestionsEditedRef.current) setSuggestions(true);
-        }
-        return;
-      }
-      if (event.key === "Escape" && onboardingVisible && !saving) {
-        // 直接退出不改偏好；首次引导会持久化 dismissed，避免下次启动重复展示。
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        closeOnboarding();
-        return;
-      }
-      if (
-        !shortcutBindings.openOnboarding.some((binding) => matchesShortcutBinding(event, binding))
-      )
-        return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (saving) return;
-      // 关闭调试引导不保存偏好，也不把首次引导标记为已完成。
-      if (onboardingVisible) {
-        closeOnboarding();
-      } else {
-        setRequested(true);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [
-    closeOnboarding,
-    shortcutBindings,
-    setRequested,
-    onboardingVisible,
-    saving,
-    savedInterfaceMode,
-    setInterfaceMode,
-    mode,
-  ]);
-  // 引导再次打开（换账号触发 / 快捷键手动打开）时，用该用户在 record 里的最近作答预填，
-  // 而不是每次都从写死的默认选项开始；跳过页记 null 的字段落默认值。
-  const [latestEntry, setLatestEntry] = useState<OnboardingRecordEntry | null>(null);
-  // 预填异步后到时不得覆盖用户已经做出的选择。
-  const userEditedRef = useRef(false);
-  useEffect(() => {
-    if (!onboardingRecord) return;
-    let cancelled = false;
-    onboardingRecord.getLatestEntry().then(
-      (entry) => {
-        if (!cancelled) setLatestEntry(entry);
-      },
-      (cause) => {
-        logger.warn("[occupation-onboarding] Failed to load prefilled answers", { error: String(cause) });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [onboardingRecord, userId]);
-  const markUserEdited = () => {
-    userEditedRef.current = true;
-  };
 
-  const applyLatestEntry = () => {
-    const entry = latestEntry;
+  const [dismissed, setDismissed] = useState(false);
+  const [step, setStep] = useState<0 | 1>(0);
+  const [nickname, setNickname] = useState("");
+  const [tone, setTone] = useState<ToneId>("friendly");
+  const [destination, setDestination] = useState<StartDestination>("work");
+  const [saving, setSaving] = useState(false);
+
+  const visible = requested || (needsOnboarding === true && !dismissed);
+
+  useEffect(() => {
+    if (!visible) return;
+    const local = readLocalProfile();
+    setNickname(local.nickname);
+    setTone(local.tone);
     setStep(0);
-    setOccupation(
-      entry?.occupation && (occupations as readonly string[]).includes(entry.occupation)
-        ? (entry.occupation as OccupationValue)
-        : "developer",
-    );
-    const initialMode = entry?.interfaceMode ?? savedInterfaceMode;
-    setMode(initialMode);
-    // 编程模式默认关闭主动工作记忆；办公模式才恢复该用户之前的勾选。
-    setMemory(initialMode === "office" && (entry?.memoryEnabled ?? true));
-    setSuggestions(entry?.proactiveSuggestionsEnabled ?? initialMode === "office");
-    setMigration(false);
-    setError(false);
-  };
-  useEffect(() => {
-    if (!requested) return;
-    userEditedRef.current = false;
-    suggestionsEditedRef.current = false;
-    applyLatestEntry();
-    // latestEntry 异步到达时若引导已打开，重新预填一次（用户未交互前覆盖默认值）。
-  }, [requested]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!onboardingVisible || userEditedRef.current) return;
-    applyLatestEntry();
-    // eslint-disable-line react-hooks/exhaustive-deps
-  }, [latestEntry]);
-  if (!settings) return showChildrenWhileLoading ? <>{children}</> : null;
-  // 判定进行中先不渲染，避免引导闪现后立即消失（判定为需引导）或先闪引导再进主界面。
-  // 只有疑似首跑（settings 里也没有职业）才等待记录判定；存量用户（已有
-  // onboardingOccupation）不等 RPC 直接进主界面，杜绝黑屏。
-  if (!requested && needsOnboarding === null && !settings.onboardingOccupation) return null;
-  if (!onboardingVisible) return <>{children}</>;
-  const save = async (skip = false) => {
-    if (savingRef.current) return;
-    savingRef.current = true;
-    const reportEnd = captureEnd(skip ? "skip" : "start", t(skip ? "skip" : "start"));
-    setSaving(true);
-    setError(false);
-    try {
-      // 卡片是草稿；实际应用才报切换，后续偏好保存失败重试也不重报同值。
-      if (mode) applyInterfaceMode(mode);
-      logger.info("[occupation-onboarding] Saving preferences", { interfaceMode: mode });
-      await update({
-        // settings 侧保持既有语义：跳过落保守默认值（职业 other / 偏好关），
-        // "跳过也算答案"的区分度只体现在 onboarding-record.json 里。
-        onboardingOccupation: occupation ?? "other",
-        memoryEnabled: skip ? false : memory,
-        proactiveSuggestionsEnabled: !skip && mode === "office" && suggestions,
-      });
-      reportEnd();
-      // 保存成功就是本次引导的终点；本地记录失败不应留下可再次上报的引导页面。
-      setStep(0);
+  }, [visible]);
+
+  const finish = useCallback(
+    async (selected: StartDestination | null) => {
+      if (saving) return;
+      setSaving(true);
+      const existing = readLocalProfile();
+      const profile = {
+        nickname: nickname.trim().slice(0, 60),
+        tone,
+        instructions: existing.instructions,
+      };
+      try {
+        window.localStorage.setItem(PERSONALIZATION_STORAGE_KEY, JSON.stringify(profile));
+      } catch {
+        // ignore storage errors
+      }
+      void fetch("/api/personalization", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(profile),
+      }).catch(() => {});
+
+      if (selected === "work" || selected === "code") {
+        const nextMode: InterfaceMode = selected === "code" ? "coding" : "office";
+        setInterfaceMode(nextMode);
+      } else if (selected === "studio") {
+        resetStudio();
+        openContentStudio();
+      }
+
+      try {
+        await update({ onboardingOccupation: "developer" } as never);
+      } catch {
+        // non-fatal on standalone web
+      }
+      markOnboarded();
       setDismissed(true);
       setRequested(false);
-      if (!skip && migration) requestOnboardingDialog();
-      logger.info("[occupation-onboarding] Preferences saved", { interfaceMode: mode });
-      if (onboardingRecord) {
-        try {
-          // 追加本地引导记录（userId 由 host 按登录态补全），后续上传服务器。
-          // appendRecord 走 RPC，channel 缺失时会挂起导致保存按钮永远转圈，加超时保护。
-          // 跳过是显式答案：该页被跳过时记 null（occupation 在第 1 步跳过时已是 null，
-          // mode 在第 2 步跳过时置 null，偏好页整体跳过时两个布尔记 null）。
-          await appendOnboardingRecord(onboardingRecord, platform.getDeviceId(), {
-            occupation,
-            interfaceMode: mode,
-            memoryEnabled: skip ? null : memory,
-            proactiveSuggestionsEnabled: skip ? null : mode === "office" && suggestions,
-            completedAt: new Date().toISOString(),
-          });
-          markOnboarded();
-        } catch (cause) {
-          // 偏好已保存成功，记录写失败只留 warn 日志，不打断用户；下次启动按记录会再次触发引导。
-          logger.warn("[occupation-onboarding] Failed to write onboarding record", { error: String(cause) });
-        }
-      }
-    } catch (cause) {
-      logger.warn("[occupation-onboarding] Failed to save preferences", { error: String(cause) });
-      setError(true);
-    } finally {
-      savingRef.current = false;
       setSaving(false);
-    }
-  };
+    },
+    [markOnboarded, nickname, openContentStudio, resetStudio, saving, setInterfaceMode, setRequested, tone, update],
+  );
+
+  if (!visible) {
+    return <>{children}</>;
+  }
+
   return (
-    <main
-      aria-label={t("title")}
-      data-testid="onboarding-page"
-      className="relative flex h-dvh w-full min-h-0 flex-col overflow-hidden bg-background text-foreground"
-    >
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-12 [app-region:drag]" />
-      {/* 与 Settings 相同，计入 Workspace 的 4px 外层留白、1px 边框和 8px 内边距。 */}
-      {showWindowControls ? (
-        <div className="absolute right-1 top-1 z-30 mt-px mr-px flex h-12 items-center px-2">
-          <DesktopWindowControls />
-        </div>
-      ) : null}
-      <div className="relative grid min-h-0 flex-1 grid-cols-1 gap-0 lg:grid-cols-2 lg:gap-1 lg:p-1">
-        <div className="flex min-h-0 flex-col pt-12 [@media(max-height:740px)]:pt-10">
-          <OnboardingHeader
-            step={step}
-            saving={saving}
-            t={t}
-            onBack={() => setStep(step === 2 ? 1 : 0)}
-            onClose={closeOnboarding}
-          />
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-4 sm:px-10">
-            {/* 自动外边距让短内容居中，长内容从顶部正常滚动，不影响固定导航。 */}
-            <div className="mx-auto my-auto w-full max-w-lg shrink-0">
-              <section className="flex w-full flex-col">
-                <div className="w-full">
-                  <h1 className="text-ui-xl font-semibold tracking-tight text-center">
-                    {t(preferences ? "preferences" : step === 1 ? "modeTitle" : "title")}
-                  </h1>
-                  <p className="mx-auto mt-3 max-w-md text-center text-ui-base leading-relaxed text-foreground-subtle">
-                    {t(
-                      preferences
-                        ? "preferencesDescription"
-                        : step === 1
-                          ? "modeDescription"
-                          : "description",
-                    )}
-                  </p>
-                  {step === 1 ? (
-                    <OnboardingModeSelector
-                      mode={mode}
-                      saving={saving}
-                      onSelect={(value) => {
-                        markUserEdited();
-                        // 重选当前编程模式也应清除旧记录带来的默认勾选。
-                        setMemory(value === "office");
-                        if (value !== mode) {
-                          if (value === "office" && !suggestionsEditedRef.current)
-                            setSuggestions(true);
-                        }
-                        setMode(value);
-                      }}
-                      label={t("modeTitle")}
-                      formatLabel={(key) => t(key)}
-                    />
-                  ) : preferences ? (
-                    <div className="mt-8 space-y-3">
-                      {(["suggestions", "memory", "migration"] as const)
-                        .filter((key) => key !== "suggestions" || mode === "office")
-                        .map((key) => (
-                          <label
-                            key={key}
-                            className="grid cursor-pointer grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 rounded-xl border border-card-border bg-card dark:bg-surface/40 p-5 text-ui-base transition-colors hover:bg-surface-hover"
-                          >
-                            <Checkbox
-                              checked={
-                                key === "migration"
-                                  ? migration
-                                  : key === "memory"
-                                    ? memory
-                                    : suggestions
-                              }
-                              disabled={saving}
-                              onCheckedChange={(checked) => {
-                                markUserEdited();
-                                if (key === "migration") setMigration(checked === true);
-                                else if (key === "memory") setMemory(checked === true);
-                                else {
-                                  suggestionsEditedRef.current = true;
-                                  setSuggestions(checked === true);
-                                }
-                              }}
-                            />
-                            <span className="font-medium">{t(key)}</span>
-                            <span className="col-start-2 text-ui-sm font-normal text-foreground-subtle">
-                              {t(`${key}Description`)}
-                            </span>
-                          </label>
-                        ))}
-                    </div>
-                  ) : (
-                    <OnboardingOccupationGrid
-                      occupation={occupation}
-                      saving={saving}
-                      onSelect={(value) => {
-                        markUserEdited();
-                        setOccupation(value);
-                      }}
-                      label={t("title")}
-                      formatLabel={(value) => t(value)}
-                    />
-                  )}
-                  {error ? (
-                    <p role="alert" className="mt-4 text-ui-sm text-destructive">
-                      {t("error")}
-                    </p>
-                  ) : null}
-                </div>
-                <footer className="mt-6 flex flex-col gap-3 [@media(max-height:740px)]:mt-4 [@media(max-height:740px)]:gap-1">
-                  <Button
-                    variant="link"
-                    disabled={saving}
-                    className="order-2 h-9 self-center rounded-xl px-3 text-ui-base text-foreground-subtle"
-                    onClick={() => {
-                      markUserEdited();
-                      if (preferences) void save(true);
-                      else {
-                        if (step === 0) setOccupation(null);
-                        else setMode(null);
-                        setStep(step === 0 ? 1 : 2);
-                      }
-                    }}
-                  >
-                    {t("skip")}
-                  </Button>
-                  <div className="flex w-full gap-3">
-                    <Button
-                      disabled={saving || (step === 0 && !occupation)}
-                      className="h-11 flex-1 rounded-xl px-5 text-ui-base"
-                      onClick={() => {
-                        if (!preferences) setStep(step === 0 ? 1 : 2);
-                        else void save();
-                      }}
-                    >
-                      {t(saving ? "saving" : preferences ? "start" : "continue")}
-                    </Button>
-                  </div>
-                </footer>
-              </section>
-            </div>
+    <>
+      {showChildrenWhileLoading ? children : null}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Welcome to Apricity"
+        data-testid="apricity-onboarding"
+        className="fixed inset-0 z-50 flex flex-col bg-background text-foreground"
+      >
+        <header className="flex h-14 shrink-0 items-center justify-between px-4 sm:px-6">
+          <ApricityBrandMark />
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="default"
+              onClick={() => void finish(null)}
+              aria-label="Skip setup"
+            >
+              Skip
+              <X className="size-4" />
+            </Button>
+            {showWindowControls ? <DesktopWindowControls /> : null}
           </div>
-        </div>
-        <OccupationOnboardingVisual
-          isMacDesktop={isMacDesktop}
-          isWindowsDesktop={isWindowsDesktop}
-        />
+        </header>
+
+        <main className="flex flex-1 items-center justify-center overflow-y-auto px-4 py-8 sm:px-6">
+          <div className="w-full max-w-lg">
+            <div className="mb-8 flex items-center gap-2" aria-hidden="true">
+              <span
+                className={cn(
+                  "h-1.5 flex-1 rounded-full transition-colors duration-200",
+                  step >= 0 ? "bg-foreground" : "bg-border",
+                )}
+              />
+              <span
+                className={cn(
+                  "h-1.5 flex-1 rounded-full transition-colors duration-200",
+                  step >= 1 ? "bg-foreground" : "bg-border",
+                )}
+              />
+            </div>
+
+            {step === 0 ? (
+              <div key="step-profile" className="ui-panel-enter space-y-6">
+                <div className="space-y-2">
+                  <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-foreground">
+                    Welcome to Apricity
+                  </h1>
+                  <p className="text-ui-base text-foreground-subtle">
+                    One calm workspace for Work, Code, and Indic video.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <label
+                    htmlFor="apricity-onboarding-nickname"
+                    className="block text-ui-base font-medium text-foreground"
+                  >
+                    What should I call you?
+                  </label>
+                  <Input
+                    id="apricity-onboarding-nickname"
+                    size="lg"
+                    value={nickname}
+                    maxLength={60}
+                    placeholder="Your name or nickname"
+                    onChange={(e) => setNickname(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") setStep(1);
+                    }}
+                    className="h-11 rounded-[10px]"
+                  />
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="text-ui-base font-medium text-foreground">Preferred tone</div>
+                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Preferred tone">
+                    {TONE_OPTIONS.map((option) => {
+                      const selected = tone === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setTone(option.id)}
+                          className={cn(
+                            "inline-flex h-10 items-center rounded-full border px-4 text-[13.5px] font-medium transition-[background-color,border-color,color,transform] duration-100 active:scale-[0.97]",
+                            selected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-card text-foreground-subtle hover:border-border-hover hover:text-foreground",
+                          )}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="h-11 rounded-[10px] px-6"
+                    onClick={() => setStep(1)}
+                  >
+                    Continue
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div key="step-mode" className="ui-panel-enter space-y-6">
+                <div className="space-y-2">
+                  <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-foreground">
+                    {nickname.trim() ? `Ready, ${nickname.trim()}?` : "Where do you want to start?"}
+                  </h1>
+                  <p className="text-ui-base text-foreground-subtle">
+                    Switch anytime from the home screen or sidebar.
+                  </p>
+                </div>
+
+                <div className="space-y-2.5" role="radiogroup" aria-label="Starting workspace">
+                  {START_OPTIONS.map(({ id, title, description, Icon }) => {
+                    const selected = destination === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setDestination(id)}
+                        className={cn(
+                          "flex min-h-[68px] w-full items-center gap-4 rounded-xl border px-4 py-3.5 text-left transition-[background-color,border-color,transform] duration-100 active:scale-[0.99]",
+                          selected
+                            ? "border-foreground bg-surface"
+                            : "border-border bg-card hover:border-border-hover hover:bg-surface-hover",
+                        )}
+                      >
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-foreground">
+                          <Icon className="size-5" strokeWidth={1.75} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-medium text-foreground">
+                            {title}
+                          </span>
+                          <span className="mt-0.5 block text-ui-sm text-foreground-subtle">
+                            {description}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="lg"
+                    className="h-11 rounded-[10px]"
+                    onClick={() => setStep(0)}
+                  >
+                    <ArrowLeft className="size-4" />
+                    Back
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={saving}
+                    className="h-11 rounded-[10px] px-6"
+                    onClick={() => void finish(destination)}
+                  >
+                    {saving ? "Starting…" : "Open Apricity"}
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
       </div>
-    </main>
+    </>
   );
 }
