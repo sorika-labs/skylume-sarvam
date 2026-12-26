@@ -104,10 +104,10 @@ export function buildBuiltinProviderConfigJson(params: BuiltinProviderConfigPara
             contextWindow: 131072,
             inputFormat: {
               supportsText: true,
-              supportsImage: false,
+              supportsImage: true,
               supportsVideo: false,
               supportsAudio: false,
-              supportsPdf: false,
+              supportsPdf: true,
             },
             outputFormat: {
               supportsText: true,
@@ -133,7 +133,7 @@ export function buildBuiltinProviderConfigJson(params: BuiltinProviderConfigPara
 
   return JSON.stringify({
     schemaVersion: 1,
-    revision: 1,
+    revision: 2,
     config: {
       providerConfigRules: {
         templateRules: CUSTOM_PROVIDER_TEMPLATES,
