@@ -41,6 +41,7 @@ import {
 } from "@apricity/client";
 
 import { createLocalWebAuthService } from "./local-mode/auth.js";
+import { installApiAuthInterceptor, SupabaseAuthGate } from "./auth/SupabaseAuthGate.js";
 import {
   ConversationShareLandingLoader,
   ConversationShareLandingStatus,
@@ -1807,6 +1808,7 @@ async function bootstrapExternalRelayWebRemoteControl(
 }
 
 async function bootstrapWebApp() {
+  installApiAuthInterceptor();
   const params = new URLSearchParams(window.location.search);
   if (isWebRemoteControlRoute()) {
     document.documentElement.lang = resolveWebRemoteControlScreenLocale(navigator.language);
@@ -1850,23 +1852,25 @@ async function bootstrapWebApp() {
 
     root.render(
       <AppErrorBoundary>
-        <ApricityIntlProvider
-          settingService={services.settingService}
-          broadcastService={services.broadcastService}
-        >
-          <Root
-            services={services}
-            platform={platform}
-            initialWorkspaceAbsPath={bootstrap.initialWorkspaceAbsPath}
-            initialWorkspaceIdentity={bootstrap.initialWorkspaceIdentity}
-            initialTaskId={bootstrap.initialTaskId}
-            restoreSession={bootstrap.restoreSession}
-            allowOpenWorkspace={bootstrap.allowOpenWorkspace}
-            preferDirectoryBrowser
-            supportsEmbeddedBrowser={false}
-            allowRemoteWorkspace={false}
-          />
-        </ApricityIntlProvider>
+        <SupabaseAuthGate>
+          <ApricityIntlProvider
+            settingService={services.settingService}
+            broadcastService={services.broadcastService}
+          >
+            <Root
+              services={services}
+              platform={platform}
+              initialWorkspaceAbsPath={bootstrap.initialWorkspaceAbsPath}
+              initialWorkspaceIdentity={bootstrap.initialWorkspaceIdentity}
+              initialTaskId={bootstrap.initialTaskId}
+              restoreSession={bootstrap.restoreSession}
+              allowOpenWorkspace={bootstrap.allowOpenWorkspace}
+              preferDirectoryBrowser
+              supportsEmbeddedBrowser={false}
+              allowRemoteWorkspace={false}
+            />
+          </ApricityIntlProvider>
+        </SupabaseAuthGate>
       </AppErrorBoundary>,
     );
   } catch (error) {

@@ -55,7 +55,13 @@ import {
   createCloudProjectInSupabase,
   deleteCloudProjectInSupabase,
   fetchPersonalizationFromSupabase,
+  isSupabaseConfigured,
   listCloudProjectsFromSupabase,
+  resolveUserFromAuthHeader,
+  supabaseRefreshSession,
+  supabaseSignIn,
+  supabaseSignOut,
+  supabaseSignUp,
   upsertPersonalizationToSupabase,
 } from "./supabase.js";
 
@@ -487,9 +493,81 @@ export function createHttpServer(
     await writeFile(cloudProjectsFallbackFile, JSON.stringify(items, null, 2), "utf8");
   }
 
-  // Virtual cloud projects backed by Supabase (server filesystem is never exposed to web users).
+  // === Supabase Auth Endpoints (keys stay strictly server-side) ===
+  app.get("/api/auth/status", (c) => c.json({ configured: isSupabaseConfigured() }));
+
+  app.post("/api/auth/signup", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      email?: unknown;
+      password?: unknown;
+      displayName?: unknown;
+    } | null;
+    const email = typeof body?.email === "string" ? body.email.trim() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
+    const displayName = typeof body?.displayName === "string" ? body.displayName.trim() : "";
+    if (!email || !email.includes("@")) {
+      return c.json({ error: "Enter a valid email address." }, 400);
+    }
+    if (password.length < 6) {
+      return c.json({ error: "Password must be at least 6 characters." }, 400);
+    }
+    const result = await supabaseSignUp({ email, password, displayName });
+    if (result.error || !result.session) {
+      return c.json({ error: result.error ?? "Signup failed." }, (result.status ?? 400) as 400);
+    }
+    return c.json({ session: result.session }, 201);
+  });
+
+  app.post("/api/auth/login", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      email?: unknown;
+      password?: unknown;
+    } | null;
+    const email = typeof body?.email === "string" ? body.email.trim() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
+    if (!email || !password) {
+      return c.json({ error: "Enter your email and password." }, 400);
+    }
+    const result = await supabaseSignIn({ email, password });
+    if (result.error || !result.session) {
+      return c.json({ error: result.error ?? "Invalid email or password." }, (result.status ?? 401) as 401);
+    }
+    return c.json({ session: result.session });
+  });
+
+  app.post("/api/auth/refresh", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { refreshToken?: unknown } | null;
+    const refreshToken = typeof body?.refreshToken === "string" ? body.refreshToken.trim() : "";
+    if (!refreshToken) {
+      return c.json({ error: "Missing refresh token." }, 400);
+    }
+    const result = await supabaseRefreshSession(refreshToken);
+    if (result.error || !result.session) {
+      return c.json({ error: result.error ?? "Session expired." }, 401);
+    }
+    return c.json({ session: result.session });
+  });
+
+  app.get("/api/auth/me", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (!user) {
+      return c.json({ error: "Not authenticated." }, 401);
+    }
+    return c.json({ user });
+  });
+
+  app.post("/api/auth/logout", async (c) => {
+    const authHeader = c.req.header("authorization");
+    if (authHeader?.startsWith("Bearer ")) {
+      await supabaseSignOut(authHeader.slice(7));
+    }
+    return c.json({ ok: true });
+  });
+
+  // Virtual cloud projects backed by Supabase (scoped strictly to authenticated owner_id).
   app.get("/api/cloud-projects", async (c) => {
-    const remoteRows = await listCloudProjectsFromSupabase();
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    const remoteRows = await listCloudProjectsFromSupabase(user?.id ?? null);
     if (remoteRows !== null) {
       const projects: CloudProjectItem[] = [];
       for (const row of remoteRows) {
@@ -543,7 +621,13 @@ export function createHttpServer(
     const slug = `${slugifyProjectName(name)}-${randomUUID().slice(0, 6)}`;
     const mode = body?.mode === "coding" ? "coding" : "office";
 
-    const createdRemote = await createCloudProjectInSupabase({ name, slug, mode });
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    const createdRemote = await createCloudProjectInSupabase({
+      name,
+      slug,
+      mode,
+      ownerId: user?.id ?? null,
+    });
     if (createdRemote) {
       const workspacePath = resolveCloudWorkspaceDir(createdRemote.id);
       await mkdir(workspacePath, { recursive: true });
@@ -585,7 +669,8 @@ export function createHttpServer(
     if (!id) {
       return c.json({ error: "Missing project id." }, 400);
     }
-    const deletedRemote = await deleteCloudProjectInSupabase(id);
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    const deletedRemote = await deleteCloudProjectInSupabase(id, user?.id ?? null);
     if (!deletedRemote) {
       const existing = await readFallbackCloudProjects();
       await writeFallbackCloudProjects(existing.filter((item) => item.id !== id));
@@ -626,9 +711,11 @@ export function createHttpServer(
     }
   });
 
-  // Apricity Personalization (saved on server + optional Supabase sync; always enforced BELOW core safety policy)
+  // Apricity Personalization (saved per authenticated user in Supabase; always enforced BELOW core safety policy)
   app.get("/api/personalization", async (c) => {
-    const remote = await fetchPersonalizationFromSupabase("default");
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    const scopeKey = user?.id ?? "default";
+    const remote = await fetchPersonalizationFromSupabase(scopeKey);
     if (remote) {
       const tone = TONE_GUIDANCE[remote.tone] ? remote.tone : "friendly";
       return c.json({
@@ -640,6 +727,8 @@ export function createHttpServer(
     return c.json(await readPersonalizationProfile());
   });
   app.post("/api/personalization", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    const scopeKey = user?.id ?? "default";
     const body = (await c.req.json().catch(() => null)) as Partial<PersonalizationProfile> | null;
     if (!body || typeof body !== "object") {
       return c.json({ error: { message: "Invalid personalization payload." } }, 400);
@@ -656,7 +745,8 @@ export function createHttpServer(
     await mkdir(dir, { recursive: true });
     await writeFile(nodePath.join(dir, "personalization.json"), JSON.stringify(clean, null, 2), "utf8");
     void upsertPersonalizationToSupabase({
-      scope_key: "default",
+      scope_key: scopeKey,
+      owner_id: user?.id ?? null,
       nickname: clean.nickname,
       tone: clean.tone,
       instructions: clean.instructions,

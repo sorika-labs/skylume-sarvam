@@ -5,9 +5,258 @@
  */
 export interface SupabasePersonalizationRow {
   scope_key: string;
+  owner_id?: string | null;
   nickname: string;
   tone: string;
   instructions: string;
+}
+
+export interface SupabaseAuthUser {
+  id: string;
+  email: string;
+  displayName: string;
+}
+
+export interface SupabaseAuthSession {
+  user: SupabaseAuthUser;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn?: number;
+}
+
+const verifiedUserCache = new Map<string, { user: SupabaseAuthUser; expiresAt: number }>();
+
+function mapSupabaseUser(raw: {
+  id?: string;
+  email?: string;
+  user_metadata?: { display_name?: string; full_name?: string; name?: string };
+}): SupabaseAuthUser | null {
+  if (!raw?.id || !raw?.email) return null;
+  const displayName =
+    raw.user_metadata?.display_name ||
+    raw.user_metadata?.full_name ||
+    raw.user_metadata?.name ||
+    raw.email.split("@")[0] ||
+    "User";
+  return { id: raw.id, email: raw.email, displayName };
+}
+
+export async function upsertProfileToSupabase(user: SupabaseAuthUser): Promise<void> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return;
+  try {
+    await fetch(`${cfg.url}/rest/v1/profiles`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates",
+      },
+      body: JSON.stringify({
+        auth_user_id: user.id,
+        email: user.email,
+        display_name: user.displayName,
+      }),
+    });
+  } catch {
+    // non-fatal
+  }
+}
+
+export async function supabaseSignUp(input: {
+  email: string;
+  password: string;
+  displayName?: string;
+}): Promise<{ session?: SupabaseAuthSession; error?: string; status?: number }> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return { error: "Supabase Auth is not configured on the server.", status: 503 };
+  const email = input.email.trim().toLowerCase();
+  const displayName = (input.displayName ?? "").trim().slice(0, 60) || email.split("@")[0] || "User";
+  try {
+    // Create confirmed user via admin API so signup is instant without email spam-folder blockers.
+    const adminResp = await fetch(`${cfg.url}/auth/v1/admin/users`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email,
+        password: input.password,
+        email_confirm: true,
+        user_metadata: { display_name: displayName },
+      }),
+    });
+    if (!adminResp.ok) {
+      const errBody = (await adminResp.json().catch(() => null)) as {
+        msg?: string;
+        message?: string;
+        error_description?: string;
+      } | null;
+      const msg =
+        errBody?.msg || errBody?.message || errBody?.error_description || "Could not create account.";
+      const friendly = /already.*registered|already exists|duplicate/i.test(msg)
+        ? "An account with this email already exists. Try signing in."
+        : msg;
+      return { error: friendly, status: adminResp.status >= 400 && adminResp.status < 500 ? 400 : 502 };
+    }
+    // Immediately sign in to obtain a real Supabase JWT session.
+    return await supabaseSignIn({ email, password: input.password });
+  } catch (err) {
+    console.warn("[supabase:auth] signup error:", err);
+    return { error: "Could not reach authentication service.", status: 502 };
+  }
+}
+
+export async function supabaseSignIn(input: {
+  email: string;
+  password: string;
+}): Promise<{ session?: SupabaseAuthSession; error?: string; status?: number }> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return { error: "Supabase Auth is not configured on the server.", status: 503 };
+  try {
+    const resp = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: input.email.trim().toLowerCase(),
+        password: input.password,
+      }),
+    });
+    const data = (await resp.json().catch(() => null)) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+      user?: { id?: string; email?: string; user_metadata?: { display_name?: string; full_name?: string; name?: string } };
+      msg?: string;
+      message?: string;
+      error_description?: string;
+    } | null;
+    if (!resp.ok || !data?.access_token || !data?.user) {
+      const msg =
+        data?.error_description || data?.msg || data?.message || "Invalid email or password.";
+      return { error: msg, status: 401 };
+    }
+    const user = mapSupabaseUser(data.user);
+    if (!user) return { error: "Invalid user payload.", status: 502 };
+    verifiedUserCache.set(data.access_token, { user, expiresAt: Date.now() + 30_000 });
+    void upsertProfileToSupabase(user);
+    return {
+      session: {
+        user,
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token ?? "",
+        expiresIn: data.expires_in,
+      },
+    };
+  } catch (err) {
+    console.warn("[supabase:auth] login error:", err);
+    return { error: "Could not reach authentication service.", status: 502 };
+  }
+}
+
+export async function supabaseRefreshSession(
+  refreshToken: string,
+): Promise<{ session?: SupabaseAuthSession; error?: string }> {
+  const cfg = getSupabaseConfig();
+  if (!cfg || !refreshToken) return { error: "Missing refresh token." };
+  try {
+    const resp = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!resp.ok) return { error: "Session expired." };
+    const data = (await resp.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+      user?: { id?: string; email?: string; user_metadata?: { display_name?: string; full_name?: string; name?: string } };
+    };
+    const user = data.user ? mapSupabaseUser(data.user) : null;
+    if (!data.access_token || !user) return { error: "Invalid refresh response." };
+    verifiedUserCache.set(data.access_token, { user, expiresAt: Date.now() + 30_000 });
+    return {
+      session: {
+        user,
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token ?? refreshToken,
+        expiresIn: data.expires_in,
+      },
+    };
+  } catch {
+    return { error: "Could not refresh session." };
+  }
+}
+
+export async function supabaseVerifyUser(accessToken: string): Promise<SupabaseAuthUser | null> {
+  const token = accessToken.trim();
+  if (!token) return null;
+  const cached = verifiedUserCache.get(token);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.user;
+  }
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  try {
+    const resp = await fetch(`${cfg.url}/auth/v1/user`, {
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!resp.ok) {
+      verifiedUserCache.delete(token);
+      return null;
+    }
+    const raw = (await resp.json()) as {
+      id?: string;
+      email?: string;
+      user_metadata?: { display_name?: string; full_name?: string; name?: string };
+    };
+    const user = mapSupabaseUser(raw);
+    if (!user) return null;
+    verifiedUserCache.set(token, { user, expiresAt: Date.now() + 30_000 });
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+export async function supabaseSignOut(accessToken: string): Promise<void> {
+  const token = accessToken.trim();
+  if (!token) return;
+  verifiedUserCache.delete(token);
+  const cfg = getSupabaseConfig();
+  if (!cfg) return;
+  try {
+    await fetch(`${cfg.url}/auth/v1/logout`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  } catch {
+    // non-fatal
+  }
+}
+
+export async function resolveUserFromAuthHeader(
+  authHeader: string | undefined,
+): Promise<SupabaseAuthUser | null> {
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  return supabaseVerifyUser(authHeader.slice(7));
 }
 
 function getSupabaseConfig(): { url: string; key: string } | null {
@@ -73,6 +322,7 @@ export async function upsertPersonalizationToSupabase(
 
 export interface SupabaseCloudProjectRow {
   id: string;
+  owner_id?: string | null;
   name: string;
   slug: string | null;
   root_path: string;
@@ -83,12 +333,17 @@ export interface SupabaseCloudProjectRow {
   updated_at: string;
 }
 
-export async function listCloudProjectsFromSupabase(): Promise<SupabaseCloudProjectRow[] | null> {
+export async function listCloudProjectsFromSupabase(
+  ownerId?: string | null,
+): Promise<SupabaseCloudProjectRow[] | null> {
   const cfg = getSupabaseConfig();
   if (!cfg) return null;
   try {
+    const ownerFilter = ownerId
+      ? `&owner_id=eq.${encodeURIComponent(ownerId)}`
+      : "&owner_id=is.null";
     const resp = await fetch(
-      `${cfg.url}/rest/v1/projects?deleted=eq.false&select=id,name,slug,root_path,mode,is_scratch,deleted,created_at,updated_at&order=updated_at.desc&limit=100`,
+      `${cfg.url}/rest/v1/projects?deleted=eq.false${ownerFilter}&select=id,owner_id,name,slug,root_path,mode,is_scratch,deleted,created_at,updated_at&order=updated_at.desc&limit=100`,
       {
         headers: {
           apikey: cfg.key,
@@ -111,6 +366,7 @@ export async function createCloudProjectInSupabase(input: {
   name: string;
   slug: string;
   mode?: "office" | "coding";
+  ownerId?: string | null;
 }): Promise<SupabaseCloudProjectRow | null> {
   const cfg = getSupabaseConfig();
   if (!cfg) return null;
@@ -124,6 +380,7 @@ export async function createCloudProjectInSupabase(input: {
         Prefer: "return=representation",
       },
       body: JSON.stringify({
+        owner_id: input.ownerId ?? null,
         name: input.name,
         slug: input.slug,
         root_path: `cloud://${input.slug}`,
@@ -144,19 +401,26 @@ export async function createCloudProjectInSupabase(input: {
   }
 }
 
-export async function deleteCloudProjectInSupabase(id: string): Promise<boolean> {
+export async function deleteCloudProjectInSupabase(
+  id: string,
+  ownerId?: string | null,
+): Promise<boolean> {
   const cfg = getSupabaseConfig();
   if (!cfg) return false;
   try {
-    const resp = await fetch(`${cfg.url}/rest/v1/projects?id=eq.${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        "Content-Type": "application/json",
+    const ownerFilter = ownerId ? `&owner_id=eq.${encodeURIComponent(ownerId)}` : "";
+    const resp = await fetch(
+      `${cfg.url}/rest/v1/projects?id=eq.${encodeURIComponent(id)}${ownerFilter}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ deleted: true }),
       },
-      body: JSON.stringify({ deleted: true }),
-    });
+    );
     if (!resp.ok) {
       console.warn(`[supabase] project delete failed (${resp.status})`);
       return false;
@@ -170,6 +434,7 @@ export async function deleteCloudProjectInSupabase(id: string): Promise<boolean>
 
 export interface SupabaseStudioJobRow {
   id: string;
+  owner_id?: string | null;
   title: string;
   source_kind: "upload" | "youtube";
   source_url: string | null;
@@ -189,12 +454,17 @@ export interface SupabaseStudioJobRow {
   created_at?: string;
 }
 
-export async function listStudioJobsFromSupabase(): Promise<SupabaseStudioJobRow[] | null> {
+export async function listStudioJobsFromSupabase(
+  ownerId?: string | null,
+): Promise<SupabaseStudioJobRow[] | null> {
   const cfg = getSupabaseConfig();
   if (!cfg) return null;
   try {
+    const ownerFilter = ownerId
+      ? `&owner_id=eq.${encodeURIComponent(ownerId)}`
+      : "&owner_id=is.null";
     const resp = await fetch(
-      `${cfg.url}/rest/v1/content_studio_jobs?select=id,title,source_kind,source_url,start_label,end_label,template_id,caption_language,dub_enabled,dub_language,dub_method,status,progress_pct,video_url,srt_url,error_message,cues,created_at&order=created_at.desc&limit=50`,
+      `${cfg.url}/rest/v1/content_studio_jobs?select=id,owner_id,title,source_kind,source_url,start_label,end_label,template_id,caption_language,dub_enabled,dub_language,dub_method,status,progress_pct,video_url,srt_url,error_message,cues,created_at${ownerFilter}&order=created_at.desc&limit=50`,
       {
         headers: {
           apikey: cfg.key,
@@ -238,12 +508,16 @@ export async function upsertStudioJobToSupabase(row: SupabaseStudioJobRow): Prom
   }
 }
 
-export async function deleteStudioJobFromSupabase(id: string): Promise<boolean> {
+export async function deleteStudioJobFromSupabase(
+  id: string,
+  ownerId?: string | null,
+): Promise<boolean> {
   const cfg = getSupabaseConfig();
   if (!cfg) return false;
   try {
+    const ownerFilter = ownerId ? `&owner_id=eq.${encodeURIComponent(ownerId)}` : "";
     const resp = await fetch(
-      `${cfg.url}/rest/v1/content_studio_jobs?id=eq.${encodeURIComponent(id)}`,
+      `${cfg.url}/rest/v1/content_studio_jobs?id=eq.${encodeURIComponent(id)}${ownerFilter}`,
       {
         method: "DELETE",
         headers: {

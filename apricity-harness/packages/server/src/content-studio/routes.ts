@@ -8,6 +8,7 @@ import { callSarvamJson, loadServerEnvFiles } from "../sarvam.js";
 import {
   deleteStudioJobFromSupabase,
   listStudioJobsFromSupabase,
+  resolveUserFromAuthHeader,
   upsertStudioJobToSupabase,
 } from "../supabase.js";
 import { dubVideoWithSarvam, translateTextSarvam } from "./dubbingEngine.js";
@@ -107,6 +108,7 @@ export interface ContentProject {
   rawTranscriptCount: number;
   mediaUrl: string | null;
   srtUrl: string | null;
+  ownerId?: string | null;
   createdAt: string;
 }
 
@@ -142,11 +144,11 @@ function loadPersistedProjects(): ContentProject[] {
 }
 
 const projects: ContentProject[] = loadPersistedProjects();
-let supabaseHydrated = false;
 
 function toSupabaseStudioRow(p: ContentProject) {
   return {
     id: p.id,
+    owner_id: p.ownerId ?? null,
     title: p.title,
     source_kind: p.sourceType === "youtube" ? ("youtube" as const) : ("upload" as const),
     source_url: p.sourceUrl ?? null,
@@ -214,15 +216,19 @@ function hydrateProjectFromSupabaseRow(
     rawTranscriptCount: Array.isArray(row.cues) ? row.cues.length : 0,
     mediaUrl: row.video_url ?? null,
     srtUrl: row.srt_url ?? null,
+    ownerId: row.owner_id ?? null,
     createdAt,
   };
 }
 
-async function ensureHydratedFromSupabase(): Promise<void> {
-  if (supabaseHydrated) return;
-  const rows = await listStudioJobsFromSupabase();
+const hydratedOwners = new Set<string>();
+
+async function ensureHydratedFromSupabase(ownerId?: string | null): Promise<void> {
+  const key = ownerId ?? "__anon__";
+  if (hydratedOwners.has(key)) return;
+  const rows = await listStudioJobsFromSupabase(ownerId ?? null);
   if (rows === null) return;
-  supabaseHydrated = true;
+  hydratedOwners.add(key);
   if (rows.length === 0) return;
   const existingIds = new Set(projects.map((p) => p.id));
   for (const row of rows) {
@@ -857,15 +863,23 @@ export function mountContentStudioRoutes(app: Hono): void {
   });
 
   cs.get("/projects", async (c) => {
-    await ensureHydratedFromSupabase();
-    return c.json({ projects });
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    await ensureHydratedFromSupabase(user?.id ?? null);
+    const visible = user
+      ? projects.filter((p) => p.ownerId === user.id)
+      : projects.filter((p) => !p.ownerId);
+    return c.json({ projects: visible });
   });
 
   cs.get("/projects/:id", async (c) => {
-    await ensureHydratedFromSupabase();
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    await ensureHydratedFromSupabase(user?.id ?? null);
     const id = String(c.req.param("id")).replace(/[^a-zA-Z0-9_-]/g, "");
     const project = projects.find((p) => p.id === id);
     if (!project) {
+      return c.json({ error: { message: "Project not found." } }, 404);
+    }
+    if (user && project.ownerId && project.ownerId !== user.id) {
       return c.json({ error: { message: "Project not found." } }, 404);
     }
     return c.json({ project });
@@ -1029,6 +1043,7 @@ export function mountContentStudioRoutes(app: Hono): void {
     const projectId = `clip_${crypto.randomUUID().slice(0, 8)}`;
     const now = new Date().toISOString();
 
+    const authUser = await resolveUserFromAuthHeader(c.req.header("authorization"));
     const project: ContentProject = {
       id: projectId,
       title: titleInput || `Pipeline (${startLabel}–${endLabel})`,
@@ -1119,6 +1134,7 @@ export function mountContentStudioRoutes(app: Hono): void {
       rawTranscriptCount: 0,
       mediaUrl: null,
       srtUrl: null,
+      ownerId: authUser?.id ?? null,
       createdAt: now,
     };
 
@@ -1129,15 +1145,19 @@ export function mountContentStudioRoutes(app: Hono): void {
     return c.json({ project }, 202);
   });
 
-  cs.delete("/projects/:id", (c) => {
+  cs.delete("/projects/:id", async (c) => {
+    const authUser = await resolveUserFromAuthHeader(c.req.header("authorization"));
     const id = String(c.req.param("id")).replace(/[^a-zA-Z0-9_-]/g, "");
     const idx = projects.findIndex((p) => p.id === id);
     if (idx === -1) {
       return c.json({ error: { message: "Project not found." } }, 404);
     }
+    if (authUser && projects[idx]?.ownerId && projects[idx]!.ownerId !== authUser.id) {
+      return c.json({ error: { message: "Forbidden." } }, 403);
+    }
     projects.splice(idx, 1);
     saveIndex();
-    void deleteStudioJobFromSupabase(id);
+    void deleteStudioJobFromSupabase(id, authUser?.id ?? null);
     const workDir = path.join(projectsDir, id);
     if (fs.existsSync(workDir)) {
       fs.rmSync(workDir, { recursive: true, force: true });

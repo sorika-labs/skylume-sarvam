@@ -185,8 +185,46 @@ export function PersonalizationSection({
 }) {
   return (
     <div className="space-y-6">
+      <SupabaseAccountCard />
       <ApricityPersonalizationProfileInner />
       {isDesktop ? <DesktopPersonalizationEditor settingService={settingService} /> : null}
+    </div>
+  );
+}
+
+function SupabaseAccountCard() {
+  let email: string | null = null;
+  let displayName: string | null = null;
+  try {
+    const raw =
+      typeof window !== "undefined" ? window.localStorage.getItem("apricity-supabase-auth") : null;
+    if (raw) {
+      const parsed = JSON.parse(raw) as { user?: { email?: string; displayName?: string } };
+      email = parsed?.user?.email ?? null;
+      displayName = parsed?.user?.displayName ?? null;
+    }
+  } catch {
+    email = null;
+  }
+  if (!email) return null;
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3.5">
+      <div className="min-w-0">
+        <div className="truncate text-ui-base font-medium text-foreground">
+          {displayName || email}
+        </div>
+        <div className="truncate text-ui-sm text-foreground-subtle">{email}</div>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          const fn = (window as unknown as { __apricitySignOut?: () => void }).__apricitySignOut;
+          if (fn) fn();
+        }}
+        className="h-9 shrink-0 rounded-lg border border-border bg-background px-3.5 text-ui-sm font-medium text-foreground transition hover:bg-hover active:scale-[0.98]"
+      >
+        Sign out
+      </button>
     </div>
   );
 }
