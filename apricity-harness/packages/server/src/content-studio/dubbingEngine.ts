@@ -106,8 +106,8 @@ async function tryOfficialSarvamDubJob(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        source_language_code: srcLang,
-        target_language_codes: [targetLangCode],
+        src_lang: srcLang,
+        target_langs: [targetLangCode],
         export_options: ["video", "srt"],
         voice_cloning: true,
         num_speakers: 1,
