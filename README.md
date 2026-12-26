@@ -101,7 +101,11 @@ apricity-harness/                    # Primary live application (unified web + d
     desktop/                         # Preserved Electron desktop shell
   apps/apricity-cli/                 # Child-process coding agent runtime (stdio protocol)
 
-frontend/ & backend/                 # Legacy v0 prototype (kept temporarily as fallback)
+Dockerfile                           # Single-container HF Docker Space production build (port 7860)
+deploy/
+  supabase-schema.sql                # Paste-ready Supabase (PostgreSQL) schema with RLS
+  vercel.json                        # Optional Vercel edge frontend rewrite config
+  DEPLOY.md                          # Step-by-step Supabase + HF Docker Space + Vercel guide
 assets/wip-1-demo.gif                # README walkthrough preview
 ```
 
