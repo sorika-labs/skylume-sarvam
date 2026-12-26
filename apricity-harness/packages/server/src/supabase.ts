@@ -167,3 +167,98 @@ export async function deleteCloudProjectInSupabase(id: string): Promise<boolean>
     return false;
   }
 }
+
+export interface SupabaseStudioJobRow {
+  id: string;
+  title: string;
+  source_kind: "upload" | "youtube";
+  source_url: string | null;
+  start_label: string;
+  end_label: string;
+  template_id: string;
+  caption_language: string;
+  dub_enabled: boolean;
+  dub_language: string | null;
+  dub_method: string | null;
+  status: "queued" | "running" | "completed" | "failed";
+  progress_pct: number;
+  video_url: string | null;
+  srt_url: string | null;
+  error_message: string | null;
+  cues: unknown[];
+  created_at?: string;
+}
+
+export async function listStudioJobsFromSupabase(): Promise<SupabaseStudioJobRow[] | null> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  try {
+    const resp = await fetch(
+      `${cfg.url}/rest/v1/content_studio_jobs?select=id,title,source_kind,source_url,start_label,end_label,template_id,caption_language,dub_enabled,dub_language,dub_method,status,progress_pct,video_url,srt_url,error_message,cues,created_at&order=created_at.desc&limit=50`,
+      {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      },
+    );
+    if (!resp.ok) {
+      console.warn(`[supabase] content_studio_jobs list failed (${resp.status})`);
+      return null;
+    }
+    return (await resp.json()) as SupabaseStudioJobRow[];
+  } catch (err) {
+    console.warn("[supabase] content_studio_jobs list error:", err);
+    return null;
+  }
+}
+
+export async function upsertStudioJobToSupabase(row: SupabaseStudioJobRow): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return false;
+  try {
+    const resp = await fetch(`${cfg.url}/rest/v1/content_studio_jobs`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates",
+      },
+      body: JSON.stringify(row),
+    });
+    if (!resp.ok) {
+      console.warn(`[supabase] content_studio_jobs upsert failed (${resp.status})`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn("[supabase] content_studio_jobs upsert error:", err);
+    return false;
+  }
+}
+
+export async function deleteStudioJobFromSupabase(id: string): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return false;
+  try {
+    const resp = await fetch(
+      `${cfg.url}/rest/v1/content_studio_jobs?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      },
+    );
+    if (!resp.ok) {
+      console.warn(`[supabase] content_studio_jobs delete failed (${resp.status})`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn("[supabase] content_studio_jobs delete error:", err);
+    return false;
+  }
+}

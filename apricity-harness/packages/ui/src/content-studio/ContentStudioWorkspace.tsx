@@ -1,6 +1,8 @@
 import { ArrowLeft, Film, Plus, Trash2 } from "lucide-react";
 import { useEffect } from "react";
 import { ApricityBrandMark } from "@/ApricityBrandMark.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
+import { useApricityStoreWithDefault } from "@/store/StoreProvider.js";
 import { ContentStudioView } from "./ContentStudioView.js";
 import { useContentStudioStore } from "./contentStudioStore.js";
 
@@ -9,10 +11,12 @@ export interface ContentStudioWorkspaceProps {
 }
 
 /**
- * Full-screen Content Studio workspace inside Apricity (ZCode base).
- * Keeps its own clean left history rail so the coding IDE sidebar & state remain untouched.
+ * Full-screen Content Studio workspace inside Apricity.
+ * Keeps its own clean left history rail so workspace state remains untouched.
  */
 export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorkspaceProps) {
+  const interfaceMode = useApricityStoreWithDefault((state) => state.interfaceMode, "office");
+  const backLabel = isDesktopRuntime() && interfaceMode === "coding" ? "Back to Code" : "Back to Work";
   const {
     projects,
     activeProjectId,
@@ -45,7 +49,7 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
             className="flex h-9 w-full items-center gap-2 rounded-[10px] px-2.5 text-[13.5px] font-medium text-foreground-subtle transition-[background-color,color,transform] duration-100 hover:bg-hover hover:text-foreground active:scale-[0.985]"
           >
             <ArrowLeft className="size-4 shrink-0" />
-            <span className="truncate">Back to Coding</span>
+            <span className="truncate">{backLabel}</span>
           </button>
           <button
             type="button"

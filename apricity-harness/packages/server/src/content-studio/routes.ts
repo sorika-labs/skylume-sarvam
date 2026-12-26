@@ -5,6 +5,11 @@ import { Readable } from "node:stream";
 import { Hono } from "hono";
 import { isImageKitConfigured, uploadFileToImageKit } from "../imagekit.js";
 import { callSarvamJson, loadServerEnvFiles } from "../sarvam.js";
+import {
+  deleteStudioJobFromSupabase,
+  listStudioJobsFromSupabase,
+  upsertStudioJobToSupabase,
+} from "../supabase.js";
 import { dubVideoWithSarvam, translateTextSarvam } from "./dubbingEngine.js";
 import {
   analyzeFraming,
@@ -137,12 +142,107 @@ function loadPersistedProjects(): ContentProject[] {
 }
 
 const projects: ContentProject[] = loadPersistedProjects();
+let supabaseHydrated = false;
+
+function toSupabaseStudioRow(p: ContentProject) {
+  return {
+    id: p.id,
+    title: p.title,
+    source_kind: p.sourceType === "youtube" ? ("youtube" as const) : ("upload" as const),
+    source_url: p.sourceUrl ?? null,
+    start_label: p.startLabel || "00:00",
+    end_label: p.endLabel || "00:30",
+    template_id: p.templateId || p.template.id,
+    caption_language: p.targetLanguage,
+    dub_enabled: p.dubbingEnabled,
+    dub_language: p.dubbingEnabled ? p.targetLanguage : null,
+    dub_method: null,
+    status: p.jobStatus,
+    progress_pct: p.progressPct,
+    video_url: p.mediaUrl,
+    srt_url: p.srtUrl,
+    error_message: p.errorMessage ?? null,
+    cues: Array.isArray(p.cues) ? p.cues : [],
+    created_at: p.createdAt,
+  };
+}
+
+function hydrateProjectFromSupabaseRow(
+  row: NonNullable<Awaited<ReturnType<typeof listStudioJobsFromSupabase>>>[number],
+): ContentProject {
+  const template = getTemplateById(row.template_id as CaptionTemplateId);
+  const startLabel = row.start_label || "00:00";
+  const endLabel = row.end_label || "00:30";
+  const startSec = parseClock(startLabel) ?? 0;
+  const endSec = parseClock(endLabel) ?? 30;
+  const createdAt = row.created_at ?? new Date().toISOString();
+  return {
+    id: row.id,
+    title: row.title,
+    sourceType: row.source_kind === "youtube" ? "youtube" : "upload",
+    sourceUrl: row.source_url ?? "",
+    startLabel,
+    endLabel,
+    startSec,
+    endSec,
+    durationSec: Math.max(1, endSec - startSec),
+    clipCount: 1,
+    aspectRatio: "9:16",
+    framingMode: "auto",
+    captionSource: row.source_kind === "youtube" ? "youtube_captions" : "local_asr",
+    targetLanguage: row.caption_language || "en-IN",
+    templateId: template.id,
+    template,
+    captionsEnabled: true,
+    dubbingEnabled: Boolean(row.dub_enabled),
+    instructions: "",
+    rangeSpec: null,
+    tools: getPublicTools(),
+    jobStatus: row.status === "running" || row.status === "queued" ? "failed" : row.status,
+    progressPct: row.progress_pct ?? (row.status === "completed" ? 100 : 0),
+    currentStepLabel:
+      row.status === "completed"
+        ? "Ready — restored from Supabase"
+        : row.error_message || "Restored from Supabase",
+    errorMessage: row.error_message ?? null,
+    startedAt: createdAt,
+    completedAt: row.status === "completed" ? createdAt : null,
+    logs: [],
+    stages: [],
+    cues: Array.isArray(row.cues) ? (row.cues as TimedCue[]) : [],
+    hookIdeas: [],
+    rawTranscriptCount: Array.isArray(row.cues) ? row.cues.length : 0,
+    mediaUrl: row.video_url ?? null,
+    srtUrl: row.srt_url ?? null,
+    createdAt,
+  };
+}
+
+async function ensureHydratedFromSupabase(): Promise<void> {
+  if (supabaseHydrated) return;
+  const rows = await listStudioJobsFromSupabase();
+  if (rows === null) return;
+  supabaseHydrated = true;
+  if (rows.length === 0) return;
+  const existingIds = new Set(projects.map((p) => p.id));
+  for (const row of rows) {
+    if (!existingIds.has(row.id)) {
+      projects.push(hydrateProjectFromSupabaseRow(row));
+    }
+  }
+  projects.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+}
 
 function saveIndex(): void {
   try {
     fs.writeFileSync(indexFile, JSON.stringify(projects.slice(0, 30), null, 2), "utf8");
   } catch {
     // non-fatal
+  }
+  // Mirror latest active/completed projects to Supabase so restarts never lose history.
+  const latest = projects[0];
+  if (latest) {
+    void upsertStudioJobToSupabase(toSupabaseStudioRow(latest));
   }
 }
 
@@ -756,9 +856,13 @@ export function mountContentStudioRoutes(app: Hono): void {
     );
   });
 
-  cs.get("/projects", (c) => c.json({ projects }));
+  cs.get("/projects", async (c) => {
+    await ensureHydratedFromSupabase();
+    return c.json({ projects });
+  });
 
-  cs.get("/projects/:id", (c) => {
+  cs.get("/projects/:id", async (c) => {
+    await ensureHydratedFromSupabase();
     const id = String(c.req.param("id")).replace(/[^a-zA-Z0-9_-]/g, "");
     const project = projects.find((p) => p.id === id);
     if (!project) {
@@ -1033,6 +1137,7 @@ export function mountContentStudioRoutes(app: Hono): void {
     }
     projects.splice(idx, 1);
     saveIndex();
+    void deleteStudioJobFromSupabase(id);
     const workDir = path.join(projectsDir, id);
     if (fs.existsSync(workDir)) {
       fs.rmSync(workDir, { recursive: true, force: true });

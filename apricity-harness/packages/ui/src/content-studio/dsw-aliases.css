@@ -27,17 +27,17 @@
   --dsw-static-red-400: rgb(242, 90, 90);
   --dsw-static-red-600: rgb(220, 38, 38);
 
-  /* Light surfaces & borders (soft cool porcelain with navy tint) */
-  --dsw-alias-bg-base: var(--color-background, #f4f6fb);
+  /* Light surfaces & borders (Steel Slate — soft pearl) */
+  --dsw-alias-bg-base: var(--color-background, #f5f7fa);
   --dsw-alias-bg-layer-1: var(--color-card, #ffffff);
   --dsw-alias-bg-layer-2: #ffffff;
-  --dsw-alias-bg-layer-3: #e8edf6;
+  --dsw-alias-bg-layer-3: #e8edf4;
   --dsw-alias-bg-elevated: var(--color-popover, #ffffff);
-  --dsw-alias-bg-skeleton: rgba(15, 29, 64, 0.05);
+  --dsw-alias-bg-skeleton: rgba(15, 23, 42, 0.05);
 
-  --dsw-alias-border-l1: rgba(15, 29, 64, 0.08);
-  --dsw-alias-border-l2: rgba(15, 29, 64, 0.13);
-  --dsw-alias-border-l3: rgba(15, 29, 64, 0.19);
+  --dsw-alias-border-l1: rgba(15, 23, 42, 0.08);
+  --dsw-alias-border-l2: rgba(15, 23, 42, 0.125);
+  --dsw-alias-border-l3: rgba(15, 23, 42, 0.18);
   --dsw-alias-border-l2-darkmode-thin: rgba(15, 23, 42, 0.11);
 
   /* Labels */
@@ -80,17 +80,17 @@
 .theme-apricity-dark {
   --dsw-static-green-500: rgb(34, 197, 94);
 
-  /* Dark surfaces & borders (deep midnight navy-obsidian) */
-  --dsw-alias-bg-base: var(--color-background, #0c1018);
-  --dsw-alias-bg-layer-1: #111723;
-  --dsw-alias-bg-layer-2: #141b2a;
-  --dsw-alias-bg-layer-3: #1b2436;
-  --dsw-alias-bg-elevated: #172033;
-  --dsw-alias-bg-skeleton: rgba(148, 179, 255, 0.08);
+  /* Dark surfaces & borders (Steel Slate — charcoal-blue) */
+  --dsw-alias-bg-base: var(--color-background, #11151c);
+  --dsw-alias-bg-layer-1: #141922;
+  --dsw-alias-bg-layer-2: #161b24;
+  --dsw-alias-bg-layer-3: #1e2634;
+  --dsw-alias-bg-elevated: #1a202c;
+  --dsw-alias-bg-skeleton: rgba(148, 175, 220, 0.08);
 
-  --dsw-alias-border-l1: rgba(148, 179, 255, 0.09);
-  --dsw-alias-border-l2: rgba(148, 179, 255, 0.14);
-  --dsw-alias-border-l3: rgba(148, 179, 255, 0.24);
+  --dsw-alias-border-l1: rgba(148, 175, 220, 0.09);
+  --dsw-alias-border-l2: rgba(148, 175, 220, 0.135);
+  --dsw-alias-border-l3: rgba(148, 175, 220, 0.22);
   --dsw-alias-border-l2-darkmode-thin: rgba(255, 255, 255, 0.075);
 
   /* Labels */

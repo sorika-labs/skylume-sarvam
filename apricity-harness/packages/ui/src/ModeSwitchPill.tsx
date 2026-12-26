@@ -1,7 +1,7 @@
 import { Briefcase, Code2 } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
 import { useApricityStoreWithDefault } from "@/store/StoreProvider.js";
-import type { InterfaceMode } from "@/lib/interfaceMode.js";
+import { isDesktopRuntime, type InterfaceMode } from "@/lib/interfaceMode.js";
 
 const OPTIONS: ReadonlyArray<{
   value: InterfaceMode;
@@ -13,9 +13,8 @@ const OPTIONS: ReadonlyArray<{
 ];
 
 /**
- * Centered top segmented pill on Home/Draft view: Work | Code.
- * Wired directly to the existing interfaceMode store so all 30+ mode-aware
- * surfaces (terminal, tool logs, composer, side pane, settings) stay in sync.
+ * Centered top segmented pill on Home/Draft view: Work | Code (Desktop only).
+ * On Web, Apricity runs strictly in Work mode so this pill is hidden.
  */
 export function ModeSwitchPill({ className }: { className?: string }) {
   const mode = useApricityStoreWithDefault((state) => state.interfaceMode, "office");
@@ -23,6 +22,9 @@ export function ModeSwitchPill({ className }: { className?: string }) {
     (state) => state.setInterfaceMode,
     undefined as unknown as (next: InterfaceMode) => void,
   );
+  if (!isDesktopRuntime()) {
+    return null;
+  }
   const activeIndex = mode === "coding" ? 1 : 0;
 
   return (
