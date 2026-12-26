@@ -12,8 +12,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PNPM_HOME=/pnpm \
     PATH="/pnpm:$PATH"
 
-# System deps for Content Studio (FFmpeg + Indic fonts + OpenCV + yt-dlp)
+# System deps for native Node modules (node-pty) and Content Studio (FFmpeg + Indic fonts + OpenCV + yt-dlp)
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
     ca-certificates \
     curl \
     ffmpeg \
