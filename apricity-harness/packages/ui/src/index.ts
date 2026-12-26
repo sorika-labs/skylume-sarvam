@@ -13,6 +13,7 @@ export {
   useAssistantCodeCommentFeatureEnabled,
 } from "./AssistantCodeCommentFeatureProvider.js";
 export { Root } from "./Root.js";
+export { ApricityBrandMark } from "./ApricityBrandMark.js";
 export { ContentStudioView } from "./content-studio/ContentStudioView.js";
 export { useWorkspaceModeStore } from "./content-studio/workspaceModeStore.js";
 export { UpdateStatusWindowRoot } from "./local-mode/discontinued.js";
