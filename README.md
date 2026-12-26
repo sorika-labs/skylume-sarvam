@@ -4,9 +4,9 @@
 
 > Solo build for the **Sarvam AI Year-End Hackathon** · **Open Innovation** track (`#SarvamYearEndHackathon`) · **Live Preview:** [skylume-sarvam.vercel.app](https://skylume-sarvam.vercel.app) · **API Health:** [HF Space Backend](https://caelis-1-skylume-1-backend.hf.space/api/sarvam/health)
 
-![Apricity Content Studio WIP-1 Demo](assets/wip-1-demo.gif)
+![Apricity Live Demo — Work Mode, Vision OCR & Indic Content Studio](assets/apricity-demo-v2.gif)
 
-*2.5× speed walkthrough of Apricity Content Studio generating word-synced Indic captions and video previews.*
+*4× speed full walkthrough of Apricity live in production — Work mode (`sarvam-105b`), receipt/image analysis (`glm5.3-flash` vision + Sarvam Doc AI OCR), and Content Studio word-synced captions.*
 
 ---
 
@@ -107,7 +107,7 @@ deploy/
   supabase-schema.sql                # Paste-ready Supabase (PostgreSQL) schema with RLS
   vercel.json                        # Optional Vercel edge frontend rewrite config
   DEPLOY.md                          # Step-by-step Supabase + HF Docker Space + Vercel guide
-assets/wip-1-demo.gif                # README walkthrough preview
+assets/apricity-demo-v2.gif         # README live demo preview
 ```
 
 ---
