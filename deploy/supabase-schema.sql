@@ -175,3 +175,11 @@ create policy "messages_self" on public.messages
 drop policy if exists "studio_jobs_self" on public.content_studio_jobs;
 create policy "studio_jobs_self" on public.content_studio_jobs
   for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+
+-- Explicit role grants (required on newer Supabase projects so backend service_role never hits 403/42501)
+grant usage on schema public to service_role, authenticated, anon;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+alter default privileges in schema public grant all privileges on tables to service_role;
+alter default privileges in schema public grant all privileges on sequences to service_role;

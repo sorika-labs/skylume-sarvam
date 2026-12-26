@@ -102,6 +102,37 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     const verify = async () => {
+      // Handle Supabase Google OAuth implicit callback hash (#access_token=...&refresh_token=...)
+      if (window.location.hash && window.location.hash.includes("access_token=")) {
+        const hashParams = new URLSearchParams(window.location.hash.slice(1));
+        const accessToken = hashParams.get("access_token")?.trim() || "";
+        const refreshToken = hashParams.get("refresh_token")?.trim() || "";
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        if (accessToken) {
+          try {
+            const meResp = await fetch("/api/auth/me", {
+              headers: { Authorization: `Bearer ${accessToken}` },
+            });
+            if (meResp.ok) {
+              const data = (await meResp.json()) as { user: StoredAuthSession["user"] };
+              const oauthSession: StoredAuthSession = {
+                accessToken,
+                refreshToken,
+                user: data.user,
+              };
+              writeStoredAuthSession(oauthSession);
+              if (!cancelled) {
+                setSession(oauthSession);
+                setChecking(false);
+              }
+              return;
+            }
+          } catch {
+            // fall through to normal session check
+          }
+        }
+      }
+
       const saved = readStoredAuthSession();
       if (!saved) {
         if (!cancelled) setChecking(false);
@@ -193,6 +224,23 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleAuth = async () => {
+    setError("");
+    setSubmitting(true);
+    try {
+      const redirectTo = `${window.location.origin}/`;
+      const resp = await fetch(`/api/auth/oauth/google?redirectTo=${encodeURIComponent(redirectTo)}`);
+      const data = (await resp.json().catch(() => null)) as { url?: string; error?: string } | null;
+      if (!resp.ok || !data?.url) {
+        throw new Error(data?.error || "Could not start Google sign-in.");
+      }
+      window.location.href = data.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start Google sign-in.");
       setSubmitting(false);
     }
   };
@@ -349,12 +397,45 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
           <button
             type="submit"
             disabled={submitting}
-            className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand text-ui-base font-medium text-white transition-[opacity,transform] duration-100 hover:opacity-95 active:scale-[0.985] disabled:opacity-60"
+            className="mt-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#2563eb] text-ui-base font-medium text-white shadow-xs transition-[background-color,transform] duration-100 hover:bg-[#1d4ed8] active:scale-[0.985] disabled:opacity-60"
           >
             {submitting ? <LoaderCircle className="size-4 animate-spin" /> : null}
             <span>{mode === "signup" ? "Create account" : "Sign in"}</span>
           </button>
         </form>
+
+        <div className="my-4 flex items-center gap-3 text-ui-xs text-foreground-subtlest">
+          <span className="h-px flex-1 bg-border" />
+          <span>or</span>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={() => void handleGoogleAuth()}
+          className="flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-border bg-background text-ui-base font-medium text-foreground transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-hover active:scale-[0.985] disabled:opacity-60"
+        >
+          <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+            />
+          </svg>
+          <span>{mode === "signup" ? "Sign up with Google" : "Sign in with Google"}</span>
+        </button>
       </section>
     </main>
   );

@@ -55,6 +55,7 @@ import {
   createCloudProjectInSupabase,
   deleteCloudProjectInSupabase,
   fetchPersonalizationFromSupabase,
+  getSupabaseGoogleOAuthUrl,
   isSupabaseConfigured,
   listCloudProjectsFromSupabase,
   resolveUserFromAuthHeader,
@@ -562,6 +563,18 @@ export function createHttpServer(
       await supabaseSignOut(authHeader.slice(7));
     }
     return c.json({ ok: true });
+  });
+
+  app.get("/api/auth/oauth/google", (c) => {
+    const redirectTo =
+      c.req.query("redirectTo")?.trim() ||
+      c.req.header("origin")?.trim() ||
+      "https://skylume-sarvam.vercel.app";
+    const url = getSupabaseGoogleOAuthUrl(redirectTo);
+    if (!url) {
+      return c.json({ error: "Google sign-in is not configured on the server." }, 503);
+    }
+    return c.json({ url });
   });
 
   // Virtual cloud projects backed by Supabase (scoped strictly to authenticated owner_id).

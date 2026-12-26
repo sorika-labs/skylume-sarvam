@@ -252,6 +252,18 @@ export async function supabaseSignOut(accessToken: string): Promise<void> {
   }
 }
 
+export function getSupabaseGoogleOAuthUrl(redirectTo: string): string | null {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  const safeRedirect = redirectTo.trim();
+  if (!/^https?:\/\//i.test(safeRedirect)) return null;
+  const params = new URLSearchParams({
+    provider: "google",
+    redirect_to: safeRedirect,
+  });
+  return `${cfg.url}/auth/v1/authorize?${params.toString()}`;
+}
+
 export async function resolveUserFromAuthHeader(
   authHeader: string | undefined,
 ): Promise<SupabaseAuthUser | null> {
