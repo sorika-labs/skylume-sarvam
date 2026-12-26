@@ -252,7 +252,7 @@ export function CodingPlanUsagePanel({
             id: "settings.usage.codingPlanLoadingDescription",
           })}
         />
-      ) : snapshot ? (
+      ) : snapshot && snapshot.activity?.summary ? (
         <>
           <CodingPlanQuotaCards
             quota={effectiveEntitlementSnapshot?.quota ?? snapshot.quota}
@@ -271,7 +271,12 @@ export function CodingPlanUsagePanel({
             onRangeChange={setRange}
           />
         </>
-      ) : null}
+      ) : (
+        <UsageEmptyState
+          title={intl.formatMessage({ id: "settings.usage.emptyTitle" })}
+          description={intl.formatMessage({ id: "settings.usage.emptyDescription" })}
+        />
+      )}
     </div>
   );
 }
@@ -645,7 +650,7 @@ function CodingPlanActivitySection({ snapshot }: { snapshot: CodingPlanUsageSnap
           </Fragment>
         ))}
       </div>
-      {snapshot.activity.heatmap.weeks.length ? (
+      {snapshot.activity?.heatmap?.weeks?.length ? (
         <UsageHeatmap
           locale={locale}
           intl={intl}

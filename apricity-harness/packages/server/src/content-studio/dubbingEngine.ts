@@ -97,15 +97,17 @@ async function tryOfficialSarvamDubJob(
   outputVideoPath: string
 ): Promise<{ ok: boolean; reason?: string }> {
   try {
-    const createResp = await fetch("https://api.sarvam.ai/jobs", {
+    // Sarvam Dubbing API does not support same-language dubbing.
+    const srcLang = sourceLangCode === targetLangCode ? "auto" : sourceLangCode;
+    const createResp = await fetch("https://api.sarvam.ai/dubbing/jobs", {
       method: "POST",
       headers: {
         "api-subscription-key": apiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        src_lang: sourceLangCode,
-        target_langs: [targetLangCode],
+        source_language_code: srcLang,
+        target_language_codes: [targetLangCode],
         export_options: ["video", "srt"],
         voice_cloning: true,
         num_speakers: 1,
@@ -114,19 +116,22 @@ async function tryOfficialSarvamDubJob(
 
     if (!createResp.ok) {
       const errText = await createResp.text().catch(() => "");
-      return { ok: false, reason: `jobs create ${createResp.status}: ${errText.slice(0, 120)}` };
+      return { ok: false, reason: `dubbing/jobs create ${createResp.status}: ${errText.slice(0, 120)}` };
     }
 
-    const created = (await createResp.json()) as {
+    const rawCreated = (await createResp.json()) as {
       job_id?: string;
       upload_url?: string;
+      data?: { job_id?: string; upload_url?: string };
     };
-    if (!created.job_id || !created.upload_url) {
-      return { ok: false, reason: "jobs create missing job_id or upload_url" };
+    const jobId = rawCreated.job_id ?? rawCreated.data?.job_id;
+    const uploadUrl = rawCreated.upload_url ?? rawCreated.data?.upload_url;
+    if (!jobId || !uploadUrl) {
+      return { ok: false, reason: "dubbing/jobs create missing job_id or upload_url" };
     }
 
     const videoBuf = fs.readFileSync(inputVideoPath);
-    const putResp = await fetch(created.upload_url, {
+    const putResp = await fetch(uploadUrl, {
       method: "PUT",
       headers: { "Content-Type": "video/mp4" },
       body: videoBuf,
@@ -135,7 +140,7 @@ async function tryOfficialSarvamDubJob(
       return { ok: false, reason: `upload PUT failed (${putResp.status})` };
     }
 
-    const startResp = await fetch(`https://api.sarvam.ai/jobs/${created.job_id}/start`, {
+    const startResp = await fetch(`https://api.sarvam.ai/dubbing/jobs/${jobId}/start`, {
       method: "POST",
       headers: { "api-subscription-key": apiKey },
     });
@@ -147,18 +152,24 @@ async function tryOfficialSarvamDubJob(
     for (let i = 0; i < 30; i++) {
       await new Promise((r) => setTimeout(r, 5000));
       const statusResp = await fetch(
-        `https://api.sarvam.ai/jobs/${created.job_id}/live-status`,
+        `https://api.sarvam.ai/dubbing/jobs/${jobId}/live-status`,
         { headers: { "api-subscription-key": apiKey } }
       );
       if (!statusResp.ok) continue;
-      const st = (await statusResp.json()) as { status?: string; state?: string };
-      const state = String(st.status ?? st.state ?? "").toLowerCase();
+      const st = (await statusResp.json()) as {
+        status?: string;
+        state?: string;
+        data?: { status?: string; state?: string };
+      };
+      const state = String(
+        st.status ?? st.state ?? st.data?.status ?? st.data?.state ?? ""
+      ).toLowerCase();
       if (state.includes("fail") || state.includes("error")) {
         return { ok: false, reason: `dubbing job failed (${state})` };
       }
       if (state.includes("complete") || state.includes("done") || state.includes("success")) {
         const expResp = await fetch(
-          `https://api.sarvam.ai/jobs/${created.job_id}/export-status`,
+          `https://api.sarvam.ai/dubbing/jobs/${jobId}/export-status`,
           { headers: { "api-subscription-key": apiKey } }
         );
         if (!expResp.ok) return { ok: false, reason: `export-status ${expResp.status}` };
@@ -251,11 +262,15 @@ async function synthesizeWithClonedVoice(
       },
       body: JSON.stringify({
         voice_id: voiceId,
-        text: text.slice(0, 500),
-        target_language_code: targetLangCode,
+        text: text.slice(0, 950),
+        language_code: targetLangCode,
       }),
     });
-    if (!resp.ok) return false;
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => "");
+      console.warn(`[dubbing] voice clone convert failed (${resp.status}): ${errText.slice(0, 140)}`);
+      return false;
+    }
     const data = (await resp.json()) as { audios?: string[]; audio?: string };
     const b64 = data.audios?.[0] ?? data.audio;
     if (b64) {
@@ -462,7 +477,7 @@ export async function dubVideoWithSarvam(
     segmentsDubbed: placed.length,
     method: usedClone ? "instant_voice_clone" : "bulbul_replace",
     note: usedClone
-      ? "Cloned speaker voice replacing original audio 100%."
-      : `Replaced original audio 100% with Sarvam Bulbul voiceover (${official.reason ?? "voice clone API unavailable on this key tier"}).`,
+      ? "Cloned speaker voice replacing original audio."
+      : "Dubbed with Sarvam Bulbul voiceover (original audio replaced).",
   };
 }

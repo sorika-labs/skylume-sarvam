@@ -267,6 +267,26 @@ export function ProjectComposerMenu({
     (availability.get(projectKey(currentProject))?.online ?? true) &&
     Boolean(service);
   const isConversationWorkspace = !currentProject;
+  const autoBoundQuickChatsRef = useRef(false);
+  useEffect(() => {
+    if (currentProject || activeTaskId || pending || compactForRemoteControl || !projects.length) {
+      return;
+    }
+    if (autoBoundQuickChatsRef.current) return;
+    const quickChats = projects.find(
+      (project) =>
+        !project.deleted &&
+        project.hostId === "local" &&
+        project.name === "Quick Chats" &&
+        (availability.get(projectKey(project))?.online ?? true),
+    );
+    if (!quickChats) return;
+    autoBoundQuickChatsRef.current = true;
+    logger.info("[ProjectComposerMenu] Auto-selected Quick Chats workspace for draft", {
+      projectId: quickChats.id,
+    });
+    createProjectTask({ projectId: quickChats.id });
+  }, [activeTaskId, availability, compactForRemoteControl, createProjectTask, currentProject, pending, projects]);
   const canDetachProject =
     !hostId &&
     allowConversationWorkspaceSelection &&

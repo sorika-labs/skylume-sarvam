@@ -2376,6 +2376,9 @@ export function createLocalServices(options: {
       }),
     },
   });
+  const ownerHostId = options?.projectStorageHostId ?? "local";
+  const isSameLocalHost = (a: string, b: string) =>
+    a === b || (a === "local" && b === ownerHostId) || (b === "local" && a === ownerHostId);
   const taskGroupService = createTaskGroupService({
     database: () => taskIndexRepo.getOrganizationDatabase(),
     resolveTasks: async (refs) => {
@@ -2394,7 +2397,9 @@ export function createLocalServices(options: {
             .filter((ref) => ref.hostId === hostId)
             .flatMap((ref) => {
               const fact = facts.get(groupTaskKey(ref));
-              return fact && fact.hostId === ref.hostId && fact.workspacePath === ref.workspacePath
+              return fact &&
+                isSameLocalHost(fact.hostId, ref.hostId) &&
+                fact.workspacePath === ref.workspacePath
                 ? [{ ...fact, ...ref }]
                 : [];
             });

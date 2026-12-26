@@ -58,7 +58,7 @@ export function AppUsagePanel() {
     );
   }
 
-  if (!snapshot) {
+  if (!snapshot || !snapshot.summary || !snapshot.heatmap) {
     return (
       <div className="space-y-5">
         <AppUsageLifetimeSummaryStrip snapshot={lifetimeSnapshot} />
@@ -82,7 +82,7 @@ export function AppUsagePanel() {
   return (
     <div className="space-y-5">
       <AppUsageLifetimeSummaryStrip snapshot={lifetimeSnapshot} />
-      {lifetimeSnapshot?.heatmap.weeks.length ? (
+      {lifetimeSnapshot?.heatmap?.weeks?.length ? (
         <UsageHeatmap locale={locale} intl={intl} weeks={lifetimeSnapshot.heatmap.weeks} />
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -132,30 +132,27 @@ export function AppUsagePanel() {
 
 export function AppUsageLifetimeSummaryStrip({ snapshot }: { snapshot: AppUsageSnapshot | null }) {
   const { intl, locale } = useApricityIntl();
+  const summary = snapshot?.summary;
   const items = [
     {
       label: intl.formatMessage({ id: "settings.usage.lifetimeTotalTokens" }),
-      value: snapshot
-        ? formatSummaryCompactTokenUsage(locale, snapshot.summary.totalTokens)
-        : "--",
+      value: summary ? formatSummaryCompactTokenUsage(locale, summary.totalTokens ?? 0) : "--",
     },
     {
       label: intl.formatMessage({ id: "settings.usage.lifetimePeakTokens" }),
-      value: snapshot
-        ? formatSummaryCompactTokenUsage(locale, snapshot.summary.peakDayTokens)
-        : "--",
+      value: summary ? formatSummaryCompactTokenUsage(locale, summary.peakDayTokens ?? 0) : "--",
     },
     {
       label: intl.formatMessage({ id: "settings.usage.longestSession" }),
-      value: snapshot ? formatAppUsageDuration(snapshot.summary.longestSessionMs, intl) : "--",
+      value: summary ? formatAppUsageDuration(summary.longestSessionMs ?? 0, intl) : "--",
     },
     {
       label: intl.formatMessage({ id: "settings.usage.currentStreak" }),
-      value: snapshot ? formatAppUsageDays(snapshot.summary.currentStreakDays, intl, locale) : "--",
+      value: summary ? formatAppUsageDays(summary.currentStreakDays ?? 0, intl, locale) : "--",
     },
     {
       label: intl.formatMessage({ id: "settings.usage.longestStreak" }),
-      value: snapshot ? formatAppUsageDays(snapshot.summary.longestStreakDays, intl, locale) : "--",
+      value: summary ? formatAppUsageDays(summary.longestStreakDays ?? 0, intl, locale) : "--",
     },
   ];
 
