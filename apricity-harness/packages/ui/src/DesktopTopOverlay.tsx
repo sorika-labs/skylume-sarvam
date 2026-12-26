@@ -115,6 +115,9 @@ export function DesktopTopOverlay({
           className={cn(
             "flex items-center",
             isMacDesktop && "h-14",
+            !isDesktop && "h-14",
+            !isDesktop && isSidebarVisible && "w-full justify-end pr-2.5",
+            !isDesktop && !isSidebarVisible && "pl-2.5",
             usesCustomCaptionArea && "h-12",
             // Windows/Linux 工具组计入 4px 外沿留白和 1px 边框，较 8px 左边距右移 5px。
             usesCustomCaptionArea && "pl-3 ml-px",
@@ -150,11 +153,12 @@ export function DesktopTopOverlay({
               </DesktopTopOverlayActionButton>
             )}
 
-            {isMacDesktop && (
+            {(isMacDesktop || !isDesktop) && (
               <DesktopTopOverlayActionButton
                 title={toggleSidebarTitle}
                 shortcut={toggleSidebarShortcutLabel}
                 ariaLabel={toggleSidebarTitle}
+                testId="sidebar-toggle-button"
                 onClick={onToggleSidebar}
               >
                 <SidebarToggleIcon className="size-4" />

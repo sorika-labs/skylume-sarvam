@@ -94,7 +94,7 @@ function buildDailyModelChartData({
 
   // App Usage 的 30d 协议结果已经是每日序列，旧 all 分桶残留把
   // 30 天按周聚合成约 5 个点，导致“最近 30 天”没有连续每日趋势。
-  for (const day of snapshot.dailyModelUsage) {
+  for (const day of snapshot.dailyModelUsage ?? []) {
     const label = formatDay(locale, day.date);
     const row = rows.get(day.date) ?? createEmptyChartRow(label, label, modelKeys);
 
