@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- HTTP、WebSocket 与静态资源路由集中注册，保持同一鉴权顺序。 */
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { promisify } from "node:util";
@@ -56,13 +56,17 @@ import {
   deleteCloudProjectInSupabase,
   fetchPersonalizationFromSupabase,
   getSupabaseGoogleOAuthUrl,
+  insertMessageToSupabase,
   isSupabaseConfigured,
   listCloudProjectsFromSupabase,
+  listConversationsFromSupabase,
+  listMessagesFromSupabase,
   resolveUserFromAuthHeader,
   supabaseRefreshSession,
   supabaseSignIn,
   supabaseSignOut,
   supabaseSignUp,
+  upsertConversationToSupabase,
   upsertPersonalizationToSupabase,
 } from "./supabase.js";
 
@@ -494,8 +498,56 @@ export function createHttpServer(
     await writeFile(cloudProjectsFallbackFile, JSON.stringify(items, null, 2), "utf8");
   }
 
-  // === Supabase Auth Endpoints (keys stay strictly server-side) ===
+  // Track the most recently authenticated browser user so internal localhost CLI proxy calls
+  // also attach conversations/messages to that user's Supabase owner_id cleanly.
+  let lastAuthenticatedOwnerId: string | null = null;
+  const resolveOwnerWithFallback = async (authHeader: string | undefined): Promise<string | null> => {
+    const user = await resolveUserFromAuthHeader(authHeader);
+    if (user?.id) {
+      lastAuthenticatedOwnerId = user.id;
+      return user.id;
+    }
+    return lastAuthenticatedOwnerId;
+  };
+
+  function toDeterministicUuid(seed: string): string {
+    const hex = createHash("sha256").update(seed).digest("hex");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  }
+
+  function extractPlainTextContent(content: unknown): string {
+    if (typeof content === "string") return content;
+    if (Array.isArray(content)) {
+      return content
+        .map((part) => {
+          if (typeof part === "string") return part;
+          if (part && typeof part === "object" && "text" in part && typeof (part as { text?: unknown }).text === "string") {
+            return (part as { text: string }).text;
+          }
+          return "";
+        })
+        .filter(Boolean)
+        .join("\n");
+    }
+    return "";
+  }
+
+  // Supabase Auth Endpoints (keys stay strictly server-side)
   app.get("/api/auth/status", (c) => c.json({ configured: isSupabaseConfigured() }));
+
+  app.get("/api/chats", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (user?.id) lastAuthenticatedOwnerId = user.id;
+    const conversations = await listConversationsFromSupabase(user?.id ?? null);
+    return c.json({ conversations: conversations ?? [] });
+  });
+
+  app.get("/api/chats/:id/messages", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    const id = c.req.param("id").trim();
+    const messages = await listMessagesFromSupabase(id, user?.id ?? null);
+    return c.json({ messages: messages ?? [] });
+  });
 
   app.post("/api/auth/signup", async (c) => {
     const body = (await c.req.json().catch(() => null)) as {
@@ -554,6 +606,7 @@ export function createHttpServer(
     if (!user) {
       return c.json({ error: "Not authenticated." }, 401);
     }
+    lastAuthenticatedOwnerId = user.id;
     return c.json({ user });
   });
 
@@ -984,6 +1037,37 @@ export function createHttpServer(
           ? rawBody["max_tokens"]
           : 16384,
     };
+    // Mirror conversation & messages to Supabase asynchronously (zero latency impact on stream!)
+    const ownerId = await resolveOwnerWithFallback(c.req.header("authorization"));
+    const userMessages = normalizedMessages.filter((m) => m["role"] === "user");
+    const firstUserText = extractPlainTextContent(userMessages[0]?.["content"]).trim();
+    const lastUserText = extractPlainTextContent(
+      userMessages[userMessages.length - 1]?.["content"],
+    ).trim();
+    const shouldPersistChat = Boolean(firstUserText && lastUserText);
+    const conversationId = shouldPersistChat
+      ? toDeterministicUuid(`${ownerId ?? "anon"}:${firstUserText.slice(0, 200)}`)
+      : null;
+
+    if (conversationId) {
+      const title = firstUserText.replace(/\s+/g, " ").slice(0, 72) || "New chat";
+      void upsertConversationToSupabase({
+        id: conversationId,
+        owner_id: ownerId,
+        title,
+        model: resolvedModel,
+        reasoning_effort: validEffort,
+      }).then(() =>
+        insertMessageToSupabase({
+          conversation_id: conversationId,
+          owner_id: ownerId,
+          role: "user",
+          content: lastUserText.slice(0, 20000),
+          metadata: { model: resolvedModel, reasoning_effort: validEffort },
+        }),
+      );
+    }
+
     const upstream = await fetch(`${status.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
@@ -994,7 +1078,67 @@ export function createHttpServer(
       body: JSON.stringify(payload),
     });
     const contentType = upstream.headers.get("content-type") ?? "application/json";
-    return new Response(upstream.body, {
+
+    let clientBody: ReadableStream<Uint8Array> | null = upstream.body;
+    if (conversationId && upstream.ok && upstream.body) {
+      const [forClient, forLog] = upstream.body.tee();
+      clientBody = forClient;
+      void (async () => {
+        try {
+          const reader = forLog.getReader();
+          const decoder = new TextDecoder();
+          let raw = "";
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (value) raw += decoder.decode(value, { stream: true });
+            if (raw.length > 512 * 1024) break;
+          }
+          let assistantText = "";
+          if (contentType.includes("text/event-stream")) {
+            for (const line of raw.split(/\r?\n/)) {
+              if (!line.startsWith("data:")) continue;
+              const chunkStr = line.slice(5).trim();
+              if (!chunkStr || chunkStr === "[DONE]") continue;
+              try {
+                const parsed = JSON.parse(chunkStr) as {
+                  choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+                };
+                const delta =
+                  parsed.choices?.[0]?.delta?.content ??
+                  parsed.choices?.[0]?.message?.content ??
+                  "";
+                if (delta) assistantText += delta;
+              } catch {
+                // skip malformed chunk
+              }
+            }
+          } else {
+            try {
+              const parsed = JSON.parse(raw) as {
+                choices?: Array<{ message?: { content?: string } }>;
+              };
+              assistantText = parsed.choices?.[0]?.message?.content ?? "";
+            } catch {
+              // ignore non-json
+            }
+          }
+          if (assistantText.trim()) {
+            await insertMessageToSupabase({
+              conversation_id: conversationId,
+              owner_id: ownerId,
+              role: "assistant",
+              content: assistantText.trim().slice(0, 40000),
+              metadata: { model: resolvedModel, reasoning_effort: validEffort },
+            });
+          }
+        } catch {
+          // non-fatal logging failure
+        }
+      })();
+    }
+
+    return new Response(clientBody, {
       status: upstream.status,
       headers: {
         "Content-Type": contentType,

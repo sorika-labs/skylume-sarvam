@@ -548,3 +548,134 @@ export async function deleteStudioJobFromSupabase(
     return false;
   }
 }
+
+export interface SupabaseConversationRow {
+  id: string;
+  owner_id?: string | null;
+  title: string;
+  model: string;
+  reasoning_effort: "none" | "low" | "medium" | "high";
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface SupabaseMessageRow {
+  conversation_id: string;
+  owner_id?: string | null;
+  role: "system" | "user" | "assistant" | "tool";
+  content: string;
+  metadata?: Record<string, unknown>;
+}
+
+export async function upsertConversationToSupabase(
+  row: SupabaseConversationRow,
+): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return false;
+  try {
+    const resp = await fetch(`${cfg.url}/rest/v1/conversations`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates",
+      },
+      body: JSON.stringify(row),
+    });
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => "");
+      console.warn(`[supabase] conversation upsert failed (${resp.status}): ${txt.slice(0, 120)}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn("[supabase] conversation upsert error:", err);
+    return false;
+  }
+}
+
+export async function insertMessageToSupabase(row: SupabaseMessageRow): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return false;
+  try {
+    const resp = await fetch(`${cfg.url}/rest/v1/messages`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        conversation_id: row.conversation_id,
+        owner_id: row.owner_id ?? null,
+        role: row.role,
+        content: row.content,
+        metadata: row.metadata ?? {},
+      }),
+    });
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => "");
+      console.warn(`[supabase] message insert failed (${resp.status}): ${txt.slice(0, 120)}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn("[supabase] message insert error:", err);
+    return false;
+  }
+}
+
+export async function listConversationsFromSupabase(
+  ownerId?: string | null,
+): Promise<SupabaseConversationRow[] | null> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  try {
+    const ownerFilter = ownerId
+      ? `&owner_id=eq.${encodeURIComponent(ownerId)}`
+      : "&owner_id=is.null";
+    const resp = await fetch(
+      `${cfg.url}/rest/v1/conversations?archived=eq.false${ownerFilter}&select=id,owner_id,title,model,reasoning_effort,created_at,updated_at&order=updated_at.desc&limit=50`,
+      {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      },
+    );
+    if (!resp.ok) return null;
+    return (await resp.json()) as SupabaseConversationRow[];
+  } catch {
+    return null;
+  }
+}
+
+export async function listMessagesFromSupabase(
+  conversationId: string,
+  ownerId?: string | null,
+): Promise<Array<{ id: string; role: string; content: string; created_at: string }> | null> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  try {
+    const ownerFilter = ownerId ? `&owner_id=eq.${encodeURIComponent(ownerId)}` : "";
+    const resp = await fetch(
+      `${cfg.url}/rest/v1/messages?conversation_id=eq.${encodeURIComponent(conversationId)}${ownerFilter}&select=id,role,content,created_at&order=created_at.asc&limit=200`,
+      {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      },
+    );
+    if (!resp.ok) return null;
+    return (await resp.json()) as Array<{
+      id: string;
+      role: string;
+      content: string;
+      created_at: string;
+    }>;
+  } catch {
+    return null;
+  }
+}
