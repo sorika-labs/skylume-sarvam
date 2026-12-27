@@ -10,6 +10,7 @@ import type {
 import { selectProjectRows } from "@/project-sidebar/view.js";
 import { ProjectTaskRows } from "@/project-sidebar/ProjectTaskRows.js";
 import { PurposeSections } from "@/project-sidebar/PurposeSections.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 export function ProjectSections({
   tree,
   projects,
@@ -41,22 +42,27 @@ export function ProjectSections({
 }) {
   const foreignHosts = new Set(directory.hosts.map((host) => host.id));
   const reveal = useContext(ProjectTaskListContext).revealTask;
+  const desktopRuntime = isDesktopRuntime();
   const revealSection =
     reveal && !reveal.pinned
-      ? reveal.projectId
-        ? projects.some(
-            (project) =>
-              project.id === reveal.projectId &&
-              project.hostId === reveal.hostId &&
-              !project.pinned,
-          )
-          ? "projects"
-          : undefined
-        : "conversations"
+      ? !desktopRuntime
+        ? "conversations"
+        : reveal.projectId
+          ? projects.some(
+              (project) =>
+                project.id === reveal.projectId &&
+                project.hostId === reveal.hostId &&
+                !project.pinned,
+            )
+            ? "projects"
+            : undefined
+          : "conversations"
       : undefined;
-  const localTasks = selectProjectRows(tree, { kind: "project", projectId: null }).filter(
-    (task) => task.hostId === "local" && !foreignHosts.has(task.hostId),
-  );
+  const localTasks = desktopRuntime
+    ? selectProjectRows(tree, { kind: "project", projectId: null }).filter(
+        (task) => task.hostId === "local" && !foreignHosts.has(task.hostId),
+      )
+    : selectProjectRows(tree, { kind: "timeline" }).filter((task) => !task.pinned);
   return (
     <PurposeSections
       revealSection={revealSection}

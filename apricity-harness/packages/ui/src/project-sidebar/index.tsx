@@ -1,4 +1,5 @@
 import { SidebarTooltipProvider } from "@/ControlHintTooltip.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 export { readProjectSidebarView } from "@/project-sidebar/view-preference.js";
 import { SortableProjects } from "@/project-sidebar/SortableProjects.js";
 export { ArchiveManagement } from "@/project-sidebar/ArchiveManagement.js";
@@ -360,11 +361,13 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
                             onSelect={onSelectTask}
                             refresh={refresh}
                           />
-                          <SortableProjects
-                            projects={projects.filter((project) => project.pinned)}
-                            renderProject={renderProject}
-                            onReorder={reorder}
-                          />
+                          {isDesktopRuntime() ? (
+                            <SortableProjects
+                              projects={projects.filter((project) => project.pinned)}
+                              renderProject={renderProject}
+                              onReorder={reorder}
+                            />
+                          ) : null}
                           <ProjectSections
                             tree={tree}
                             projects={projects}

@@ -9,6 +9,7 @@ import {
   useWorkspaceServicesResolution,
 } from "@/hooks/useWorkspaceServices.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import { getTaskChangeSummary } from "@/lib/taskChangeSummary.js";
 import { formatWorktreeLabel } from "@/managed-worktrees/index.js";
 import { RemoteTaskDeviceLabel } from "@/remote-connection/RemoteTaskDeviceLabel.js";
@@ -240,7 +241,7 @@ function TaskRowIdentityDetailsBody({
             {formatWorktreeLabel(intl, task.worktreeRoot) ?? workspaceLabel}
           </span>
           {isRemote ? <RemoteTaskDeviceLabel task={task} /> : null}
-          {pathNode}
+          {isDesktopRuntime() || isRemote ? pathNode : null}
         </span>
       </div>
       <div className="mt-3 flex min-w-0 flex-col gap-3">

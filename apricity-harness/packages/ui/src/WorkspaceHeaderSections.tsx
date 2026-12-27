@@ -1,4 +1,5 @@
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import { useSessionRuntimeRestart } from "@/app-shell/useWorkspaceSessionReload.js";
 import {
   useOptionalProjectSelectionDirectory,
@@ -461,7 +462,7 @@ export function WorkspaceHeaderTitleSection({
           void handleSubmitRenameTask();
         }}
       />
-      {!isDraftNewTask || isRemoteWorkspace ? (
+      {(isDesktopRuntime() || isRemoteWorkspace) && (!isDraftNewTask || isRemoteWorkspace) ? (
         <Popover
           open={workspaceContextOpen}
           onOpenChange={(open) => {

@@ -137,6 +137,32 @@ export function OccupationOnboarding({
       document.documentElement.classList.contains("platform-windows-desktop") ||
       document.documentElement.classList.contains("platform-linux-desktop"));
 
+  const onboardingDoneKey = "apricity-onboarding-completed";
+  const hasCompletedOnboardingLocally = (uid: string | null): boolean => {
+    if (typeof window === "undefined") return false;
+    try {
+      if (window.localStorage.getItem(onboardingDoneKey) === "1") return true;
+      if (uid && window.localStorage.getItem(`${onboardingDoneKey}:${uid}`) === "1") return true;
+      // Also honor existing web auth user id if stored
+      const rawAuth = window.localStorage.getItem("apricity-supabase-auth");
+      if (rawAuth) {
+        const parsed = JSON.parse(rawAuth) as { user?: { id?: string } };
+        if (parsed?.user?.id && window.localStorage.getItem(`${onboardingDoneKey}:${parsed.user.id}`) === "1") {
+          return true;
+        }
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+  const [completedLocally, setCompletedLocally] = useState(() => hasCompletedOnboardingLocally(userId));
+  useEffect(() => {
+    if (hasCompletedOnboardingLocally(userId)) {
+      setCompletedLocally(true);
+    }
+  }, [userId, hasWebAuthSession]);
+
   const [dismissed, setDismissed] = useState(false);
   const [step, setStep] = useState<0 | 1>(0);
   const [nickname, setNickname] = useState("");
@@ -144,9 +170,10 @@ export function OccupationOnboarding({
   const [destination, setDestination] = useState<StartDestination>("work");
   const [saving, setSaving] = useState(false);
 
-  // On Web, only auto-open onboarding AFTER the user signs in / signs up.
+  // On Web, only auto-open onboarding AFTER the user signs in / signs up, and ONLY ONCE.
   const canAutoShow = isDesktopPlatform || hasWebAuthSession;
-  const visible = requested || (canAutoShow && needsOnboarding === true && !dismissed);
+  const visible =
+    requested || (canAutoShow && needsOnboarding === true && !dismissed && !completedLocally);
 
   useEffect(() => {
     if (!visible) return;
@@ -190,12 +217,26 @@ export function OccupationOnboarding({
       } catch {
         // non-fatal on standalone web
       }
+      try {
+        window.localStorage.setItem(onboardingDoneKey, "1");
+        if (userId) window.localStorage.setItem(`${onboardingDoneKey}:${userId}`, "1");
+        const rawAuth = window.localStorage.getItem("apricity-supabase-auth");
+        if (rawAuth) {
+          const parsed = JSON.parse(rawAuth) as { user?: { id?: string } };
+          if (parsed?.user?.id) {
+            window.localStorage.setItem(`${onboardingDoneKey}:${parsed.user.id}`, "1");
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      setCompletedLocally(true);
       markOnboarded();
       setDismissed(true);
       setRequested(false);
       setSaving(false);
     },
-    [markOnboarded, nickname, openContentStudio, resetStudio, saving, setInterfaceMode, setRequested, tone, update],
+    [markOnboarded, nickname, openContentStudio, resetStudio, saving, setInterfaceMode, setRequested, tone, update, userId],
   );
 
   if (!visible) {

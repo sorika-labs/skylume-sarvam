@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import { useRemoteConnectionEntryVisibility } from "@/hooks/useRemoteConnectionEntryVisibility.js";
 import { cn } from "@/components/lib/utils.js";
 import { logger } from "@/logger.js";
@@ -614,6 +615,11 @@ export function ProjectComposerMenu({
       ) : null}
     </DropdownMenu>
   );
+  if (!isDesktopRuntime()) {
+    // Web mode hides project selection & creation UI completely while the silent
+    // Quick Chats auto-bind effect above keeps first-message chat working instantly.
+    return <>{children}</>;
+  }
   return (
     <>
       {menu}
