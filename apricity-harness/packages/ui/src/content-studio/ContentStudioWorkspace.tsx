@@ -20,7 +20,6 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
   const {
     projects,
     activeProjectId,
-    loaded,
     loadStudio,
     selectProject,
     newProject,
@@ -28,10 +27,15 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
   } = useContentStudioStore();
 
   useEffect(() => {
-    if (!loaded) {
+    void loadStudio();
+    const onAuthChange = () => {
       void loadStudio();
-    }
-  }, [loaded, loadStudio]);
+    };
+    window.addEventListener("apricity-auth-change", onAuthChange);
+    return () => {
+      window.removeEventListener("apricity-auth-change", onAuthChange);
+    };
+  }, [loadStudio]);
 
   return (
     <div

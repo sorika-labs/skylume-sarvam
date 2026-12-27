@@ -7,10 +7,8 @@ import { isCloudinaryConfigured, uploadFileToCloudinary } from "../cloudinary.js
 import { callSarvamJson, loadServerEnvFiles } from "../sarvam.js";
 import {
   deleteStudioJobFromSupabase,
-  isSupabaseConfigured,
   listStudioJobsFromSupabase,
   resolveUserFromAuthHeader,
-  uploadFileToSupabaseStorage,
   upsertStudioJobToSupabase,
 } from "../supabase.js";
 import { dubVideoWithSarvam, translateTextSarvam } from "./dubbingEngine.js";
@@ -736,65 +734,42 @@ async function runPipelineJob(
       });
     }
 
-    // Stage 6: Persist final assets to Cloudinary (primary) -> Supabase Storage (fallback) -> local HF disk
+    // Stage 6: Persist final assets strictly to Cloudinary per-user folder (no Supabase Storage!)
+    const ownerFolder = project.ownerId
+      ? project.ownerId.replace(/[^a-zA-Z0-9_-]/g, "")
+      : "guest";
+    const cldFolder = `apricity/users/${ownerFolder}/videos/${project.id}`;
     const finalVideoFile = fs.existsSync(renderedPath)
       ? renderedPath
       : fs.existsSync(clipPath)
         ? clipPath
         : null;
     let videoUploadedToCloud = false;
-    if (finalVideoFile) {
-      if (isCloudinaryConfigured()) {
-        addLog(project, "Uploading output video to Cloudinary...");
-        const cldUrl = await uploadFileToCloudinary(
-          finalVideoFile,
-          `${project.id}_${path.basename(finalVideoFile)}`,
-          "video",
-          `apricity/content-studio/${project.id}`,
-        );
-        if (cldUrl) {
-          project.mediaUrl = cldUrl;
-          videoUploadedToCloud = true;
-          addLog(project, "Video saved on Cloudinary.");
-        }
-      }
-      if (!videoUploadedToCloud && isSupabaseConfigured()) {
-        addLog(project, "Uploading output video to Supabase Storage...");
-        const videoUrl = await uploadFileToSupabaseStorage(
-          fs.readFileSync(finalVideoFile),
-          `${project.id}/${path.basename(finalVideoFile)}`,
-          "video/mp4",
-        );
-        if (videoUrl) {
-          project.mediaUrl = videoUrl;
-          videoUploadedToCloud = true;
-          addLog(project, "Video saved on Supabase Storage.");
-        }
+    if (finalVideoFile && isCloudinaryConfigured()) {
+      addLog(project, "Uploading output video to Cloudinary...");
+      const cldUrl = await uploadFileToCloudinary(
+        finalVideoFile,
+        `${project.id}_${path.basename(finalVideoFile)}`,
+        "video",
+        cldFolder,
+      );
+      if (cldUrl) {
+        project.mediaUrl = cldUrl;
+        videoUploadedToCloud = true;
+        addLog(project, "Video saved on Cloudinary.");
+      } else {
+        addLog(project, "Cloudinary upload returned empty; keeping temporary local stream.");
       }
     }
-    if (fs.existsSync(srtPath)) {
-      let srtUploaded = false;
-      if (isCloudinaryConfigured()) {
-        const cldSrt = await uploadFileToCloudinary(
-          srtPath,
-          `${project.id}_captions.srt`,
-          "raw",
-          `apricity/content-studio/${project.id}`,
-        );
-        if (cldSrt) {
-          project.srtUrl = cldSrt;
-          srtUploaded = true;
-        }
-      }
-      if (!srtUploaded && isSupabaseConfigured()) {
-        const srtUrl = await uploadFileToSupabaseStorage(
-          fs.readFileSync(srtPath),
-          `${project.id}/captions.srt`,
-          "text/plain; charset=utf-8",
-        );
-        if (srtUrl) {
-          project.srtUrl = srtUrl;
-        }
+    if (fs.existsSync(srtPath) && isCloudinaryConfigured()) {
+      const cldSrt = await uploadFileToCloudinary(
+        srtPath,
+        `${project.id}_captions.srt`,
+        "raw",
+        cldFolder,
+      );
+      if (cldSrt) {
+        project.srtUrl = cldSrt;
       }
     }
     if (videoUploadedToCloud) {
@@ -910,7 +885,7 @@ export function mountContentStudioRoutes(app: Hono): void {
     if (!project) {
       return c.json({ error: { message: "Project not found." } }, 404);
     }
-    if (user && project.ownerId && project.ownerId !== user.id) {
+    if (project.ownerId && (!user || project.ownerId !== user.id)) {
       return c.json({ error: { message: "Project not found." } }, 404);
     }
     return c.json({ project });
@@ -1183,7 +1158,7 @@ export function mountContentStudioRoutes(app: Hono): void {
     if (idx === -1) {
       return c.json({ error: { message: "Project not found." } }, 404);
     }
-    if (authUser && projects[idx]?.ownerId && projects[idx]!.ownerId !== authUser.id) {
+    if (projects[idx]?.ownerId && (!authUser || projects[idx]!.ownerId !== authUser.id)) {
       return c.json({ error: { message: "Forbidden." } }, 403);
     }
     projects.splice(idx, 1);

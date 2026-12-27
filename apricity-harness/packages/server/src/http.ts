@@ -47,6 +47,7 @@ import {
   type SourceServerWorkspaceIdentityMapper,
 } from "@apricity/services/node";
 import { createHostCapabilityStore } from "./hostCapability.js";
+import { isCloudinaryConfigured, uploadFileToCloudinary } from "./cloudinary.js";
 import { isImageKitConfigured, uploadFileToImageKit } from "./imagekit.js";
 import { resolveMediaTools } from "./content-studio/mediaEngine.js";
 import { mountContentStudioRoutes } from "./content-studio/routes.js";
@@ -54,6 +55,7 @@ import { getSarvamStatus, routeIntent } from "./sarvam.js";
 import {
   createCloudProjectInSupabase,
   deleteCloudProjectInSupabase,
+  deleteConversationFromSupabase,
   fetchPersonalizationFromSupabase,
   getSupabaseGoogleOAuthUrl,
   insertMessageToSupabase,
@@ -507,17 +509,9 @@ export function createHttpServer(
     await writeFile(cloudProjectsFallbackFile, JSON.stringify(items, null, 2), "utf8");
   }
 
-  // Track the most recently authenticated browser user so internal localhost CLI proxy calls
-  // also attach conversations/messages to that user's Supabase owner_id cleanly.
-  let lastAuthenticatedOwnerId: string | null = null;
-  const resolveOwnerWithFallback = async (authHeader: string | undefined): Promise<string | null> => {
-    const user = await resolveUserFromAuthHeader(authHeader);
-    if (user?.id) {
-      lastAuthenticatedOwnerId = user.id;
-      return user.id;
-    }
-    return lastAuthenticatedOwnerId;
-  };
+  // Strict per-request JWT verification — never caches or leaks owner_id across users.
+  const isValidUuid = (v: string): boolean =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
   function toDeterministicUuid(seed: string): string {
     const hex = createHash("sha256").update(seed).digest("hex");
@@ -546,16 +540,37 @@ export function createHttpServer(
 
   app.get("/api/chats", async (c) => {
     const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
-    if (user?.id) lastAuthenticatedOwnerId = user.id;
-    const conversations = await listConversationsFromSupabase(user?.id ?? null);
+    if (!user) {
+      return c.json({ error: "Please sign in to access your chats." }, 401);
+    }
+    const conversations = await listConversationsFromSupabase(user.id);
     return c.json({ conversations: conversations ?? [] });
   });
 
   app.get("/api/chats/:id/messages", async (c) => {
     const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (!user) {
+      return c.json({ error: "Please sign in to access your messages." }, 401);
+    }
     const id = c.req.param("id").trim();
-    const messages = await listMessagesFromSupabase(id, user?.id ?? null);
+    if (!id) {
+      return c.json({ error: "Missing conversation id." }, 400);
+    }
+    const messages = await listMessagesFromSupabase(id, user.id);
     return c.json({ messages: messages ?? [] });
+  });
+
+  app.delete("/api/chats/:id", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (!user) {
+      return c.json({ error: "Please sign in to delete chats." }, 401);
+    }
+    const id = c.req.param("id").trim();
+    if (!id) {
+      return c.json({ error: "Missing conversation id." }, 400);
+    }
+    await deleteConversationFromSupabase(id, user.id);
+    return c.json({ ok: true });
   });
 
   app.post("/api/auth/signup", async (c) => {
@@ -615,7 +630,6 @@ export function createHttpServer(
     if (!user) {
       return c.json({ error: "Not authenticated." }, 401);
     }
-    lastAuthenticatedOwnerId = user.id;
     return c.json({ user });
   });
 
@@ -786,9 +800,12 @@ export function createHttpServer(
     }
   });
 
-  // Apricity Personalization (saved per authenticated user in Supabase; always enforced BELOW core safety policy)
+  // Apricity Personalization (saved strictly per authenticated user in Supabase; always enforced BELOW core safety policy)
   app.get("/api/personalization", async (c) => {
     const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (isPublicWebMode && !user) {
+      return c.json({ error: { message: "Please sign in to access personalization." } }, 401);
+    }
     const scopeKey = user?.id ?? "default";
     const remote = await fetchPersonalizationFromSupabase(scopeKey);
     if (remote) {
@@ -799,10 +816,16 @@ export function createHttpServer(
         instructions: remote.instructions ?? "",
       });
     }
+    if (isPublicWebMode) {
+      return c.json({ nickname: "", tone: "friendly", instructions: "" });
+    }
     return c.json(await readPersonalizationProfile());
   });
   app.post("/api/personalization", async (c) => {
     const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (isPublicWebMode && !user) {
+      return c.json({ error: { message: "Please sign in to update personalization." } }, 401);
+    }
     const scopeKey = user?.id ?? "default";
     const body = (await c.req.json().catch(() => null)) as Partial<PersonalizationProfile> | null;
     if (!body || typeof body !== "object") {
@@ -816,10 +839,12 @@ export function createHttpServer(
       instructions:
         typeof body.instructions === "string" ? body.instructions.trim().slice(0, 4000) : "",
     };
-    const dir = getAppConfigDir();
-    await mkdir(dir, { recursive: true });
-    await writeFile(nodePath.join(dir, "personalization.json"), JSON.stringify(clean, null, 2), "utf8");
-    void upsertPersonalizationToSupabase({
+    if (!isPublicWebMode) {
+      const dir = getAppConfigDir();
+      await mkdir(dir, { recursive: true });
+      await writeFile(nodePath.join(dir, "personalization.json"), JSON.stringify(clean, null, 2), "utf8");
+    }
+    await upsertPersonalizationToSupabase({
       scope_key: scopeKey,
       owner_id: user?.id ?? null,
       nickname: clean.nickname,
@@ -829,8 +854,12 @@ export function createHttpServer(
     return c.json(clean);
   });
 
-  // Ephemeral media upload to ImageKit CDN (never keeps user images/videos on server disk).
+  // Strict per-user ephemeral media upload to ImageKit CDN (never keeps user images/docs on server disk).
   app.post("/api/media/upload", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (!user) {
+      return c.json({ error: { message: "Please sign in to upload files." } }, 401);
+    }
     if (!isImageKitConfigured()) {
       return c.json({ error: { message: "ImageKit storage is not configured." } }, 503);
     }
@@ -843,22 +872,89 @@ export function createHttpServer(
       if (file.size > 50 * 1024 * 1024) {
         return c.json({ error: { message: "File exceeds 50 MB limit." } }, 413);
       }
+      const userFolder = user.id.replace(/[^a-zA-Z0-9_-]/g, "");
       const safeExt = extname(file.name).replace(/[^.a-zA-Z0-9]/g, "") || ".bin";
       const safeName = `${Date.now()}_${randomUUID().slice(0, 8)}${safeExt}`;
       const tmpPath = nodePath.join(tmpdir(), `apricity_ik_${safeName}`);
       try {
         await writeFile(tmpPath, Buffer.from(await file.arrayBuffer()));
-        const uploaded = await uploadFileToImageKit(tmpPath, safeName, "/apricity/chat-media");
+        const uploaded = await uploadFileToImageKit(
+          tmpPath,
+          safeName,
+          `/apricity/users/${userFolder}/attachments`,
+        );
         if (!uploaded) {
           return c.json({ error: { message: "Cloud upload failed." } }, 502);
         }
-        return c.json({ ok: true, ...uploaded }, 201);
+        return c.json(
+          {
+            ok: true,
+            ...uploaded,
+            mime: file.type || "application/octet-stream",
+            originalName: file.name,
+            kind: (file.type || "").startsWith("image/") ? "image" : "document",
+          },
+          201,
+        );
       } finally {
         await rm(tmpPath, { force: true }).catch(() => {});
       }
     } catch (err) {
       console.warn("[media:upload] error:", err);
       return c.json({ error: { message: "Upload failed." } }, 500);
+    }
+  });
+
+  // Strict per-user generated artifact upload (zip/html/csv/pptx) -> ImageKit (primary) / Cloudinary raw (fallback).
+  // Immediately deletes temporary server file after upload.
+  app.post("/api/web-chat/artifact", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (!user) {
+      return c.json({ error: { message: "Please sign in to save artifacts." } }, 401);
+    }
+    try {
+      const formData = await c.req.formData();
+      const file = formData.get("file");
+      if (!(file instanceof File) || file.size === 0) {
+        return c.json({ error: { message: "No artifact file provided." } }, 400);
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        return c.json({ error: { message: "Artifact exceeds 50 MB limit." } }, 413);
+      }
+      const userFolder = user.id.replace(/[^a-zA-Z0-9_-]/g, "");
+      const safeExt = extname(file.name).replace(/[^.a-zA-Z0-9]/g, "") || ".bin";
+      const safeName = `${Date.now()}_${randomUUID().slice(0, 8)}${safeExt}`;
+      const tmpPath = nodePath.join(tmpdir(), `apricity_art_${safeName}`);
+      try {
+        await writeFile(tmpPath, Buffer.from(await file.arrayBuffer()));
+        if (isImageKitConfigured()) {
+          const uploaded = await uploadFileToImageKit(
+            tmpPath,
+            safeName,
+            `/apricity/users/${userFolder}/artifacts`,
+          );
+          if (uploaded) {
+            return c.json({ ok: true, provider: "imagekit", ...uploaded }, 201);
+          }
+        }
+        if (isCloudinaryConfigured()) {
+          const url = await uploadFileToCloudinary(
+            tmpPath,
+            safeName,
+            "raw",
+            `apricity/users/${userFolder}/artifacts`,
+          );
+          if (url) {
+            return c.json({ ok: true, provider: "cloudinary", url, name: file.name }, 201);
+          }
+        }
+        return c.json({ error: { message: "Artifact cloud storage is unavailable." } }, 502);
+      } finally {
+        await rm(tmpPath, { force: true }).catch(() => {});
+      }
+    } catch (err) {
+      console.warn("[web-chat:artifact] error:", err);
+      return c.json({ error: { message: "Artifact upload failed." } }, 500);
     }
   });
 
@@ -911,7 +1007,18 @@ export function createHttpServer(
       requestedEffort === "high"
         ? requestedEffort
         : "none";
-    const profile = await readPersonalizationProfile();
+    // Strict per-user personalization (never leaks local disk personalization across users in public web mode)
+    const authedUser = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    const remotePref = authedUser ? await fetchPersonalizationFromSupabase(authedUser.id) : null;
+    const profile: PersonalizationProfile = remotePref
+      ? {
+          nickname: remotePref.nickname ?? "",
+          tone: TONE_GUIDANCE[remotePref.tone] ? remotePref.tone : "friendly",
+          instructions: remotePref.instructions ?? "",
+        }
+      : isPublicWebMode
+        ? { nickname: "", tone: "friendly", instructions: "" }
+        : await readPersonalizationProfile();
     const prioritySystemMessage = {
       role: "system",
       content: buildPrioritySystemPrompt(profile),
@@ -1046,16 +1153,16 @@ export function createHttpServer(
           ? rawBody["max_tokens"]
           : 16384,
     };
-    // Mirror conversation & messages to Supabase asynchronously (zero latency impact on stream!)
-    const ownerId = await resolveOwnerWithFallback(c.req.header("authorization"));
+    // Mirror conversation & messages to Supabase strictly when verified JWT is present (zero cross-user leaks!)
+    const ownerId = authedUser?.id ?? null;
     const userMessages = normalizedMessages.filter((m) => m["role"] === "user");
     const firstUserText = extractPlainTextContent(userMessages[0]?.["content"]).trim();
     const lastUserText = extractPlainTextContent(
       userMessages[userMessages.length - 1]?.["content"],
     ).trim();
-    const shouldPersistChat = Boolean(firstUserText && lastUserText);
+    const shouldPersistChat = Boolean(ownerId && firstUserText && lastUserText);
     const conversationId = shouldPersistChat
-      ? toDeterministicUuid(`${ownerId ?? "anon"}:${firstUserText.slice(0, 200)}`)
+      ? toDeterministicUuid(`${ownerId}:${firstUserText.slice(0, 200)}`)
       : null;
 
     if (conversationId) {
@@ -1154,6 +1261,291 @@ export function createHttpServer(
         ...(contentType.includes("text/event-stream")
           ? { "Cache-Control": "no-cache", Connection: "keep-alive" }
           : {}),
+      },
+    });
+  });
+
+  // Dedicated Option A Multi-User Web Chat SSE endpoint (zero SQLite, strict JWT + owner_id isolation!)
+  app.post("/api/web-chat/stream", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (!user) {
+      return c.json({ error: { message: "Please sign in to chat." } }, 401);
+    }
+    const status = getSarvamStatus();
+    const apiKey = process.env["SARVAM_API_KEY"]?.trim();
+    if (!apiKey) {
+      return c.json(
+        { error: { message: "SARVAM_API_KEY is not configured on the server." } },
+        503,
+      );
+    }
+    const body = (await c.req.json().catch(() => null)) as {
+      conversationId?: unknown;
+      model?: unknown;
+      reasoningEffort?: unknown;
+      messages?: unknown;
+      attachments?: unknown;
+    } | null;
+    if (!body || !Array.isArray(body.messages) || body.messages.length === 0) {
+      return c.json({ error: { message: "Provide at least one message." } }, 400);
+    }
+
+    const requestedModel = typeof body.model === "string" ? body.model.trim() : "";
+    const resolvedModel =
+      requestedModel && (ALLOWED_SARVAM_MODELS.has(requestedModel) || requestedModel === status.model)
+        ? requestedModel
+        : status.model;
+    const validEffort: "none" | "low" | "medium" | "high" =
+      body.reasoningEffort === "low" ||
+      body.reasoningEffort === "medium" ||
+      body.reasoningEffort === "high"
+        ? body.reasoningEffort
+        : "none";
+
+    const rawConvId = typeof body.conversationId === "string" ? body.conversationId.trim() : "";
+    const conversationId = isValidUuid(rawConvId) ? rawConvId : randomUUID();
+
+    const attachments = Array.isArray(body.attachments)
+      ? (body.attachments as Array<{ url?: string; name?: string; mime?: string; kind?: string }>).filter(
+          (a) => a && typeof a.url === "string" && /^https?:\/\//i.test(a.url),
+        )
+      : [];
+
+    const remotePref = await fetchPersonalizationFromSupabase(user.id);
+    const profile: PersonalizationProfile = remotePref
+      ? {
+          nickname: remotePref.nickname ?? "",
+          tone: TONE_GUIDANCE[remotePref.tone] ? remotePref.tone : "friendly",
+          instructions: remotePref.instructions ?? "",
+        }
+      : { nickname: "", tone: "friendly", instructions: "" };
+
+    const prioritySystemMessage = {
+      role: "system",
+      content: buildPrioritySystemPrompt(profile),
+    };
+
+    const isTextOnlySarvamModel =
+      resolvedModel === "sarvam-105b" || resolvedModel === "sarvam-105b-conversations";
+
+    const extractDocOrImageText = async (fileUrl: string, fileName: string, mime: string): Promise<string | null> => {
+      try {
+        const fetched = await fetch(fileUrl);
+        if (!fetched.ok) return null;
+        const cleanMime = (mime || fetched.headers.get("content-type") || "application/octet-stream").split(";")[0]!.trim();
+        const bytes = Buffer.from(await fetched.arrayBuffer());
+        if (bytes.length === 0 || bytes.length > 15 * 1024 * 1024) return null;
+
+        if (cleanMime.startsWith("text/") || cleanMime === "application/json" || /\.(md|txt|csv|json|py|ts|tsx|js|html|css)$/i.test(fileName)) {
+          return bytes.toString("utf8").trim().slice(0, 10000) || null;
+        }
+
+        const form = new FormData();
+        form.append("file", new Blob([new Uint8Array(bytes)], { type: cleanMime }), fileName || "upload.bin");
+        form.append("output_format", "markdown");
+        const submitResp = await fetch("https://api.sarvam.ai/doc-ai/v1/job/parse", {
+          method: "POST",
+          headers: { "api-subscription-key": apiKey },
+          body: form,
+        });
+        if (!submitResp.ok) return null;
+        const submitJson = (await submitResp.json()) as { job_id?: string; data?: { job_id?: string } };
+        const jobId = submitJson.job_id ?? submitJson.data?.job_id;
+        if (!jobId) return null;
+
+        for (let i = 0; i < 12; i++) {
+          await new Promise((r) => setTimeout(r, 1500));
+          const stResp = await fetch(
+            `https://api.sarvam.ai/doc-ai/v1/job/${encodeURIComponent(jobId)}/status`,
+            { headers: { "api-subscription-key": apiKey } },
+          );
+          if (!stResp.ok) continue;
+          const stJson = (await stResp.json()) as { status?: string; data?: { status?: string } };
+          const state = (stJson.status ?? stJson.data?.status ?? "").toLowerCase();
+          if (state === "completed" || state === "done" || state === "success") {
+            const resResp = await fetch(
+              `https://api.sarvam.ai/doc-ai/v1/job/${encodeURIComponent(jobId)}/results`,
+              { headers: { "api-subscription-key": apiKey } },
+            );
+            if (!resResp.ok) return null;
+            const resText = await resResp.text();
+            try {
+              const parsed = JSON.parse(resText) as {
+                markdown?: string;
+                text?: string;
+                content?: string;
+                data?: { markdown?: string; text?: string; pages?: Array<{ markdown?: string; text?: string }> };
+              };
+              const pageText = Array.isArray(parsed.data?.pages)
+                ? parsed.data!.pages.map((p) => p.markdown ?? p.text ?? "").filter(Boolean).join("\n\n")
+                : "";
+              return (
+                parsed.markdown ??
+                parsed.text ??
+                parsed.content ??
+                parsed.data?.markdown ??
+                parsed.data?.text ??
+                pageText
+              ).trim().slice(0, 10000) || null;
+            } catch {
+              return resText.trim().slice(0, 10000) || null;
+            }
+          }
+          if (state === "failed" || state === "error") return null;
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    };
+
+    const incoming = (body.messages as Array<{ role?: string; content?: unknown }>).filter(
+      (m) => m && (m.role === "user" || m.role === "assistant") && m.content != null,
+    );
+    const formattedMessages: Array<Record<string, unknown>> = incoming.map((m) => ({
+      role: m.role,
+      content: extractPlainTextContent(m.content),
+    }));
+
+    // Attach latest message images/docs: native image_url for GLM 5.3, Doc-AI OCR markdown for Sarvam 105B / docs.
+    const lastIdx = formattedMessages.length - 1;
+    if (lastIdx >= 0 && formattedMessages[lastIdx]?.["role"] === "user" && attachments.length > 0) {
+      const baseText = String(formattedMessages[lastIdx]!["content"] ?? "");
+      if (isTextOnlySarvamModel) {
+        const extraBlocks: string[] = [];
+        for (const att of attachments) {
+          const name = att.name || "attachment";
+          const extracted = await extractDocOrImageText(att.url!, name, att.mime || "");
+          if (extracted) {
+            extraBlocks.push(`\n\n[Attached file "${name}" — extracted content]\n${extracted}`);
+          } else {
+            extraBlocks.push(
+              `\n\n[User attached "${name}". No text could be extracted; if it is a photo, suggest switching to GLM 5.3 Flash for visual analysis.]`,
+            );
+          }
+        }
+        formattedMessages[lastIdx] = { role: "user", content: `${baseText}${extraBlocks.join("")}`.trim() };
+      } else {
+        const parts: Array<Record<string, unknown>> = [{ type: "text", text: baseText || "Analyze the attached files." }];
+        for (const att of attachments) {
+          const name = att.name || "attachment";
+          const isImg = att.kind === "image" || (att.mime || "").startsWith("image/");
+          if (isImg) {
+            parts.push({ type: "image_url", image_url: { url: att.url! } });
+          } else {
+            const extracted = await extractDocOrImageText(att.url!, name, att.mime || "");
+            parts.push({
+              type: "text",
+              text: extracted
+                ? `\n\n[Attached document "${name}"]\n${extracted}`
+                : `\n\n[Attached document "${name}": ${att.url!}]`,
+            });
+          }
+        }
+        formattedMessages[lastIdx] = { role: "user", content: parts };
+      }
+    }
+
+    const firstUser = incoming.find((m) => m.role === "user");
+    const lastUser = formattedMessages[lastIdx];
+    const titleSeed = extractPlainTextContent(firstUser?.content).replace(/\s+/g, " ").trim();
+    const title = titleSeed.slice(0, 72) || attachments[0]?.name || "New chat";
+    const storedUserText = extractPlainTextContent(incoming[lastIdx]?.content).trim() || (attachments.length ? `Attached ${attachments.length} file(s)` : "");
+
+    await upsertConversationToSupabase({
+      id: conversationId,
+      owner_id: user.id,
+      title,
+      model: resolvedModel,
+      reasoning_effort: validEffort,
+    });
+    if (lastUser?.["role"] === "user" && storedUserText) {
+      await insertMessageToSupabase({
+        conversation_id: conversationId,
+        owner_id: user.id,
+        role: "user",
+        content: storedUserText.slice(0, 20000),
+        metadata: {
+          model: resolvedModel,
+          reasoning_effort: validEffort,
+          ...(attachments.length > 0 ? { attachments } : {}),
+        },
+      });
+    }
+
+    const upstream = await fetch(`${status.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "api-subscription-key": apiKey,
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: resolvedModel,
+        messages: [prioritySystemMessage, ...formattedMessages],
+        reasoning_effort: validEffort,
+        stream: true,
+        max_tokens: 16384,
+      }),
+    });
+
+    const contentType = upstream.headers.get("content-type") ?? "text/event-stream";
+    if (!upstream.ok || !upstream.body) {
+      const errTxt = await upstream.text().catch(() => "Model request failed.");
+      return c.json({ error: { message: errTxt.slice(0, 300) } }, upstream.status >= 400 ? (upstream.status as 400) : 502);
+    }
+
+    const [forClient, forLog] = upstream.body.tee();
+    void (async () => {
+      try {
+        const reader = forLog.getReader();
+        const decoder = new TextDecoder();
+        let raw = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) raw += decoder.decode(value, { stream: true });
+          if (raw.length > 512 * 1024) break;
+        }
+        let assistantText = "";
+        for (const line of raw.split(/\r?\n/)) {
+          if (!line.startsWith("data:")) continue;
+          const chunkStr = line.slice(5).trim();
+          if (!chunkStr || chunkStr === "[DONE]") continue;
+          try {
+            const parsed = JSON.parse(chunkStr) as {
+              choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+            };
+            const delta =
+              parsed.choices?.[0]?.delta?.content ??
+              parsed.choices?.[0]?.message?.content ??
+              "";
+            if (delta) assistantText += delta;
+          } catch {
+            // ignore partial JSON chunk
+          }
+        }
+        if (assistantText.trim()) {
+          await insertMessageToSupabase({
+            conversation_id: conversationId,
+            owner_id: user.id,
+            role: "assistant",
+            content: assistantText.trim().slice(0, 40000),
+            metadata: { model: resolvedModel, reasoning_effort: validEffort },
+          });
+        }
+      } catch {
+        // non-fatal background log failure
+      }
+    })();
+
+    return new Response(forClient, {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+        "X-Conversation-Id": conversationId,
       },
     });
   });
@@ -1359,8 +1751,17 @@ export function createHttpServer(
   });
   mountContentStudioRoutes(app);
 
-  // 普通 `/ws` 永远是 terminal-client；浏览器/任意客户端设置旧 mode header
-  // 都不能再把自己提升为 trusted host。
+  // Block unauthenticated legacy single-user SQLite WebSocket in public web mode.
+  // Desktop Electron continues using `/ws` with full local IDE & SQLite access.
+  app.use("/ws", async (c, next) => {
+    if (isPublicWebMode) {
+      return c.json(
+        { error: "Legacy single-user WebSocket is disabled in public web mode. Use /api/web-chat/stream." },
+        403,
+      );
+    }
+    await next();
+  });
   app.get(
     "/ws",
     upgradeWebSocket(() => ({

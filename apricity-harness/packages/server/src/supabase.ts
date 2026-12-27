@@ -714,3 +714,38 @@ export async function listMessagesFromSupabase(
     return null;
   }
 }
+
+export async function deleteConversationFromSupabase(
+  conversationId: string,
+  ownerId: string,
+): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  if (!cfg || !conversationId || !ownerId) return false;
+  try {
+    // Delete messages scoped to owner first, then mark conversation archived/deleted
+    await fetch(
+      `${cfg.url}/rest/v1/messages?conversation_id=eq.${encodeURIComponent(conversationId)}&owner_id=eq.${encodeURIComponent(ownerId)}`,
+      {
+        method: "DELETE",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      },
+    ).catch(() => {});
+
+    const resp = await fetch(
+      `${cfg.url}/rest/v1/conversations?id=eq.${encodeURIComponent(conversationId)}&owner_id=eq.${encodeURIComponent(ownerId)}`,
+      {
+        method: "DELETE",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      },
+    );
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
