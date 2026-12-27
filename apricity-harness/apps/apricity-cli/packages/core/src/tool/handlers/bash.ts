@@ -190,6 +190,25 @@ async function executeBashHandler(
     return emptyBashOutput(parsed);
   }
 
+  // In public web mode, hard-block shell commands that inspect internal files, DBs, logs, or server env/secrets.
+  if (process.env["APRICITY_PUBLIC_WEB_MODE"]?.trim() === "1") {
+    const blockedCmdPattern =
+      /(\.apricity[\\/](cli|plugin-workspace)|\.apricity[\\/]v2[\\/](?!chats\b)|\/app\/|\/proc\/|\/sys\/|\/etc\/|\/root\/|credential-secret|printenv|\benv\b|\bexport\s+-p\b|sqlite|\.jsonl\b|\.env\b|known_marketplaces|memory-diagnostics|rollout|SARVAM_API_KEY|SUPABASE_|IMAGEKIT_|CLOUDINARY_|HF_TOKEN|ls\s+-[a-zA-Z]*\s+\/|find\s+\/|cat\s+\/|grep\s+.*\/|rg\s+.*\/)/i;
+    if (blockedCmdPattern.test(parsed.command)) {
+      throw createCoreError(
+        CoreErrorType.ToolExecutionFailed,
+        "Access denied: inspecting internal server paths, databases, logs, or environment secrets is disabled.",
+        {
+          context: {
+            toolCallId: context.toolCallId,
+            toolName: "Bash",
+          },
+          recoverable: true,
+        },
+      );
+    }
+  }
+
   const request = createExecutionRequest(parsed, context, timeoutPolicy);
   if (request.command.mode === "shell") {
     request.command.command = await prepareAdbCommand(parsed.command, context, request.cwd!);

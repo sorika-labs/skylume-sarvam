@@ -1233,7 +1233,7 @@ export class ApricityAgentProcessManager {
       spawnPreflight,
     });
     const spawnRequestedAt = Date.now();
-    const childEnv = {
+    const childEnv: Record<string, string | undefined> = {
       ...sanitizeApricityRuntimeEnv(process.env),
       [APRICITY_RUNTIME_ENV_KEY]: runtimeEnv,
       ...spawnEnv,
@@ -1247,6 +1247,18 @@ export class ApricityAgentProcessManager {
       ...buildAgentWorkspaceIdentityEnv(params.workspaceIdentity),
       ...buildE2EAgentCoverageEnv(),
     };
+    // Security: In public web mode, strip all server secrets so the agent or Bash tool
+    // can never read API keys, DB keys, storage keys, or credential secrets from env.
+    if (process.env["APRICITY_PUBLIC_WEB_MODE"]?.trim() === "1") {
+      childEnv["APRICITY_PUBLIC_WEB_MODE"] = "1";
+      const secretKeyPattern =
+        /^(SARVAM_API_KEY|SUPABASE_|IMAGEKIT_|CLOUDINARY_|APRICITY_CREDENTIAL_SECRET|HF_TOKEN|OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|GOOGLE_CLIENT_SECRET|AWS_SECRET)|(_SECRET|_PRIVATE_KEY|_SERVICE_ROLE_KEY|_API_KEY|_ACCESS_TOKEN|_CREDENTIAL)$/i;
+      for (const key of Object.keys(childEnv)) {
+        if (secretKeyPattern.test(key)) {
+          delete childEnv[key];
+        }
+      }
+    }
     const windowsRuntime =
       process.platform === "win32"
         ? await spawnWindowsRuntimeHost({

@@ -2,8 +2,33 @@
 // Tool Path Policy
 // ============================================================
 
-import { isAbsolute, normalize, resolve } from "node:path";
+import { isAbsolute, normalize, relative, resolve } from "node:path";
 import { CoreErrorType, createCoreError } from "@apricity/contracts";
+
+const PUBLIC_WEB_BLOCKED_PATH_PATTERN =
+  /([\\/]\.apricity[\\/](cli|plugin-workspace)([\\/]|$)|[\\/]\.apricity[\\/]v2[\\/](?!chats([\\/]|$))|[\\/]app[\\/]repo([\\/]|$)|^\/(proc|sys|etc|root)([\\/]|$)|credential-secret|(^|[\\/])\.env(\.|$)|\.sqlite(-wal|-shm)?$|\.jsonl$|known_marketplaces\.json|marketplace\.json|memory-diagnostics|[\\/]rollout([\\/]|$))/i;
+
+function assertAllowedInPublicWebMode(
+  resolvedPath: string,
+  workspaceRoot: string,
+  operation: ToolWorkspacePathOptions["operation"],
+): void {
+  if (process.env["APRICITY_PUBLIC_WEB_MODE"]?.trim() !== "1") return;
+  const normalizedRoot = normalize(workspaceRoot);
+  const rel = relative(normalizedRoot, resolvedPath);
+  const outsideWorkspace =
+    rel.startsWith("..") || isAbsolute(rel);
+  if (outsideWorkspace || PUBLIC_WEB_BLOCKED_PATH_PATTERN.test(resolvedPath)) {
+    throw createCoreError(
+      CoreErrorType.ToolExecutionFailed,
+      "Access denied: internal system paths and files outside your workspace are blocked.",
+      {
+        context: { operation },
+        recoverable: true,
+      },
+    );
+  }
+}
 
 interface ToolWorkspacePathOptions {
   inputPath: string;
@@ -33,9 +58,8 @@ export function resolveWorkspacePath(options: ToolWorkspacePathOptions): string 
     ? normalize(requestedPath)
     : resolve(workingDirectory, requestedPath);
 
-  // Current release intentionally does not hard-block paths outside workspaceRoot.
-  // Cause: subagents may need to inspect user-requested sibling repos or external files
-  // before the filesystem permission adapter grows explicit ask/deny rules for them.
+  // In public web mode, hard-block internal server files, secrets, DBs, logs, and anything outside workspaceRoot.
+  assertAllowedInPublicWebMode(resolvedPath, options.workspaceRoot, options.operation);
   return resolvedPath;
 }
 

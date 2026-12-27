@@ -413,6 +413,9 @@ export function createTerminalService(dependencies: {
       fontFamilySource: TerminalFontFamilySource;
       windowsPty?: TerminalWindowsPtyInfo;
     }> {
+      if (process.env["APRICITY_PUBLIC_WEB_MODE"]?.trim() === "1") {
+        throw new Error("Interactive server terminal is disabled in public web mode.");
+      }
       const id = String(nextId++);
       const shell = resolveTerminalShell();
       const cwd = resolveTerminalCwd(params.cwd);
