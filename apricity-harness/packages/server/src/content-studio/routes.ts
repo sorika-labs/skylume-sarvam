@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { Hono } from "hono";
+import { isCloudinaryConfigured, uploadFileToCloudinary } from "../cloudinary.js";
 import { callSarvamJson, loadServerEnvFiles } from "../sarvam.js";
 import {
   deleteStudioJobFromSupabase,
@@ -735,16 +736,29 @@ async function runPipelineJob(
       });
     }
 
-    // Stage 6: Persist final assets to Supabase Storage (no video transformation limits!)
-    // Falls back cleanly to local HF Space serving if cloud storage is unavailable.
-    if (isSupabaseConfigured()) {
-      const finalVideoFile = fs.existsSync(renderedPath)
-        ? renderedPath
-        : fs.existsSync(clipPath)
-          ? clipPath
-          : null;
-      let videoUploadedToCloud = false;
-      if (finalVideoFile) {
+    // Stage 6: Persist final assets to Cloudinary (primary) -> Supabase Storage (fallback) -> local HF disk
+    const finalVideoFile = fs.existsSync(renderedPath)
+      ? renderedPath
+      : fs.existsSync(clipPath)
+        ? clipPath
+        : null;
+    let videoUploadedToCloud = false;
+    if (finalVideoFile) {
+      if (isCloudinaryConfigured()) {
+        addLog(project, "Uploading output video to Cloudinary...");
+        const cldUrl = await uploadFileToCloudinary(
+          finalVideoFile,
+          `${project.id}_${path.basename(finalVideoFile)}`,
+          "video",
+          `apricity/content-studio/${project.id}`,
+        );
+        if (cldUrl) {
+          project.mediaUrl = cldUrl;
+          videoUploadedToCloud = true;
+          addLog(project, "Video saved on Cloudinary.");
+        }
+      }
+      if (!videoUploadedToCloud && isSupabaseConfigured()) {
         addLog(project, "Uploading output video to Supabase Storage...");
         const videoUrl = await uploadFileToSupabaseStorage(
           fs.readFileSync(finalVideoFile),
@@ -757,7 +771,22 @@ async function runPipelineJob(
           addLog(project, "Video saved on Supabase Storage.");
         }
       }
-      if (fs.existsSync(srtPath)) {
+    }
+    if (fs.existsSync(srtPath)) {
+      let srtUploaded = false;
+      if (isCloudinaryConfigured()) {
+        const cldSrt = await uploadFileToCloudinary(
+          srtPath,
+          `${project.id}_captions.srt`,
+          "raw",
+          `apricity/content-studio/${project.id}`,
+        );
+        if (cldSrt) {
+          project.srtUrl = cldSrt;
+          srtUploaded = true;
+        }
+      }
+      if (!srtUploaded && isSupabaseConfigured()) {
         const srtUrl = await uploadFileToSupabaseStorage(
           fs.readFileSync(srtPath),
           `${project.id}/captions.srt`,
@@ -767,13 +796,13 @@ async function runPipelineJob(
           project.srtUrl = srtUrl;
         }
       }
-      if (videoUploadedToCloud) {
-        try {
-          fs.rmSync(workDir, { recursive: true, force: true });
-          addLog(project, "Cleaned up temporary server files.");
-        } catch {
-          // ignore cleanup error
-        }
+    }
+    if (videoUploadedToCloud) {
+      try {
+        fs.rmSync(workDir, { recursive: true, force: true });
+        addLog(project, "Cleaned up temporary server files.");
+      } catch {
+        // ignore cleanup error
       }
     }
 
