@@ -1751,17 +1751,7 @@ export function createHttpServer(
   });
   mountContentStudioRoutes(app);
 
-  // Block unauthenticated legacy single-user SQLite WebSocket in public web mode.
-  // Desktop Electron continues using `/ws` with full local IDE & SQLite access.
-  app.use("/ws", async (c, next) => {
-    if (isPublicWebMode) {
-      return c.json(
-        { error: "Legacy single-user WebSocket is disabled in public web mode. Use /api/web-chat/stream." },
-        403,
-      );
-    }
-    await next();
-  });
+  // Standard `/ws` serves the full rich Apricity UI (`Root`).
   app.get(
     "/ws",
     upgradeWebSocket(() => ({

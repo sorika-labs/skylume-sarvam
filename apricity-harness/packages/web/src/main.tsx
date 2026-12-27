@@ -42,7 +42,6 @@ import {
 
 import { createLocalWebAuthService } from "./local-mode/auth.js";
 import { installApiAuthInterceptor, SupabaseAuthGate } from "./auth/SupabaseAuthGate.js";
-import { WebWorkspace } from "./WebWorkspace.js";
 import {
   ConversationShareLandingLoader,
   ConversationShareLandingStatus,
@@ -197,9 +196,9 @@ function resolveWebThemePreference(defaultTheme: Theme = WEB_REMOTE_CONTROL_DEFA
 // 初始化主题：默认 Zai dark，后续由 useTheme hook 接管
 // system 模式下需要查询系统偏好；非 system 模式直接用存储值
 {
-  // Default to crisp Steel Slate Light across Web; remote-control keeps its own default.
+  // 分享页没有本地主题配置时使用浅色，已有配置仍然沿用；其他 Web 页面继续默认深色。
   const saved = resolveWebThemePreference(
-    isWebRemoteControlRoute() ? undefined : "apricity-light",
+    isConversationSharePath(window.location.pathname) ? "apricity-light" : undefined,
   );
   const resolved =
     saved === "system"
@@ -220,12 +219,8 @@ function resolveWebThemePreference(defaultTheme: Theme = WEB_REMOTE_CONTROL_DEFA
           ? "apricity-light"
           : saved;
   document.documentElement.classList.toggle("dark", resolved === "dark");
-  if (isWebRemoteControlRoute()) {
-    document.documentElement.classList.toggle("theme-apricity-light", appliedTheme === "apricity-light");
-    document.documentElement.classList.toggle("theme-apricity-dark", appliedTheme === "apricity-dark");
-  } else {
-    document.documentElement.classList.remove("theme-apricity-light", "theme-apricity-dark");
-  }
+  document.documentElement.classList.toggle("theme-apricity-light", appliedTheme === "apricity-light");
+  document.documentElement.classList.toggle("theme-apricity-dark", appliedTheme === "apricity-dark");
 }
 
 const root = createRoot(document.getElementById("root")!);
@@ -1833,16 +1828,61 @@ async function bootstrapWebApp() {
     return;
   }
 
-  // Option A: Clean multi-user WebWorkspace — zero SQLite, zero /ws task-index, zero server folder picker.
-  // Desktop Electron (`packages/desktop/`) keeps the full local IDE untouched.
-  document.title = "Apricity";
-  root.render(
-    <AppErrorBoundary>
-      <SupabaseAuthGate>
-        <WebWorkspace />
-      </SupabaseAuthGate>
-    </AppErrorBoundary>,
-  );
+  let bootstrap: WebBootstrapResult;
+  try {
+    bootstrap = await resolveWebBootstrap();
+  } catch (error) {
+    renderWebRemoteControlFailure(
+      error && typeof error === "object" && "reason" in error
+        ? (error as WebRemoteControlFailure)
+        : toWebRemoteControlFailure(
+            "unexpected-error",
+            error instanceof Error ? error.message : String(error),
+          ),
+    );
+    return;
+  }
+
+  try {
+    const services = await connectViaWebSocket(bootstrap.wsUrl, {
+      onClose: () => {},
+    });
+    const platform = createWebPlatform();
+    document.title = "Apricity";
+
+    root.render(
+      <AppErrorBoundary>
+        <SupabaseAuthGate>
+          <ApricityIntlProvider
+            settingService={services.settingService}
+            broadcastService={services.broadcastService}
+          >
+            <Root
+              services={services}
+              platform={platform}
+              initialWorkspaceAbsPath={bootstrap.initialWorkspaceAbsPath}
+              initialWorkspaceIdentity={bootstrap.initialWorkspaceIdentity}
+              initialTaskId={bootstrap.initialTaskId}
+              restoreSession={bootstrap.restoreSession}
+              allowOpenWorkspace={bootstrap.allowOpenWorkspace}
+              preferDirectoryBrowser
+              supportsEmbeddedBrowser={false}
+              allowRemoteWorkspace={false}
+            />
+          </ApricityIntlProvider>
+        </SupabaseAuthGate>
+      </AppErrorBoundary>,
+    );
+  } catch (error) {
+    renderWebRemoteControlFailure(
+      error && typeof error === "object" && "reason" in error
+        ? (error as WebRemoteControlFailure)
+        : toWebRemoteControlFailure(
+            "unexpected-error",
+            error instanceof Error ? error.message : String(error),
+          ),
+    );
+  }
 }
 
 void bootstrapWebApp();
