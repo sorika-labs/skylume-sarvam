@@ -3,12 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { Hono } from "hono";
-import { isImageKitConfigured, uploadFileToImageKit } from "../imagekit.js";
 import { callSarvamJson, loadServerEnvFiles } from "../sarvam.js";
 import {
   deleteStudioJobFromSupabase,
+  isSupabaseConfigured,
   listStudioJobsFromSupabase,
   resolveUserFromAuthHeader,
+  uploadFileToSupabaseStorage,
   upsertStudioJobToSupabase,
 } from "../supabase.js";
 import { dubVideoWithSarvam, translateTextSarvam } from "./dubbingEngine.js";
@@ -734,8 +735,9 @@ async function runPipelineJob(
       });
     }
 
-    // Stage 6: Persist final assets to ImageKit CDN & immediately purge temp disk files
-    if (isImageKitConfigured()) {
+    // Stage 6: Persist final assets to Supabase Storage (no video transformation limits!)
+    // Falls back cleanly to local HF Space serving if cloud storage is unavailable.
+    if (isSupabaseConfigured()) {
       const finalVideoFile = fs.existsSync(renderedPath)
         ? renderedPath
         : fs.existsSync(clipPath)
@@ -743,26 +745,26 @@ async function runPipelineJob(
           : null;
       let videoUploadedToCloud = false;
       if (finalVideoFile) {
-        addLog(project, "Uploading output video to ImageKit CDN...");
-        const uploadedVideo = await uploadFileToImageKit(
-          finalVideoFile,
-          `${project.id}_${path.basename(finalVideoFile)}`,
-          `/apricity/content-studio/${project.id}`,
+        addLog(project, "Uploading output video to Supabase Storage...");
+        const videoUrl = await uploadFileToSupabaseStorage(
+          fs.readFileSync(finalVideoFile),
+          `${project.id}/${path.basename(finalVideoFile)}`,
+          "video/mp4",
         );
-        if (uploadedVideo) {
-          project.mediaUrl = uploadedVideo.url;
+        if (videoUrl) {
+          project.mediaUrl = videoUrl;
           videoUploadedToCloud = true;
-          addLog(project, "Video saved on ImageKit CDN.");
+          addLog(project, "Video saved on Supabase Storage.");
         }
       }
       if (fs.existsSync(srtPath)) {
-        const uploadedSrt = await uploadFileToImageKit(
-          srtPath,
-          `${project.id}_captions.srt`,
-          `/apricity/content-studio/${project.id}`,
+        const srtUrl = await uploadFileToSupabaseStorage(
+          fs.readFileSync(srtPath),
+          `${project.id}/captions.srt`,
+          "text/plain; charset=utf-8",
         );
-        if (uploadedSrt) {
-          project.srtUrl = uploadedSrt.url;
+        if (srtUrl) {
+          project.srtUrl = srtUrl;
         }
       }
       if (videoUploadedToCloud) {

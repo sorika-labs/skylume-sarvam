@@ -278,6 +278,41 @@ function getSupabaseConfig(): { url: string; key: string } | null {
   return { url, key };
 }
 
+export async function uploadFileToSupabaseStorage(
+  fileBuf: Buffer,
+  objectPath: string,
+  contentType: string,
+  bucket = "content-studio",
+): Promise<string | null> {
+  const cfg = getSupabaseConfig();
+  if (!cfg || fileBuf.length === 0) return null;
+  const cleanPath = objectPath.replace(/^\/+/, "");
+  try {
+    const resp = await fetch(
+      `${cfg.url}/storage/v1/object/${encodeURIComponent(bucket)}/${cleanPath}`,
+      {
+        method: "POST",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          "Content-Type": contentType,
+          "x-upsert": "true",
+        },
+        body: new Uint8Array(fileBuf),
+      },
+    );
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => "");
+      console.warn(`[supabase:storage] upload failed (${resp.status}): ${txt.slice(0, 160)}`);
+      return null;
+    }
+    return `${cfg.url}/storage/v1/object/public/${encodeURIComponent(bucket)}/${cleanPath}`;
+  } catch (err) {
+    console.warn("[supabase:storage] upload error:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 export function isSupabaseConfigured(): boolean {
   return getSupabaseConfig() !== null;
 }
