@@ -273,13 +273,16 @@ export function ProjectComposerMenu({
       return;
     }
     if (autoBoundQuickChatsRef.current) return;
-    const quickChats = projects.find(
-      (project) =>
-        !project.deleted &&
-        project.hostId === "local" &&
-        project.name === "Quick Chats" &&
-        (availability.get(projectKey(project))?.online ?? true),
-    );
+    const quickChats =
+      projects.find(
+        (project) =>
+          !project.deleted &&
+          project.name === "Quick Chats" &&
+          (availability.get(projectKey(project))?.online ?? true),
+      ) ??
+      projects.find(
+        (project) => !project.deleted && (availability.get(projectKey(project))?.online ?? true),
+      );
     if (!quickChats) return;
     autoBoundQuickChatsRef.current = true;
     logger.info("[ProjectComposerMenu] Auto-selected Quick Chats workspace for draft", {

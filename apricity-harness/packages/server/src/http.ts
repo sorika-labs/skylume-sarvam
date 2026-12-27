@@ -245,6 +245,15 @@ function resolveServerWorkspaces(options: HttpServerOptions): ServerRemoteWorksp
   if (options.workspaces) {
     return options.workspaces;
   }
+  if (process.env["APRICITY_PUBLIC_WEB_MODE"]?.trim() === "1") {
+    const quickChatsPath = nodePath.join(getAppConfigDir(), "chats");
+    return [
+      {
+        path: quickChatsPath,
+        label: "Quick Chats",
+      },
+    ];
+  }
   const workspacePath = readTrimmedEnv("APRICITY_SERVER_WORKSPACE") || process.cwd();
   return [
     {
