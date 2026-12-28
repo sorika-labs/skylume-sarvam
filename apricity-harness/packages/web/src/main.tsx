@@ -41,7 +41,11 @@ import {
 } from "@apricity/client";
 
 import { createLocalWebAuthService } from "./local-mode/auth.js";
-import { installApiAuthInterceptor, SupabaseAuthGate } from "./auth/SupabaseAuthGate.js";
+import {
+  installApiAuthInterceptor,
+  readStoredAuthSession,
+  SupabaseAuthGate,
+} from "./auth/SupabaseAuthGate.js";
 import {
   ConversationShareLandingLoader,
   ConversationShareLandingStatus,
@@ -428,9 +432,17 @@ function resolveDefaultWsOrigin(): string {
 async function resolveWebBootstrap(): Promise<WebBootstrapResult> {
   const params = new URLSearchParams(window.location.search);
   const remoteId = params.get("remote");
-  const wsUrl = remoteId
+  const storedSession = readStoredAuthSession();
+  const initialWsUserId = storedSession?.user?.id ?? null;
+  (window as unknown as { __APRICITY_WS_USER_ID__?: string | null }).__APRICITY_WS_USER_ID__ =
+    initialWsUserId;
+  const baseWsUrl = remoteId
     ? `${resolveDefaultWsOrigin()}/ws/remote/${remoteId}`
     : `${resolveDefaultWsOrigin()}/ws`;
+  const wsUrl =
+    !remoteId && storedSession?.accessToken
+      ? `${baseWsUrl}?access_token=${encodeURIComponent(storedSession.accessToken)}`
+      : baseWsUrl;
 
   if (remoteId) {
     return { wsUrl };

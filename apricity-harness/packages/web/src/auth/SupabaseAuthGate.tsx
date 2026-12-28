@@ -27,12 +27,20 @@ export function readStoredAuthSession(): StoredAuthSession | null {
 
 export function writeStoredAuthSession(session: StoredAuthSession | null): void {
   try {
+    const prevWsUserId = (
+      window as unknown as { __APRICITY_WS_USER_ID__?: string | null }
+    ).__APRICITY_WS_USER_ID__;
+    const nextUserId = session?.user?.id ?? null;
     if (!session) {
       window.localStorage.removeItem(SUPABASE_AUTH_STORAGE_KEY);
     } else {
       window.localStorage.setItem(SUPABASE_AUTH_STORAGE_KEY, JSON.stringify(session));
     }
     window.dispatchEvent(new Event("apricity-auth-change"));
+    // Reconnect /ws under the newly verified user JWT whenever auth identity changes.
+    if (prevWsUserId !== undefined && prevWsUserId !== nextUserId) {
+      window.setTimeout(() => window.location.reload(), 60);
+    }
   } catch {
     // ignore storage quota errors
   }

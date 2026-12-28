@@ -21,6 +21,7 @@ import {
   testId,
 } from "@apricity/shared/test-ids";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import {
   Select,
   SelectContent,
@@ -497,7 +498,9 @@ export function ConfigSelect({
         }}
       >
         {option.category === "mode"
-          ? option.options.map((entry) => {
+          ? option.options
+              .filter((entry) => isDesktopRuntime() || !isHighPermissionModeValue(entry.value))
+              .map((entry) => {
               const ModeIcon = resolveModeOptionIcon(entry.value);
               const optionLabel = getConfigOptionEntryLabel(
                 intl,

@@ -671,7 +671,7 @@ export async function listConversationsFromSupabase(
       ? `&owner_id=eq.${encodeURIComponent(ownerId)}`
       : "&owner_id=is.null";
     const resp = await fetch(
-      `${cfg.url}/rest/v1/conversations?archived=eq.false${ownerFilter}&select=id,owner_id,title,model,reasoning_effort,created_at,updated_at&order=updated_at.desc&limit=50`,
+      `${cfg.url}/rest/v1/conversations?archived=eq.false&model=neq.ws-acl${ownerFilter}&select=id,owner_id,title,model,reasoning_effort,created_at,updated_at&order=updated_at.desc&limit=50`,
       {
         headers: {
           apikey: cfg.key,
@@ -681,6 +681,40 @@ export async function listConversationsFromSupabase(
     );
     if (!resp.ok) return null;
     return (await resp.json()) as SupabaseConversationRow[];
+  } catch {
+    return null;
+  }
+}
+
+export async function listWsSessionOwnersFromSupabase(): Promise<
+  Array<{ sessionId: string; ownerId: string }> | null
+> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  try {
+    const resp = await fetch(
+      `${cfg.url}/rest/v1/conversations?model=eq.ws-acl&select=title,owner_id&limit=10000`,
+      {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      },
+    );
+    if (!resp.ok) return null;
+    const rows = (await resp.json()) as Array<{ title?: string; owner_id?: string | null }>;
+    const out: Array<{ sessionId: string; ownerId: string }> = [];
+    for (const row of rows) {
+      if (
+        typeof row.title === "string" &&
+        row.title.startsWith("ws:") &&
+        typeof row.owner_id === "string" &&
+        row.owner_id.trim()
+      ) {
+        out.push({ sessionId: row.title.slice(3), ownerId: row.owner_id.trim() });
+      }
+    }
+    return out;
   } catch {
     return null;
   }
