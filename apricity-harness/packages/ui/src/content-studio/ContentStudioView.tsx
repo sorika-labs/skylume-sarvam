@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { isDesktopRuntime } from '@/lib/interfaceMode.js'
 import { NumberTicker } from '../components/affectui/NumberTicker.js'
 import { ShimmerText, Skeleton } from '../components/affectui/ShimmerLoader.js'
 import { ThinkingLoader } from '../components/affectui/ThinkingLoader.js'
@@ -368,8 +369,9 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
   const pollProject = useContentStudioStore((state) => state.pollProject)
   const newProject = useContentStudioStore((state) => state.newProject)
 
+  const desktopRuntime = isDesktopRuntime()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [sourceType, setSourceType] = useState<'youtube' | 'upload'>('youtube')
+  const [sourceType, setSourceType] = useState<'youtube' | 'upload'>(desktopRuntime ? 'youtube' : 'upload')
   const [sourceUrl, setSourceUrl] = useState('')
   const [inspecting, setInspecting] = useState(false)
   const [inspectError, setInspectError] = useState<string | null>(null)
@@ -533,28 +535,30 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
             <form className={styles.studioCard} onSubmit={(e) => void handleSubmit(e)}>
               {/* 1. Clean single-row source bar */}
               <div className={styles.sourceBar}>
-                <div className={styles.segmented} role="tablist">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={sourceType === 'youtube'}
-                    className={clsx(styles.segmentBtn, sourceType === 'youtube' && styles.segmentBtnActive)}
-                    onClick={() => setSourceType('youtube')}
-                  >
-                    YouTube
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={sourceType === 'upload'}
-                    className={clsx(styles.segmentBtn, sourceType === 'upload' && styles.segmentBtnActive)}
-                    onClick={() => setSourceType('upload')}
-                  >
-                    Local
-                  </button>
-                </div>
+                {desktopRuntime ? (
+                  <div className={styles.segmented} role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={sourceType === 'youtube'}
+                      className={clsx(styles.segmentBtn, sourceType === 'youtube' && styles.segmentBtnActive)}
+                      onClick={() => setSourceType('youtube')}
+                    >
+                      YouTube
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={sourceType === 'upload'}
+                      className={clsx(styles.segmentBtn, sourceType === 'upload' && styles.segmentBtnActive)}
+                      onClick={() => setSourceType('upload')}
+                    >
+                      Local
+                    </button>
+                  </div>
+                ) : null}
 
-                {sourceType === 'youtube' ? (
+                {desktopRuntime && sourceType === 'youtube' ? (
                   <>
                     <input
                       className={styles.urlInput}
