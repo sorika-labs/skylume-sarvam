@@ -22,6 +22,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu.js";
 import { RollingToolbarLabel } from "@/chat-input-toolbar/RollingToolbarLabel.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import { Button } from "@/components/ui/button.js";
 import { cn } from "@/components/lib/utils.js";
 import {
@@ -103,7 +104,7 @@ function V4ComposerModeSwitchImpl({
     if (next) requestSwitchMode(next);
   }, [modeOption, requestSwitchMode]);
   useToolbarShortcutBindings({
-    hasAnyOption: Boolean(selected),
+    hasAnyOption: Boolean(selected) && isDesktopRuntime(),
     toolbarDisabled: disabled,
     modelMenuDisabled: true,
     modeOption,
@@ -111,6 +112,8 @@ function V4ComposerModeSwitchImpl({
     onOpenModelMenu: noop,
     onCycleThoughtLevel: noop,
   });
+  // Hide the entire mode selector (Plan / Ask before changes / Autonomous / Full access) on public Web.
+  if (!isDesktopRuntime()) return null;
   if (!selected) return null;
   const Icon = resolveModeOptionIcon(selected.id);
   return (
