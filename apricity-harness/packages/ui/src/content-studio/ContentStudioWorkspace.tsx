@@ -1,10 +1,12 @@
-import { ArrowLeft, Film, Plus, Trash2 } from "lucide-react";
-import { useEffect } from "react";
+import { ArrowLeft, Film, PlaySquare, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { ApricityBrandMark } from "@/ApricityBrandMark.js";
 import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import { useApricityStoreWithDefault } from "@/store/StoreProvider.js";
 import { ContentStudioView } from "./ContentStudioView.js";
 import { useContentStudioStore } from "./contentStudioStore.js";
+import { LaunchVideoView } from "./LaunchVideoView.js";
+import type { LaunchVideoJob } from "./launchVideoApi.js";
 
 export interface ContentStudioWorkspaceProps {
   onBackToWorkspace: () => void;
@@ -12,11 +14,14 @@ export interface ContentStudioWorkspaceProps {
 
 /**
  * Full-screen Content Studio workspace inside Apricity.
- * Keeps its own clean left history rail so workspace state remains untouched.
+ * Houses both Clips (captioning + dubbing) and Launch Video (motion templates).
  */
 export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorkspaceProps) {
   const interfaceMode = useApricityStoreWithDefault((state) => state.interfaceMode, "office");
   const backLabel = isDesktopRuntime() && interfaceMode === "coding" ? "Back to Code" : "Back to Work";
+  const [section, setSection] = useState<"clips" | "launch">("clips");
+  const [launchJobs, setLaunchJobs] = useState<LaunchVideoJob[]>([]);
+  const [activeLaunchJobId, setActiveLaunchJobId] = useState<string | null>(null);
   const {
     projects,
     activeProjectId,
@@ -40,36 +45,126 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
   return (
     <div
       data-content-studio-active="true"
-      className="flex h-dvh w-full overflow-hidden bg-background text-foreground"
+      className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground md:flex-row"
     >
-      <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-sidebar">
-        <div className="flex h-14 shrink-0 items-center px-2.5 [app-region:drag]">
+      <aside className="flex w-full shrink-0 flex-col border-b border-border bg-sidebar md:w-64 md:border-b-0 md:border-r">
+        <div className="flex h-14 shrink-0 items-center justify-between px-2.5 [app-region:drag]">
           <div className="[app-region:no-drag]">
             <ApricityBrandMark onClick={onBackToWorkspace} />
           </div>
+          <button
+            type="button"
+            onClick={onBackToWorkspace}
+            className="flex h-9 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] font-medium text-foreground-subtle [app-region:no-drag] hover:bg-hover hover:text-foreground md:hidden"
+          >
+            <ArrowLeft className="size-4 shrink-0" />
+            <span>Back</span>
+          </button>
         </div>
 
         <div className="flex flex-col gap-2 px-2.5 pb-3 pt-1">
           <button
             type="button"
             onClick={onBackToWorkspace}
-            className="flex h-9 w-full items-center gap-2 rounded-[10px] px-2.5 text-[13.5px] font-medium text-foreground-subtle transition-[background-color,color,transform] duration-100 hover:bg-hover hover:text-foreground active:scale-[0.985]"
+            className="hidden h-9 w-full items-center gap-2 rounded-[10px] px-2.5 text-[13.5px] font-medium text-foreground-subtle transition-[background-color,color,transform] duration-100 hover:bg-hover hover:text-foreground active:scale-[0.985] md:flex"
           >
             <ArrowLeft className="size-4 shrink-0" />
             <span className="truncate">{backLabel}</span>
           </button>
+
+          <div
+            role="tablist"
+            aria-label="Content Studio mode"
+            className="grid grid-cols-2 gap-1 rounded-[10px] border border-border bg-background/70 p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === "clips"}
+              onClick={() => setSection("clips")}
+              className={`flex h-9 items-center justify-center gap-1.5 rounded-[7px] text-[13px] font-medium transition-[background-color,color] duration-100 cursor-pointer ${
+                section === "clips"
+                  ? "bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/6%)]"
+                  : "text-foreground-subtle hover:text-foreground"
+              }`}
+            >
+              <Film className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Clips</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === "launch"}
+              onClick={() => setSection("launch")}
+              className={`flex h-9 items-center justify-center gap-1.5 rounded-[7px] text-[13px] font-medium transition-[background-color,color] duration-100 cursor-pointer ${
+                section === "launch"
+                  ? "bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/6%)]"
+                  : "text-foreground-subtle hover:text-foreground"
+              }`}
+            >
+              <PlaySquare className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Launch</span>
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={newProject}
-            className="flex h-9 w-full items-center justify-center gap-2 rounded-[10px] border border-border bg-card text-[13.5px] font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/4%)] transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-surface-hover active:scale-[0.985]"
+            onClick={() => {
+              if (section === "launch") {
+                setActiveLaunchJobId(null);
+              } else {
+                newProject();
+              }
+            }}
+            className="flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-border bg-card text-[13.5px] font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/4%)] transition-[background-color,border-color,transform] duration-100 hover:border-border-hover hover:bg-surface-hover active:scale-[0.985]"
           >
-            <Plus className="size-4 shrink-0" />
-            <span>New clip</span>
+            <Plus className="size-4 shrink-0" aria-hidden="true" />
+            <span>{section === "launch" ? "New launch video" : "New clip"}</span>
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-2.5 pb-3">
-          {projects.length === 0 ? (
+        <div className="hidden flex-1 overflow-y-auto overscroll-contain px-2.5 pb-3 md:block">
+          {section === "launch" ? (
+            launchJobs.length === 0 ? (
+              <div className="px-3 py-8 text-center text-[13px] text-foreground-subtlest">
+                No launch videos yet
+              </div>
+            ) : (
+              <ul className="space-y-1">
+                {launchJobs.map((job) => {
+                  const isActive = job.id === activeLaunchJobId;
+                  return (
+                    <li key={job.id}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveLaunchJobId(job.id)}
+                        className={`flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-left transition-[background-color,color,transform] duration-100 active:scale-[0.99] ${
+                          isActive
+                            ? "bg-selected text-foreground font-medium"
+                            : "text-foreground-subtle hover:bg-hover hover:text-foreground"
+                        }`}
+                      >
+                        <PlaySquare className="size-4 shrink-0 opacity-70" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[13.5px] font-medium leading-snug">
+                            {job.title}
+                          </div>
+                          <div className="mt-0.5 text-[11.5px] tabular-nums text-foreground-subtlest">
+                            {job.aspect} ·{" "}
+                            {job.status === "failed"
+                              ? "Failed"
+                              : job.status === "completed"
+                                ? "Ready"
+                                : `${Math.round(job.progressPct)}%`}
+                          </div>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          ) : projects.length === 0 ? (
             <div className="px-3 py-8 text-center text-[13px] text-foreground-subtlest">
               No clips yet
             </div>
@@ -82,13 +177,13 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
                     <button
                       type="button"
                       onClick={() => selectProject(p.id)}
-                      className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-3 py-2 pr-10 text-left transition-[background-color,color,transform] duration-100 active:scale-[0.99] ${
+                      className={`flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 pr-10 text-left transition-[background-color,color,transform] duration-100 active:scale-[0.99] ${
                         isActive
                           ? "bg-selected text-foreground font-medium"
                           : "text-foreground-subtle hover:bg-hover hover:text-foreground"
                       }`}
                     >
-                      <Film className="size-4 shrink-0 opacity-70" />
+                      <Film className="size-4 shrink-0 opacity-70" aria-hidden="true" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13.5px] font-medium leading-snug">
                           {p.title}
@@ -112,9 +207,9 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
                         e.stopPropagation();
                         void removeProject(p.id);
                       }}
-                      className="absolute right-1.5 flex size-8 items-center justify-center rounded-lg text-foreground-subtlest opacity-0 transition-[opacity,background-color,color,transform] duration-100 hover:bg-surface-hover hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 active:scale-95"
+                      className="absolute right-1.5 flex size-8 cursor-pointer items-center justify-center rounded-lg text-foreground-subtlest opacity-0 transition-[opacity,background-color,color,transform] duration-100 hover:bg-surface-hover hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 active:scale-95"
                     >
-                      <Trash2 className="size-3.5" />
+                      <Trash2 className="size-3.5" aria-hidden="true" />
                     </button>
                   </li>
                 );
@@ -125,7 +220,15 @@ export function ContentStudioWorkspace({ onBackToWorkspace }: ContentStudioWorks
       </aside>
 
       <main className="ui-panel-enter min-w-0 flex-1 overflow-y-auto overscroll-contain bg-background">
-        <ContentStudioView />
+        {section === "launch" ? (
+          <LaunchVideoView
+            selectedJobId={activeLaunchJobId}
+            onJobsChange={setLaunchJobs}
+            onSelectJob={setActiveLaunchJobId}
+          />
+        ) : (
+          <ContentStudioView />
+        )}
       </main>
     </div>
   );

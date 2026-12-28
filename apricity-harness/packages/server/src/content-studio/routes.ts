@@ -44,6 +44,7 @@ import {
   type CaptionTemplate,
   type CaptionTemplateId,
 } from "./templates.js";
+import { createLaunchVideoRouter } from "./launchVideoRoutes.js";
 
 /**
  * Content Studio Hono Router (Zero extra npm dependencies!)
@@ -232,6 +233,7 @@ async function ensureHydratedFromSupabase(ownerId?: string | null): Promise<void
   if (rows.length === 0) return;
   const existingIds = new Set(projects.map((p) => p.id));
   for (const row of rows) {
+    if (row.template_id?.startsWith("launch:")) continue;
     if (!existingIds.has(row.id)) {
       projects.push(hydrateProjectFromSupabaseRow(row));
     }
@@ -1172,5 +1174,6 @@ export function mountContentStudioRoutes(app: Hono): void {
     return c.body(null, 204);
   });
 
+  cs.route("/launch-video", createLaunchVideoRouter());
   app.route("/api/content-studio", cs);
 }
