@@ -870,22 +870,23 @@ export function mountContentStudioRoutes(app: Hono): void {
 
   cs.get("/projects", async (c) => {
     const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
-    await ensureHydratedFromSupabase(user?.id ?? null);
-    const visible = user
-      ? projects.filter((p) => p.ownerId === user.id)
-      : projects.filter((p) => !p.ownerId);
+    if (!user) {
+      return c.json({ projects: [] });
+    }
+    await ensureHydratedFromSupabase(user.id);
+    const visible = projects.filter((p) => p.ownerId === user.id);
     return c.json({ projects: visible });
   });
 
   cs.get("/projects/:id", async (c) => {
     const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
-    await ensureHydratedFromSupabase(user?.id ?? null);
-    const id = String(c.req.param("id")).replace(/[^a-zA-Z0-9_-]/g, "");
-    const project = projects.find((p) => p.id === id);
-    if (!project) {
+    if (!user) {
       return c.json({ error: { message: "Project not found." } }, 404);
     }
-    if (project.ownerId && (!user || project.ownerId !== user.id)) {
+    await ensureHydratedFromSupabase(user.id);
+    const id = String(c.req.param("id")).replace(/[^a-zA-Z0-9_-]/g, "");
+    const project = projects.find((p) => p.id === id);
+    if (!project || project.ownerId !== user.id) {
       return c.json({ error: { message: "Project not found." } }, 404);
     }
     return c.json({ project });
@@ -1158,7 +1159,7 @@ export function mountContentStudioRoutes(app: Hono): void {
     if (idx === -1) {
       return c.json({ error: { message: "Project not found." } }, 404);
     }
-    if (projects[idx]?.ownerId && (!authUser || projects[idx]!.ownerId !== authUser.id)) {
+    if (!authUser || projects[idx]?.ownerId !== authUser.id) {
       return c.json({ error: { message: "Forbidden." } }, 403);
     }
     projects.splice(idx, 1);
