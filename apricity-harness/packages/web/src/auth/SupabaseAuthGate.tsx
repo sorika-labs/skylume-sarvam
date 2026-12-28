@@ -30,15 +30,23 @@ export function writeStoredAuthSession(session: StoredAuthSession | null): void 
     const prevWsUserId = (
       window as unknown as { __APRICITY_WS_USER_ID__?: string | null }
     ).__APRICITY_WS_USER_ID__;
+    const prevWsHasToken = (
+      window as unknown as { __APRICITY_WS_HAS_TOKEN__?: boolean }
+    ).__APRICITY_WS_HAS_TOKEN__;
     const nextUserId = session?.user?.id ?? null;
+    const nextHasToken = Boolean(session?.accessToken);
     if (!session) {
       window.localStorage.removeItem(SUPABASE_AUTH_STORAGE_KEY);
     } else {
       window.localStorage.setItem(SUPABASE_AUTH_STORAGE_KEY, JSON.stringify(session));
     }
     window.dispatchEvent(new Event("apricity-auth-change"));
-    // Reconnect /ws under the newly verified user JWT whenever auth identity changes.
-    if (prevWsUserId !== undefined && prevWsUserId !== nextUserId) {
+    // Reconnect /ws under the newly verified user JWT whenever auth identity changes
+    // or a previously unauthenticated/expired socket gets a fresh token.
+    if (
+      prevWsUserId !== undefined &&
+      (prevWsUserId !== nextUserId || (prevWsHasToken === false && nextHasToken))
+    ) {
       window.setTimeout(() => window.location.reload(), 60);
     }
   } catch {

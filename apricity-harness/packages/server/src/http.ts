@@ -198,6 +198,47 @@ function containsBlockedPublicWebMode(value: unknown, depth = 0): boolean {
   return false;
 }
 
+function sanitizeBlockedPublicWebModes<T>(value: T, depth = 0): T {
+  if (depth > 6 || !value || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeBlockedPublicWebModes(item, depth + 1)) as unknown as T;
+  }
+  const rec = value as Record<string, unknown>;
+  let changed = false;
+  const next: Record<string, unknown> = {};
+  for (const [key, raw] of Object.entries(rec)) {
+    if (
+      (key === "mode" || key === "value" || key === "nextValue" || key === "modeId") &&
+      typeof raw === "string" &&
+      BLOCKED_PUBLIC_WEB_MODES.has(raw.trim().toLowerCase())
+    ) {
+      next[key] = "build";
+      changed = true;
+    } else if (
+      key === "permissionMode" &&
+      typeof raw === "string" &&
+      BLOCKED_PUBLIC_WEB_MODES.has(raw.trim().toLowerCase())
+    ) {
+      next[key] = "default";
+      changed = true;
+    } else if (raw && typeof raw === "object") {
+      const sanitized = sanitizeBlockedPublicWebModes(raw, depth + 1);
+      next[key] = sanitized;
+      if (sanitized !== raw) changed = true;
+    } else {
+      next[key] = raw;
+    }
+  }
+  return changed ? (next as T) : value;
+}
+
+function extractSessionIdFromConversationTopic(topic: unknown): string | null {
+  if (typeof topic !== "string" || !topic.startsWith("conversation/")) return null;
+  const rest = topic.slice("conversation/".length);
+  const sid = rest.split("/")[0]?.trim();
+  return sid ? sid : null;
+}
+
 function wrapAgentServiceForPublicWeb(baseService: unknown, ownerId: string | null): unknown {
   const target = baseService as Record<string | symbol, unknown>;
   const NOOP_EVENT = () => ({ dispose: () => {} });
@@ -233,7 +274,90 @@ function wrapAgentServiceForPublicWeb(baseService: unknown, ownerId: string | nu
           if (sid && !wsOwnerRegistry.isOwnedBy(sid, ownerId)) {
             return NOOP_EVENT;
           }
-          return (value as (...a: unknown[]) => unknown).apply(obj, args);
+          const origEvent = (value as (...a: unknown[]) => unknown).apply(obj, args);
+          if (typeof origEvent !== "function") return origEvent;
+          return (listener: (evt: unknown) => void, thisArgs?: unknown, disposables?: unknown) =>
+            (origEvent as (...a: unknown[]) => unknown)(
+              (evt: unknown) => {
+                const rec = evt && typeof evt === "object" ? (evt as Record<string, unknown>) : null;
+                const frameSid = extractSessionIdFromConversationTopic(rec?.["topic"]);
+                if (frameSid && !wsOwnerRegistry.isOwnedBy(frameSid, ownerId)) {
+                  return;
+                }
+                listener.call(thisArgs, evt);
+              },
+              undefined,
+              disposables,
+            );
+        };
+      }
+
+      if (fnName === "sendConversationCommandV4") {
+        return async (...args: unknown[]) => {
+          const first = args[0] as Record<string, unknown> | undefined;
+          const rawEnvelope =
+            first?.["envelope"] && typeof first["envelope"] === "object"
+              ? (first["envelope"] as Record<string, unknown>)
+              : null;
+          const cmdType = typeof rawEnvelope?.["type"] === "string" ? rawEnvelope["type"] : "";
+          const targetSid =
+            typeof rawEnvelope?.["sessionId"] === "string"
+              ? rawEnvelope["sessionId"]
+              : typeof first?.["sessionId"] === "string"
+                ? first["sessionId"]
+                : null;
+
+          if (cmdType === "createSession" || cmdType === "forkAssistant") {
+            if (!ownerId) {
+              console.warn("[ws-acl] sendConversationCommandV4 rejected: unauthenticated", {
+                cmdType,
+              });
+              throw new Error("Please sign in to start a chat.");
+            }
+          }
+          if (targetSid && !wsOwnerRegistry.isOwnedBy(targetSid, ownerId)) {
+            if (!ownerId) {
+              throw new Error("Please sign in to access chats.");
+            }
+            console.warn("[ws-acl] sendConversationCommandV4 rejected: ownership mismatch", {
+              cmdType,
+            });
+            throw new Error("Access denied: this conversation belongs to another account.");
+          }
+
+          const sanitizedArgs =
+            first && rawEnvelope
+              ? [{ ...first, envelope: sanitizeBlockedPublicWebModes(rawEnvelope) }, ...args.slice(1)]
+              : args;
+          const ack = (await (value as (...a: unknown[]) => Promise<unknown>).apply(
+            obj,
+            sanitizedArgs,
+          )) as {
+            status?: string;
+            reasonCode?: string;
+            result?: { type?: string; sessionId?: string };
+          } | null;
+
+          if (
+            ownerId &&
+            (ack?.status === "accepted" || ack?.status === "duplicate") &&
+            (ack?.result?.type === "createSession" || ack?.result?.type === "forkAssistant") &&
+            typeof ack.result.sessionId === "string" &&
+            ack.result.sessionId
+          ) {
+            wsOwnerRegistry.bindOwner(ack.result.sessionId, ownerId);
+            console.info("[ws-acl] bound v4 session owner", {
+              cmdType: ack.result.type,
+              status: ack.status,
+            });
+          } else if (cmdType === "createSession" && ack?.status !== "accepted") {
+            console.warn("[ws-acl] v4 createSession non-accepted ack", {
+              status: ack?.status ?? null,
+              reasonCode: ack?.reasonCode ?? null,
+            });
+          }
+
+          return ack;
         };
       }
 
@@ -243,12 +367,10 @@ function wrapAgentServiceForPublicWeb(baseService: unknown, ownerId: string | nu
             throw new Error("Please sign in to start a chat.");
           }
           const first = args[0] as Record<string, unknown> | undefined;
-          if (containsBlockedPublicWebMode(first)) {
-            throw new Error("Full access mode is disabled on the public Web workspace.");
-          }
+          const sanitizedArgs = first ? [sanitizeBlockedPublicWebModes(first), ...args.slice(1)] : args;
           const result = (await (value as (...a: unknown[]) => Promise<unknown>).apply(
             obj,
-            args,
+            sanitizedArgs,
           )) as { session?: { sessionId?: string } } | null;
           const newSessionId = result?.session?.sessionId;
           if (typeof newSessionId === "string" && newSessionId) {
@@ -295,11 +417,20 @@ function wrapAgentServiceForPublicWeb(baseService: unknown, ownerId: string | nu
         });
       }
 
-      // Enforce per-owner isolation and block Full access mode on any session-targeted RPC.
+      // Enforce per-owner isolation and sanitize Full access mode on any session-targeted RPC.
       return (...args: unknown[]) => {
         const first = args[0] as Record<string, unknown> | undefined;
         if (first && typeof first === "object") {
-          const sid = typeof first["sessionId"] === "string" ? first["sessionId"] : null;
+          const env =
+            first["envelope"] && typeof first["envelope"] === "object"
+              ? (first["envelope"] as Record<string, unknown>)
+              : null;
+          const sid =
+            typeof first["sessionId"] === "string"
+              ? first["sessionId"]
+              : typeof env?.["sessionId"] === "string"
+                ? env["sessionId"]
+                : null;
           if (sid && !wsOwnerRegistry.isOwnedBy(sid, ownerId)) {
             if (!ownerId) {
               return Promise.reject(new Error("Please sign in to access chats."));
@@ -315,9 +446,10 @@ function wrapAgentServiceForPublicWeb(baseService: unknown, ownerId: string | nu
               fnName.includes("Permission")) &&
             containsBlockedPublicWebMode(first)
           ) {
-            return Promise.reject(
-              new Error("Full access mode is disabled on the public Web workspace."),
-            );
+            return (value as (...a: unknown[]) => unknown).apply(obj, [
+              sanitizeBlockedPublicWebModes(first),
+              ...args.slice(1),
+            ]);
           }
         }
         return (value as (...a: unknown[]) => unknown).apply(obj, args);
@@ -2013,6 +2145,10 @@ export function createHttpServer(
         }
       }
       wsOwnersByReq.set(c.req.raw, ownerId);
+      console.info("[ws-acl] connect", {
+        hasToken: Boolean(token),
+        ownerResolved: Boolean(ownerId),
+      });
     }
     await next();
   });

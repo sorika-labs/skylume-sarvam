@@ -44,6 +44,7 @@ import { createLocalWebAuthService } from "./local-mode/auth.js";
 import {
   installApiAuthInterceptor,
   readStoredAuthSession,
+  SUPABASE_AUTH_STORAGE_KEY,
   SupabaseAuthGate,
 } from "./auth/SupabaseAuthGate.js";
 import {
@@ -429,13 +430,57 @@ function resolveDefaultWsOrigin(): string {
   return `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`;
 }
 
+function isJwtExpiringSoon(token: string, skewSeconds = 60): boolean {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const base64 = parts[1]!.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    if (typeof payload.exp !== "number") return false;
+    return payload.exp * 1000 <= Date.now() + skewSeconds * 1000;
+  } catch {
+    return false;
+  }
+}
+
 async function resolveWebBootstrap(): Promise<WebBootstrapResult> {
   const params = new URLSearchParams(window.location.search);
   const remoteId = params.get("remote");
-  const storedSession = readStoredAuthSession();
+  let storedSession = readStoredAuthSession();
+  if (
+    !remoteId &&
+    storedSession?.accessToken &&
+    storedSession.refreshToken &&
+    isJwtExpiringSoon(storedSession.accessToken)
+  ) {
+    try {
+      const refResp = await fetch("/api/auth/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: storedSession.refreshToken }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (refResp.ok) {
+        const refData = (await refResp.json()) as { session?: typeof storedSession };
+        if (refData?.session?.accessToken) {
+          storedSession = refData.session;
+          window.localStorage.setItem(SUPABASE_AUTH_STORAGE_KEY, JSON.stringify(refData.session));
+        }
+      }
+    } catch {
+      // Fall through; SupabaseAuthGate will handle re-auth if refresh failed.
+    }
+  }
   const initialWsUserId = storedSession?.user?.id ?? null;
-  (window as unknown as { __APRICITY_WS_USER_ID__?: string | null }).__APRICITY_WS_USER_ID__ =
-    initialWsUserId;
+  const w = window as unknown as {
+    __APRICITY_WS_USER_ID__?: string | null;
+    __APRICITY_WS_HAS_TOKEN__?: boolean;
+  };
+  w.__APRICITY_WS_USER_ID__ = initialWsUserId;
+  w.__APRICITY_WS_HAS_TOKEN__ = Boolean(
+    storedSession?.accessToken && !isJwtExpiringSoon(storedSession.accessToken, 0),
+  );
   const baseWsUrl = remoteId
     ? `${resolveDefaultWsOrigin()}/ws/remote/${remoteId}`
     : `${resolveDefaultWsOrigin()}/ws`;
