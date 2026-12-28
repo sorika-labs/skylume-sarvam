@@ -357,6 +357,10 @@ export function ConfigSelect({
   if (option.type !== "select" || !option.options?.length) {
     return null;
   }
+  // Hide the entire mode selector (Plan / Ask before changes / Autonomous / Full access) on public Web.
+  if (!isDesktopRuntime() && option.category === "mode") {
+    return null;
+  }
 
   const shouldUseToolbarFloatingSelect =
     option.category === "mode" || option.category === "thought_level";
