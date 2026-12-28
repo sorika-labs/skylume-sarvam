@@ -7,6 +7,10 @@ export function shouldShowModelVisionBadge(
   access?: ProviderConfigObject["access"],
 ): boolean {
   if (supportsImage !== true) return false;
+  const normalizedModelId = modelId.toLowerCase();
+  // Sarvam text models (e.g. sarvam-105b) are text-only; keep OCR attachment upload enabled
+  // while never labeling them as native Vision models in the picker or settings.
+  if (normalizedModelId.startsWith("sarvam-")) return false;
   // 体验套餐也在展示例外之内；与 Coding Plan 一样只隐藏 GLM-5.3 徽标。
   const hideGlm53Vision =
     access?.type === "zhipu-coding-plan-api-key" ||
@@ -15,5 +19,5 @@ export function shouldShowModelVisionBadge(
         access.mode === "team-coding-plan" ||
         access.mode === "start-plan"));
   // 只控制徽标，不改能力事实、附件校验或精确模型身份；Flash 和其他型号不受影响。
-  return !(hideGlm53Vision && modelId.toLowerCase() === "glm-5.3");
+  return !(hideGlm53Vision && normalizedModelId === "glm-5.3");
 }

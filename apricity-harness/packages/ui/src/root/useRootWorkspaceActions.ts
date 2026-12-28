@@ -280,6 +280,34 @@ export function useRootWorkspaceActions({
       try {
         // 在第一次 await 前捕获活动任务/草稿；快捷键和侧栏新建共用同一组织意图。
         const requestOptions = typeof request === "string" ? { provider: request } : { ...request };
+        // On public Web there is a single Quick Chats workspace; reset synchronously back to the
+        // home draft screen without blocking on readTree/prepareSession (which can stall or fail).
+        const hasExplicitTarget =
+          Boolean(requestOptions.targetWorkspace) ||
+          Boolean(requestOptions.hostId && requestOptions.hostId !== "local");
+        if (
+          !isDesktop &&
+          workbenchGroupClientMode !== "web-remote-replayable" &&
+          !hasExplicitTarget &&
+          activeWorkspacePath
+        ) {
+          addTab(activeWorkspacePath, {
+            workspacePurpose: "conversation",
+            ...(activeWorkspaceIdentity ? { workspaceIdentity: activeWorkspaceIdentity } : {}),
+          });
+          startDraftInWorkspace(activeWorkspacePath, activeWorkspaceIdentity ?? undefined, {
+            ...requestOptions,
+            ...(requestOptions.projectId === undefined && originWorkspace?.draftProjectId
+              ? { projectId: originWorkspace.draftProjectId }
+              : {}),
+          });
+          requestOptions.onComplete?.();
+          setWorkspaceActionError(null);
+          logger.info(`[Root] ${source} (web instant draft)`, {
+            workspacePath: activeWorkspacePath,
+          });
+          return;
+        }
         if (
           requestOptions.taskGroupId === undefined &&
           requestOptions.projectId === undefined &&
@@ -447,6 +475,7 @@ export function useRootWorkspaceActions({
     [
       services.projectService,
       intl,
+      isDesktop,
       composerClientNamespace,
       activeWorkspacePath,
       activeWorkspaceIdentity,
