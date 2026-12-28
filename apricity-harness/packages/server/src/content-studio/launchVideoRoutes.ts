@@ -439,6 +439,272 @@ export function createLaunchVideoRouter(): Hono {
     return c.body(null, 204);
   });
 
+function extractMetaTag(html: string, key: string): string {
+  const re = new RegExp(
+    `<meta[^>]+(?:property|name)=["']${key}["'][^>]+content=["']([^"']{1,500})["']|<meta[^>]+content=["']([^"']{1,500})["'][^>]+(?:property|name)=["']${key}["']`,
+    "i",
+  );
+  const m = re.exec(html);
+  return (m?.[1] || m?.[2] || "").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim();
+}
+
+function extractLinkHref(html: string, relPattern: string): string {
+  const re = new RegExp(
+    `<link[^>]+rel=["'][^"']*(?:${relPattern})[^"']*["'][^>]+href=["']([^"']{1,500})["']`,
+    "i",
+  );
+  const m = re.exec(html);
+  return (m?.[1] || "").trim();
+}
+
+function resolveAbsoluteHttps(base: string, maybeRel: string): string | undefined {
+  if (!maybeRel) return undefined;
+  try {
+    const abs = new URL(maybeRel, base).href;
+    return isSafeHttpsUrl(abs) ? abs : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function stripHtmlText(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&#39;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 3500);
+}
+
+function looksLikeBotWall(html: string): boolean {
+  return /just a moment|attention required|verify you are human|cf-challenge|turnstile|enable javascript and cookies/i.test(
+    html.slice(0, 8000),
+  );
+}
+
+  router.post("/auto-prepare", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (!user) {
+      return c.json({ error: { message: "Sign in to auto-build a launch video from a website." } }, 401);
+    }
+    const body = (await c.req.json().catch(() => null)) as {
+      url?: string;
+      templateId?: string;
+      lang?: string;
+    } | null;
+    let rawUrl = String(body?.url ?? "").trim();
+    if (!rawUrl) {
+      return c.json({ error: { message: "Enter a website URL, like https://openai.com." } }, 400);
+    }
+    if (!/^https?:\/\//i.test(rawUrl)) {
+      rawUrl = `https://${rawUrl}`;
+    }
+    if (!isSafeHttpsUrl(rawUrl)) {
+      return c.json({ error: { message: "Enter a valid public HTTPS website URL." } }, 400);
+    }
+
+    const parsedUrl = new URL(rawUrl);
+    const domain = parsedUrl.hostname.replace(/^www\./i, "");
+    const fallbackBrand = domain.split(".")[0]!.replace(/[-_]/g, " ");
+    const capBrand = fallbackBrand.charAt(0).toUpperCase() + fallbackBrand.slice(1);
+    const requestedTpl = LAUNCH_TEMPLATES.find((t) => t.id === body?.templateId) ?? LAUNCH_TEMPLATES[0]!;
+    const lang: "en-IN" | "hi-IN" = body?.lang === "hi-IN" ? "hi-IN" : "en-IN";
+
+    // Step 1: Safe HTML metadata fetch
+    let siteTitle = "";
+    let siteDesc = "";
+    let themeColor = "";
+    let ogImage: string | undefined;
+    let logoUrl: string | undefined;
+    let pageText = "";
+    let htmlBlocked = false;
+    try {
+      const resp = await fetch(parsedUrl.href, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; ApricityStudio/1.0)",
+          Accept: "text/html,application/xhtml+xml",
+        },
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (resp.ok) {
+        const html = (await resp.text()).slice(0, 350_000);
+        htmlBlocked = looksLikeBotWall(html);
+        if (!htmlBlocked) {
+          const titleMatch = /<title[^>]*>([^<]{1,160})<\/title>/i.exec(html);
+          siteTitle = extractMetaTag(html, "og:site_name") || extractMetaTag(html, "og:title") || (titleMatch?.[1]?.trim() ?? "");
+          siteDesc = extractMetaTag(html, "og:description") || extractMetaTag(html, "description");
+          themeColor = extractMetaTag(html, "theme-color");
+          ogImage = resolveAbsoluteHttps(
+            parsedUrl.href,
+            extractMetaTag(html, "og:image") || extractMetaTag(html, "twitter:image"),
+          );
+          logoUrl = resolveAbsoluteHttps(
+            parsedUrl.href,
+            extractLinkHref(html, "apple-touch-icon|icon"),
+          );
+          pageText = stripHtmlText(html);
+        }
+      } else {
+        htmlBlocked = resp.status === 403 || resp.status === 429;
+      }
+    } catch {
+      // Fall through cleanly to Sarvam research + worker capture
+    }
+
+    // Step 2: Optional real headless Chromium screenshot on private sorika-ai/launch-worker
+    let screenshotUrl: string | undefined;
+    let screenshotStatus: "chromium" | "og_image" | "none" = "none";
+    let screenshotNote = "";
+    const cfg = getWorkerConfig();
+    if (cfg) {
+      try {
+        const capResp = await fetch(`${cfg.url}/capture`, {
+          method: "POST",
+          headers: workerHeaders(cfg),
+          body: JSON.stringify({ url: parsedUrl.href, ownerId: user.id }),
+          signal: AbortSignal.timeout(35_000),
+        });
+        if (capResp.ok) {
+          const cap = (await capResp.json()) as {
+            ok?: boolean;
+            blocked?: boolean;
+            screenshotUrl?: string | null;
+            title?: string | null;
+            reason?: string;
+          };
+          if (cap.ok && cap.screenshotUrl) {
+            screenshotUrl = cap.screenshotUrl;
+            screenshotStatus = "chromium";
+          } else if (cap.blocked) {
+            screenshotNote = "Site showed a verification screen, so automated screenshot was skipped. You can upload your own screenshot in Customize.";
+          } else if (cap.reason) {
+            screenshotNote = cap.reason;
+          }
+          if (!siteTitle && cap.title && !looksLikeBotWall(cap.title)) {
+            siteTitle = cap.title;
+          }
+        }
+      } catch {
+        // Non-fatal; fall back to og:image or user upload
+      }
+    }
+    if (!screenshotUrl && ogImage) {
+      screenshotUrl = ogImage;
+      screenshotStatus = "og_image";
+    }
+
+    // Step 3: Sarvam 105B Creative Director picks the strongest hook, scenes, accent colors & VO
+    const systemPrompt =
+      "You are a senior motion-graphics creative director writing a crisp product launch video spec. Never use em dashes or buzzwords (revolutionary, seamless, cutting-edge, AI-powered). Return strict JSON only.";
+    const userPrompt = [
+      `Target website: ${parsedUrl.href} (domain: ${domain})`,
+      `Fetched title: ${siteTitle || "(not accessible directly)"}`,
+      `Fetched description: ${siteDesc || "(not accessible directly)"}`,
+      `Theme color hint: ${themeColor || "(none)"}`,
+      `Page text excerpt: ${pageText ? pageText.slice(0, 2200) : "(site blocked or empty; use well-known public facts about this brand only if widely known, otherwise keep copy neutral and accurate to the domain)"}`,
+      `Template: ${requestedTpl.name} (${requestedTpl.durationSec}s, ${requestedTpl.mood})`,
+      `Narration language: ${lang === "hi-IN" ? "natural Hindi/Hinglish" : "crisp plain English"}`,
+      `Return strict JSON:`,
+      `{"brandName":"short real brand name","tagline":"max 9 words","accentColor":"#RRGGBB","secondaryColor":"#RRGGBB","hookReason":"one short sentence why this opening hook works","scenes":[{"id":"hook","headline":"max 6 words punchy hook","subline":"max 8 words","voLine":"max 14 words"},{"id":"walk","headline":"max 6 words","subline":"max 8 words","voLine":"max 14 words"},{"id":"studio","headline":"max 6 words","subline":"max 8 words","voLine":"max 14 words"},{"id":"end","headline":"max 6 words","subline":"max 8 words","voLine":"max 12 words"}]}`,
+      "Rules: pick real brand colors (e.g. crisp dark/white/brand accent, never default neon purple), keep every headline short enough for big display typography, no em dashes, no hype adjectives.",
+    ].join("\n");
+
+    let ai: {
+      brandName?: string;
+      tagline?: string;
+      accentColor?: string;
+      secondaryColor?: string;
+      hookReason?: string;
+      scenes?: Array<{ id?: string; headline?: string; subline?: string; voLine?: string }>;
+    } | null = null;
+    try {
+      ai = await callSarvamJson(systemPrompt, userPrompt, { maxTokens: 700, temperature: 0.25 });
+    } catch {
+      ai = null;
+    }
+
+    const cleanBrand = String(ai?.brandName || siteTitle.split(/[|–-]/)[0]?.trim() || capBrand)
+      .replace(/—/g, ",")
+      .slice(0, 60);
+    const cleanAccent =
+      ai?.accentColor && SAFE_HEX.test(ai.accentColor)
+        ? ai.accentColor
+        : SAFE_HEX.test(themeColor)
+          ? themeColor
+          : requestedTpl.id === "mono-cinema"
+            ? "#111827"
+            : requestedTpl.accentColor;
+    const cleanSecondary =
+      ai?.secondaryColor && SAFE_HEX.test(ai.secondaryColor)
+        ? ai.secondaryColor
+        : requestedTpl.secondaryColor;
+    const cleanTagline = String(ai?.tagline || siteDesc || `Explore ${domain}`)
+      .replace(/—/g, ",")
+      .slice(0, 140);
+
+    const rawScenes =
+      Array.isArray(ai?.scenes) && ai.scenes.length >= 2
+        ? ai.scenes.slice(0, 4)
+        : [
+            { id: "hook", headline: `Meet ${cleanBrand}`, subline: cleanTagline.slice(0, 60), voLine: `Introducing ${cleanBrand}.` },
+            { id: "walk", headline: "Built for real work", subline: domain, voLine: `${cleanTagline}` },
+            { id: "studio", headline: "Clear, fast, focused", subline: "Zero clutter", voLine: `See what ${cleanBrand} helps you ship.` },
+            { id: "end", headline: cleanBrand, subline: domain, voLine: `Explore ${domain}.` },
+          ];
+
+    const spec: LaunchVideoSpecInput = {
+      templateId: requestedTpl.id,
+      aspect: "16:9",
+      brandName: cleanBrand,
+      domain,
+      ...(logoUrl ? { logoMarkUrl: logoUrl } : {}),
+      accentColor: cleanAccent,
+      secondaryColor: cleanSecondary,
+      tagline: cleanTagline,
+      scenes: rawScenes.map((s, idx) => ({
+        id: String(s?.id ?? `scene-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, "") || `scene-${idx + 1}`,
+        headline: String(s?.headline ?? cleanBrand).replace(/—/g, ",").slice(0, 100),
+        subline: String(s?.subline ?? "").replace(/—/g, ",").slice(0, 140),
+        voLine: String(s?.voLine ?? "").replace(/—/g, ",").slice(0, 240),
+        ...(screenshotUrl && (idx === 1 || idx === 2 || idx === 3)
+          ? { mediaUrl: screenshotUrl, mediaKind: "image" as const }
+          : {}),
+      })),
+      bgmId: requestedTpl.defaultBgmId,
+      voice: {
+        enabled: requestedTpl.defaultVoiceEnabled,
+        model: "bulbul:v4-flash",
+        speaker: "ishita_en_stories",
+        lang,
+      },
+    };
+
+    return c.json({
+      spec,
+      summary: {
+        domain,
+        htmlFetched: !htmlBlocked && Boolean(pageText || siteTitle),
+        htmlBlocked,
+        screenshotStatus,
+        screenshotUrl: screenshotUrl ?? null,
+        screenshotNote:
+          screenshotNote ||
+          (screenshotStatus === "chromium"
+            ? "Captured a live desktop screenshot from the website."
+            : screenshotStatus === "og_image"
+              ? "Used the website's official preview image."
+              : "No screenshot available automatically; upload one in Customize if you want."),
+        hookReason: String(ai?.hookReason ?? "").replace(/—/g, ",").slice(0, 220),
+      },
+    });
+  });
+
   router.post("/draft-script", async (c) => {
     const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
     if (!user) {

@@ -204,6 +204,32 @@ export async function deleteLaunchVideoJob(id: string): Promise<void> {
   await lvRequest(`${LV_BASE}/jobs/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
+export interface AutoPrepareResult {
+  spec: LaunchVideoSpec
+  summary: {
+    domain: string
+    htmlFetched: boolean
+    htmlBlocked: boolean
+    screenshotStatus: 'chromium' | 'og_image' | 'none'
+    screenshotUrl: string | null
+    screenshotNote: string
+    hookReason: string
+  }
+}
+
+export async function autoPrepareLaunchVideo(input: {
+  url: string
+  templateId: LaunchTemplateId
+  lang: 'en-IN' | 'hi-IN'
+}): Promise<AutoPrepareResult> {
+  const res = await lvRequest(`${LV_BASE}/auto-prepare`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  return (await res.json()) as AutoPrepareResult
+}
+
 export async function draftLaunchScript(input: {
   brandName: string
   brief: string

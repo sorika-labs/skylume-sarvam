@@ -1,7 +1,8 @@
 import clsx from 'clsx'
-import { Download, LoaderCircle, Plus, Trash2, Upload, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, Globe, LoaderCircle, Plus, Trash2, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
+  autoPrepareLaunchVideo,
   deleteLaunchVideoJob,
   draftLaunchScript,
   FALLBACK_BGM_OPTIONS,
@@ -12,6 +13,7 @@ import {
   fetchLaunchVideoMeta,
   generateLaunchVideo,
   uploadLaunchAsset,
+  type AutoPrepareResult,
   type LaunchBgmId,
   type LaunchBgmOption,
   type LaunchTemplateId,
@@ -121,19 +123,24 @@ export function LaunchVideoView({
   const [workerConfigured, setWorkerConfigured] = useState<boolean | null>(null)
   const [jobs, setJobs] = useState<LaunchVideoJob[]>([])
 
-  const [templateId, setTemplateId] = useState<LaunchTemplateId>('mono-cinema')
+  const [websiteUrl, setWebsiteUrl] = useState('')
+  const [autoPreparing, setAutoPreparing] = useState(false)
+  const [autoSummary, setAutoSummary] = useState<AutoPrepareResult['summary'] | null>(null)
+  const [customizeOpen, setCustomizeOpen] = useState(false)
+
+  const [templateId, setTemplateId] = useState<LaunchTemplateId>('swiss-editorial')
   const [aspect, setAspect] = useState<'16:9' | '9:16'>('16:9')
-  const [brandName, setBrandName] = useState('Apricity')
-  const [domain, setDomain] = useState('skylume-sarvam.vercel.app')
-  const [tagline, setTagline] = useState('One calm workspace for chat, clips, and dubbing.')
+  const [brandName, setBrandName] = useState('')
+  const [domain, setDomain] = useState('')
+  const [tagline, setTagline] = useState('')
   const [accentColor, setAccentColor] = useState('#2563EB')
-  const [secondaryColor, setSecondaryColor] = useState('#60A5FA')
-  const [bgmId, setBgmId] = useState<LaunchBgmId>('mono-ambient')
-  const [voiceEnabled, setVoiceEnabled] = useState(false)
+  const [secondaryColor, setSecondaryColor] = useState('#F8CF77')
+  const [bgmId, setBgmId] = useState<LaunchBgmId>('swiss-groove')
+  const [voiceEnabled, setVoiceEnabled] = useState(true)
   const [speaker, setSpeaker] = useState('ishita_en_stories')
   const [voiceLang, setVoiceLang] = useState<'en-IN' | 'hi-IN'>('en-IN')
   const [brief, setBrief] = useState('')
-  const [scenes, setScenes] = useState<LaunchVideoScene[]>(() => initialScenesFor('mono-cinema'))
+  const [scenes, setScenes] = useState<LaunchVideoScene[]>(() => initialScenesFor('swiss-editorial'))
   const [logoAsset, setLogoAsset] = useState<{ url: string; name: string } | null>(null)
 
   const [drafting, setDrafting] = useState(false)
@@ -179,7 +186,6 @@ export function LaunchVideoView({
 
   const activeJob = selectedJobId ? jobs.find((j) => j.id === selectedJobId) ?? null : null
 
-  // Poll active render job until completed or failed
   useEffect(() => {
     const runningIds = jobs
       .filter((j) => j.status === 'queued' || j.status === 'running')
@@ -212,16 +218,59 @@ export function LaunchVideoView({
     setTemplateId(tpl.id)
     setBgmId(tpl.defaultBgmId)
     setVoiceEnabled(tpl.defaultVoiceEnabled)
-    setAccentColor(tpl.id === 'mono-cinema' ? '#2563EB' : tpl.accentColor)
-    setSecondaryColor(tpl.secondaryColor)
-    setScenes(initialScenesFor(tpl.id))
+    if (!autoSummary) {
+      setAccentColor(tpl.id === 'mono-cinema' ? '#18181B' : tpl.accentColor)
+      setSecondaryColor(tpl.secondaryColor)
+      setScenes(initialScenesFor(tpl.id))
+    }
     setError(null)
+  }
+
+  const handleAutoBuild = async () => {
+    setError(null)
+    const trimmed = websiteUrl.trim()
+    if (!trimmed) {
+      setError('Paste a website URL, like openai.com, to auto-build your video.')
+      return
+    }
+    setAutoPreparing(true)
+    try {
+      const res = await autoPrepareLaunchVideo({
+        url: trimmed,
+        templateId,
+        lang: voiceLang,
+      })
+      const s = res.spec
+      setBrandName(s.brandName)
+      setDomain(s.domain)
+      setTagline(s.tagline)
+      setAccentColor(s.accentColor)
+      setSecondaryColor(s.secondaryColor)
+      setBgmId(s.bgmId)
+      setVoiceEnabled(s.voice.enabled)
+      setScenes(s.scenes)
+      if (s.logoMarkUrl) {
+        setLogoAsset({ url: s.logoMarkUrl, name: `${s.domain} icon` })
+      }
+      setAutoSummary(res.summary)
+      setCustomizeOpen(false)
+    } catch (err) {
+      const status = (err as { status?: number })?.status
+      if (status === 401) {
+        setError('Sign in to fetch website details and draft your launch video.')
+        openAuthDialogIfAvailable()
+      } else {
+        setError(err instanceof Error ? err.message : 'Could not analyze that website.')
+      }
+    } finally {
+      setAutoPreparing(false)
+    }
   }
 
   const handleDraftScript = async () => {
     setError(null)
     if (!brandName.trim()) {
-      setError('Enter your product name before drafting a script.')
+      setError('Enter a product name or run Build from website first.')
       return
     }
     const promptBrief =
@@ -311,12 +360,55 @@ export function LaunchVideoView({
   const handleGenerate = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (!brandName.trim() || !domain.trim()) {
-      setError('Enter both a brand name and a domain or link.')
+    let resolvedBrand = brandName.trim()
+    let resolvedDomain = domain.trim()
+    let resolvedTagline = tagline.trim()
+    let resolvedScenes = scenes.filter((s) => s.headline.trim().length > 0)
+    let resolvedAccent = accentColor
+    let resolvedSecondary = secondaryColor
+    let resolvedLogo = logoAsset?.url
+
+    // If user pasted a URL and pressed Render directly, auto-prepare first in one click.
+    if ((!resolvedBrand || !resolvedDomain) && websiteUrl.trim()) {
+      setSubmitting(true)
+      try {
+        const res = await autoPrepareLaunchVideo({
+          url: websiteUrl.trim(),
+          templateId,
+          lang: voiceLang,
+        })
+        resolvedBrand = res.spec.brandName
+        resolvedDomain = res.spec.domain
+        resolvedTagline = res.spec.tagline
+        resolvedAccent = res.spec.accentColor
+        resolvedSecondary = res.spec.secondaryColor
+        resolvedScenes = res.spec.scenes
+        resolvedLogo = res.spec.logoMarkUrl ?? resolvedLogo
+        setBrandName(resolvedBrand)
+        setDomain(resolvedDomain)
+        setTagline(resolvedTagline)
+        setAccentColor(resolvedAccent)
+        setSecondaryColor(resolvedSecondary)
+        setScenes(resolvedScenes)
+        setAutoSummary(res.summary)
+      } catch (err) {
+        const status = (err as { status?: number })?.status
+        if (status === 401) {
+          setError('Sign in to auto-build and render a launch video.')
+          openAuthDialogIfAvailable()
+        } else {
+          setError(err instanceof Error ? err.message : 'Could not fetch website.')
+        }
+        setSubmitting(false)
+        return
+      }
+    }
+
+    if (!resolvedBrand || !resolvedDomain) {
+      setError('Paste a website URL above and click Build from website.')
       return
     }
-    const validScenes = scenes.filter((s) => s.headline.trim().length > 0)
-    if (validScenes.length === 0) {
+    if (resolvedScenes.length === 0) {
       setError('Add at least one scene headline.')
       return
     }
@@ -326,13 +418,13 @@ export function LaunchVideoView({
       const job = await generateLaunchVideo({
         templateId,
         aspect,
-        brandName: brandName.trim(),
-        domain: domain.trim(),
-        ...(logoAsset ? { logoMarkUrl: logoAsset.url } : {}),
-        accentColor,
-        secondaryColor,
-        tagline: tagline.trim(),
-        scenes: validScenes,
+        brandName: resolvedBrand,
+        domain: resolvedDomain,
+        ...(resolvedLogo ? { logoMarkUrl: resolvedLogo } : {}),
+        accentColor: resolvedAccent,
+        secondaryColor: resolvedSecondary,
+        tagline: resolvedTagline,
+        scenes: resolvedScenes,
         bgmId,
         voice: {
           enabled: voiceEnabled,
@@ -387,9 +479,7 @@ export function LaunchVideoView({
       return (
         <div className={clsx(styles.previewFrame, styles.previewAurora)}>
           <span className={styles.previewGlyph}>Launch with clarity</span>
-          <span className={styles.previewMetaBar}>
-            {tpl.durationSec}s · Voice
-          </span>
+          <span className={styles.previewMetaBar}>{tpl.durationSec}s · Voice</span>
         </div>
       )
     }
@@ -404,9 +494,7 @@ export function LaunchVideoView({
             <circle cx="210" cy="120" r="3.5" fill="#60A5FA" />
           </svg>
           <span className={styles.previewGlyph}>Sharpen</span>
-          <span className={styles.previewMetaBar}>
-            {tpl.durationSec}s · Fast
-          </span>
+          <span className={styles.previewMetaBar}>{tpl.durationSec}s · Fast</span>
         </div>
       )
     }
@@ -417,9 +505,7 @@ export function LaunchVideoView({
           Ship
           <span className={styles.previewSwissAccent}>clean</span>
         </span>
-        <span className={styles.previewMetaBar}>
-          {tpl.durationSec}s · Voice
-        </span>
+        <span className={styles.previewMetaBar}>{tpl.durationSec}s · Voice</span>
       </div>
     )
   }
@@ -497,8 +583,8 @@ export function LaunchVideoView({
                       />
                     </div>
                     <p className={styles.actionNote}>
-                      Rendering runs on a dedicated worker (1 job at a time). You can stay here or
-                      come back later; finished videos save to your account.
+                      Rendering runs on a dedicated worker (1 job at a time). Finished videos save
+                      to your account.
                     </p>
                   </>
                 ) : activeJob.status === 'completed' && activeJob.videoUrl ? (
@@ -542,10 +628,11 @@ export function LaunchVideoView({
           ) : (
             <form onSubmit={handleGenerate} className={styles.container}>
               <div className={styles.intro}>
-                <h1 className={styles.title}>Turn your product into a launch video</h1>
+                <h1 className={styles.title}>Paste a website. Get a launch video.</h1>
                 <p className={styles.subtitle}>
-                  Pick a motion template, edit the scene lines, add optional screenshots or clips,
-                  and render a finished MP4 with music and optional bulbul:v4-flash narration.
+                  Sarvam 105B researches the site, picks the opening hook, extracts brand colors,
+                  captures screenshots automatically when allowed, and scripts the scenes. Uploading
+                  your own assets is optional.
                 </p>
               </div>
 
@@ -555,7 +642,44 @@ export function LaunchVideoView({
                 </div>
               ) : null}
 
-              {/* 1. Template selector */}
+              {/* Step 1: Just the link + Build button */}
+              <section className={styles.panel} aria-labelledby="lv-url-heading">
+                <label id="lv-url-heading" className={styles.sectionLabel} htmlFor="lv-url-input">
+                  Website link
+                </label>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <div className="relative flex-1">
+                    <Globe
+                      size={16}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 opacity-50"
+                    />
+                    <input
+                      id="lv-url-input"
+                      type="text"
+                      className={styles.input}
+                      style={{ paddingLeft: 36 }}
+                      value={websiteUrl}
+                      onChange={(e) => setWebsiteUrl(e.target.value)}
+                      placeholder="https://openai.com"
+                      maxLength={300}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.primaryBtn}
+                    disabled={autoPreparing || !websiteUrl.trim()}
+                    onClick={() => void handleAutoBuild()}
+                  >
+                    {autoPreparing ? (
+                      <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+                    ) : null}
+                    <span>{autoPreparing ? 'Researching site...' : 'Build from website'}</span>
+                  </button>
+                </div>
+              </section>
+
+              {/* Step 2: Template picker */}
               <section className={styles.section} aria-labelledby="lv-template-heading">
                 <div className={styles.sectionHead}>
                   <h2 id="lv-template-heading" className={styles.sectionLabel}>
@@ -609,344 +733,430 @@ export function LaunchVideoView({
                 </div>
               </section>
 
-              {/* 2. Brand identity */}
-              <section className={styles.panel} aria-labelledby="lv-brand-heading">
-                <h2 id="lv-brand-heading" className={styles.sectionLabel}>
-                  Brand details
-                </h2>
-                <div className={styles.row2}>
-                  <div className={styles.field}>
-                    <label className={styles.label} htmlFor="lv-brand">
-                      Product name
-                    </label>
-                    <input
-                      id="lv-brand"
-                      className={styles.input}
-                      value={brandName}
-                      onChange={(e) => setBrandName(e.target.value)}
-                      placeholder="Your product name"
-                      maxLength={60}
-                      required
-                    />
-                  </div>
-                  <div className={styles.field}>
-                    <label className={styles.label} htmlFor="lv-domain">
-                      Website or handle
-                    </label>
-                    <input
-                      id="lv-domain"
-                      className={styles.input}
-                      value={domain}
-                      onChange={(e) => setDomain(e.target.value)}
-                      placeholder="example.com"
-                      maxLength={120}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.field}>
-                  <label className={styles.label} htmlFor="lv-tagline">
-                    Short tagline
-                  </label>
-                  <input
-                    id="lv-tagline"
-                    className={styles.input}
-                    value={tagline}
-                    onChange={(e) => setTagline(e.target.value)}
-                    placeholder="One sentence describing what it does"
-                    maxLength={160}
-                  />
-                </div>
-
-                <div className={styles.row2}>
-                  <div className={styles.field}>
-                    <span className={styles.label}>Accent color</span>
-                    <div className={styles.colorRow}>
-                      {ACCENT_SWATCHES.map((hex) => (
-                        <button
-                          key={hex}
-                          type="button"
-                          aria-label={`Use accent ${hex}`}
-                          className={clsx(
-                            styles.swatch,
-                            accentColor.toUpperCase() === hex && styles.swatchActive
-                          )}
-                          style={{ backgroundColor: hex }}
-                          onClick={() => setAccentColor(hex)}
+              {/* Auto-researched plan summary */}
+              {autoSummary ? (
+                <section className={styles.panel} aria-label="Generated video plan">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="inline-block size-4 shrink-0 rounded"
+                          style={{ backgroundColor: accentColor, border: '1px solid rgba(0,0,0,0.12)' }}
+                          title={`Accent ${accentColor}`}
                         />
-                      ))}
-                      <input
-                        aria-label="Custom accent color"
-                        type="color"
-                        value={accentColor}
-                        onChange={(e) => setAccentColor(e.target.value)}
-                        className={styles.swatch}
-                      />
-                    </div>
-                  </div>
-                  <div className={styles.field}>
-                    <span className={styles.label}>Logo mark (optional)</span>
-                    <div className={styles.uploadRow}>
-                      <input
-                        ref={logoInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        hidden
-                        onChange={(e) => void handleUploadLogo(e.target.files?.[0])}
-                      />
-                      <button
-                        type="button"
-                        className={styles.secondaryBtn}
-                        disabled={uploadingSlot === 'logo'}
-                        onClick={() => logoInputRef.current?.click()}
-                      >
-                        {uploadingSlot === 'logo' ? (
-                          <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Upload size={15} aria-hidden="true" />
-                        )}
-                        <span>{logoAsset ? 'Replace logo' : 'Upload logo'}</span>
-                      </button>
-                      {logoAsset ? (
-                        <span className={styles.fileNameChip}>
-                          <span className={styles.fileNameText}>{logoAsset.name}</span>
-                          <button
-                            type="button"
-                            aria-label="Remove logo"
-                            onClick={() => setLogoAsset(null)}
-                          >
-                            <X size={13} aria-hidden="true" />
-                          </button>
-                        </span>
+                        <strong className="truncate text-[16px] font-semibold">
+                          {brandName || autoSummary.domain}
+                        </strong>
+                        <span className="text-[13px] opacity-60">{domain}</span>
+                      </div>
+                      <p className="text-[13.5px] opacity-80">{tagline}</p>
+                      {autoSummary.hookReason ? (
+                        <p className="text-[12.5px] opacity-65">Hook: {autoSummary.hookReason}</p>
                       ) : null}
+                      <p className="text-[12.5px] opacity-65">{autoSummary.screenshotNote}</p>
                     </div>
+                    {autoSummary.screenshotUrl ? (
+                      <img
+                        src={autoSummary.screenshotUrl}
+                        alt={`Captured preview of ${autoSummary.domain}`}
+                        className="h-24 w-40 shrink-0 rounded-lg border border-black/10 object-cover"
+                      />
+                    ) : null}
                   </div>
-                </div>
-              </section>
 
-              {/* 3. Script & scenes */}
-              <section className={styles.panel} aria-labelledby="lv-scenes-heading">
-                <div className={styles.sectionHead}>
-                  <div>
-                    <h2 id="lv-scenes-heading" className={styles.sectionLabel}>
-                      Script and scenes
-                    </h2>
-                    <span className={styles.sectionHint}>
-                      Describe your product to draft lines with Sarvam 105B, or edit directly.
-                    </span>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {scenes.map((s, idx) => (
+                      <div
+                        key={s.id}
+                        className="rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2"
+                      >
+                        <div className="text-[11px] font-semibold opacity-55">Scene {idx + 1}</div>
+                        <div className="text-[13.5px] font-medium">{s.headline}</div>
+                        {s.subline ? <div className="text-[12px] opacity-70">{s.subline}</div> : null}
+                      </div>
+                    ))}
                   </div>
+
+                  <div className={styles.actionBar}>
+                    <button
+                      type="button"
+                      className={styles.secondaryBtn}
+                      onClick={() => setCustomizeOpen((v) => !v)}
+                    >
+                      {customizeOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                      <span>
+                        {customizeOpen
+                          ? 'Hide optional edits'
+                          : 'Customize details and upload assets (optional)'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="submit"
+                      className={styles.primaryBtn}
+                      disabled={submitting || uploadingSlot !== null}
+                    >
+                      {submitting ? (
+                        <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+                      ) : null}
+                      <span>{submitting ? 'Starting render...' : 'Render launch video'}</span>
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <div className={styles.actionBar}>
                   <button
                     type="button"
                     className={styles.secondaryBtn}
-                    disabled={drafting}
-                    onClick={() => void handleDraftScript()}
+                    onClick={() => setCustomizeOpen((v) => !v)}
                   >
-                    {drafting ? (
-                      <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
-                    ) : null}
-                    <span>{drafting ? 'Drafting...' : 'Draft script'}</span>
+                    {customizeOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                    <span>
+                      {customizeOpen
+                        ? 'Hide manual controls'
+                        : 'Or customize and upload your own assets (optional)'}
+                    </span>
                   </button>
-                </div>
 
-                <div className={styles.field}>
-                  <label className={styles.label} htmlFor="lv-brief">
-                    Short brief for script draft (optional)
-                  </label>
-                  <textarea
-                    id="lv-brief"
-                    className={styles.textarea}
-                    value={brief}
-                    onChange={(e) => setBrief(e.target.value)}
-                    placeholder="Example: A desktop and web workspace that captions raw clips and dubs Hindi videos into Tamil."
-                    maxLength={500}
-                  />
-                </div>
-
-                {scenes.map((scene, idx) => (
-                  <div key={scene.id} className={styles.sceneCard}>
-                    <div className={styles.sceneTop}>
-                      <span className={styles.sceneIndex}>Scene {idx + 1}</span>
-                      <div className={styles.uploadRow}>
-                        <input
-                          ref={(el) => {
-                            sceneFileRefs.current[scene.id] = el
-                          }}
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
-                          hidden
-                          onChange={(e) =>
-                            void handleUploadSceneMedia(scene.id, e.target.files?.[0])
-                          }
-                        />
-                        {scene.mediaUrl ? (
-                          <span className={styles.fileNameChip}>
-                            <span className={styles.fileNameText}>
-                              {scene.mediaKind === 'video' ? 'Clip attached' : 'Image attached'}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`Remove media from scene ${idx + 1}`}
-                              onClick={() =>
-                                handleUpdateScene(scene.id, {
-                                  mediaUrl: undefined,
-                                  mediaKind: undefined,
-                                })
-                              }
-                            >
-                              <X size={13} aria-hidden="true" />
-                            </button>
-                          </span>
-                        ) : null}
-                        <button
-                          type="button"
-                          className={styles.secondaryBtn}
-                          disabled={uploadingSlot === scene.id}
-                          onClick={() => sceneFileRefs.current[scene.id]?.click()}
-                        >
-                          {uploadingSlot === scene.id ? (
-                            <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
-                          ) : (
-                            <Upload size={14} aria-hidden="true" />
-                          )}
-                          <span>{scene.mediaUrl ? 'Replace media' : 'Add image or clip'}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className={styles.row2}>
-                      <div className={styles.field}>
-                        <label className={styles.label} htmlFor={`lv-hl-${scene.id}`}>
-                          Headline
-                        </label>
-                        <input
-                          id={`lv-hl-${scene.id}`}
-                          className={styles.input}
-                          value={scene.headline}
-                          onChange={(e) => handleUpdateScene(scene.id, { headline: e.target.value })}
-                          maxLength={120}
-                        />
-                      </div>
-                      <div className={styles.field}>
-                        <label className={styles.label} htmlFor={`lv-sub-${scene.id}`}>
-                          Supporting line (optional)
-                        </label>
-                        <input
-                          id={`lv-sub-${scene.id}`}
-                          className={styles.input}
-                          value={scene.subline ?? ''}
-                          onChange={(e) => handleUpdateScene(scene.id, { subline: e.target.value })}
-                          maxLength={160}
-                        />
-                      </div>
-                    </div>
-
-                    {voiceEnabled ? (
-                      <div className={styles.field}>
-                        <label className={styles.label} htmlFor={`lv-vo-${scene.id}`}>
-                          Narration line (bulbul:v4-flash)
-                        </label>
-                        <input
-                          id={`lv-vo-${scene.id}`}
-                          className={styles.input}
-                          value={scene.voLine ?? ''}
-                          onChange={(e) => handleUpdateScene(scene.id, { voLine: e.target.value })}
-                          placeholder="Spoken line for this scene"
-                          maxLength={260}
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </section>
-
-              {/* 4. Audio & voiceover */}
-              <section className={styles.panel} aria-labelledby="lv-audio-heading">
-                <h2 id="lv-audio-heading" className={styles.sectionLabel}>
-                  Sound and voiceover
-                </h2>
-                <div className={styles.row3}>
-                  <div className={styles.field}>
-                    <label className={styles.label} htmlFor="lv-bgm">
-                      Background music
-                    </label>
-                    <select
-                      id="lv-bgm"
-                      className={styles.select}
-                      value={bgmId}
-                      onChange={(e) => setBgmId(e.target.value as LaunchBgmId)}
-                    >
-                      {bgmOptions.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className={styles.field}>
-                    <span className={styles.label}>Voice narration</span>
-                    <label className={styles.switchRow}>
-                      <input
-                        type="checkbox"
-                        className={styles.checkbox}
-                        checked={voiceEnabled}
-                        onChange={(e) => setVoiceEnabled(e.target.checked)}
-                      />
-                      <span className="text-[13.5px]">Enable bulbul:v4-flash</span>
-                    </label>
-                  </div>
-
-                  <div className={styles.field}>
-                    <label className={styles.label} htmlFor="lv-voice">
-                      Voice preset
-                    </label>
-                    <select
-                      id="lv-voice"
-                      className={styles.select}
-                      value={speaker}
-                      disabled={!voiceEnabled}
-                      onChange={(e) => {
-                        const nextSpeaker = e.target.value
-                        setSpeaker(nextSpeaker)
-                        const meta = voiceOptions.find((v) => v.id === nextSpeaker)
-                        if (meta) setVoiceLang(meta.lang)
-                      }}
-                    >
-                      {voiceOptions.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className={styles.actionBar}>
-                  <span className={styles.actionNote}>
-                    Output: {selectedTpl.name} · {aspect} · {selectedTpl.durationSec}s · H.264 MP4
-                  </span>
                   <button
                     type="submit"
                     className={styles.primaryBtn}
-                    disabled={submitting || uploadingSlot !== null}
+                    disabled={submitting || autoPreparing || (!websiteUrl.trim() && !brandName.trim())}
                   >
                     {submitting ? (
                       <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
                     ) : null}
-                    <span>{submitting ? 'Starting render...' : 'Render launch video'}</span>
+                    <span>{submitting ? 'Building and rendering...' : 'Render launch video'}</span>
                   </button>
                 </div>
-              </section>
+              )}
 
-              {/* Recent renders empty / list state */}
+              {/* Optional manual override / custom brand asset drawer */}
+              {customizeOpen ? (
+                <>
+                  <section className={styles.panel} aria-labelledby="lv-brand-heading">
+                    <h2 id="lv-brand-heading" className={styles.sectionLabel}>
+                      Brand details (optional override)
+                    </h2>
+                    <div className={styles.row2}>
+                      <div className={styles.field}>
+                        <label className={styles.label} htmlFor="lv-brand">
+                          Product name
+                        </label>
+                        <input
+                          id="lv-brand"
+                          className={styles.input}
+                          value={brandName}
+                          onChange={(e) => setBrandName(e.target.value)}
+                          placeholder="Auto-detected from URL"
+                          maxLength={60}
+                        />
+                      </div>
+                      <div className={styles.field}>
+                        <label className={styles.label} htmlFor="lv-domain">
+                          Website or handle
+                        </label>
+                        <input
+                          id="lv-domain"
+                          className={styles.input}
+                          value={domain}
+                          onChange={(e) => setDomain(e.target.value)}
+                          placeholder="openai.com"
+                          maxLength={120}
+                        />
+                      </div>
+                    </div>
+
+                    <div className={styles.field}>
+                      <label className={styles.label} htmlFor="lv-tagline">
+                        Short tagline
+                      </label>
+                      <input
+                        id="lv-tagline"
+                        className={styles.input}
+                        value={tagline}
+                        onChange={(e) => setTagline(e.target.value)}
+                        placeholder="Auto-written from site"
+                        maxLength={160}
+                      />
+                    </div>
+
+                    <div className={styles.row2}>
+                      <div className={styles.field}>
+                        <span className={styles.label}>Accent color</span>
+                        <div className={styles.colorRow}>
+                          {ACCENT_SWATCHES.map((hex) => (
+                            <button
+                              key={hex}
+                              type="button"
+                              aria-label={`Use accent ${hex}`}
+                              className={clsx(
+                                styles.swatch,
+                                accentColor.toUpperCase() === hex && styles.swatchActive
+                              )}
+                              style={{ backgroundColor: hex }}
+                              onClick={() => setAccentColor(hex)}
+                            />
+                          ))}
+                          <input
+                            aria-label="Custom accent color"
+                            type="color"
+                            value={accentColor}
+                            onChange={(e) => setAccentColor(e.target.value)}
+                            className={styles.swatch}
+                          />
+                        </div>
+                      </div>
+                      <div className={styles.field}>
+                        <span className={styles.label}>Logo mark (optional)</span>
+                        <div className={styles.uploadRow}>
+                          <input
+                            ref={logoInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            hidden
+                            onChange={(e) => void handleUploadLogo(e.target.files?.[0])}
+                          />
+                          <button
+                            type="button"
+                            className={styles.secondaryBtn}
+                            disabled={uploadingSlot === 'logo'}
+                            onClick={() => logoInputRef.current?.click()}
+                          >
+                            {uploadingSlot === 'logo' ? (
+                              <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Upload size={15} aria-hidden="true" />
+                            )}
+                            <span>{logoAsset ? 'Replace logo' : 'Upload logo'}</span>
+                          </button>
+                          {logoAsset ? (
+                            <span className={styles.fileNameChip}>
+                              <span className={styles.fileNameText}>{logoAsset.name}</span>
+                              <button
+                                type="button"
+                                aria-label="Remove logo"
+                                onClick={() => setLogoAsset(null)}
+                              >
+                                <X size={13} aria-hidden="true" />
+                              </button>
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className={styles.panel} aria-labelledby="lv-scenes-heading">
+                    <div className={styles.sectionHead}>
+                      <div>
+                        <h2 id="lv-scenes-heading" className={styles.sectionLabel}>
+                          Scenes and custom media
+                        </h2>
+                        <span className={styles.sectionHint}>
+                          Override auto-captured screenshots or regenerate lines with Sarvam 105B.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className={styles.secondaryBtn}
+                        disabled={drafting}
+                        onClick={() => void handleDraftScript()}
+                      >
+                        {drafting ? (
+                          <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
+                        ) : null}
+                        <span>{drafting ? 'Drafting...' : 'Redraft script'}</span>
+                      </button>
+                    </div>
+
+                    <div className={styles.field}>
+                      <label className={styles.label} htmlFor="lv-brief">
+                        Extra direction for Sarvam 105B (optional)
+                      </label>
+                      <textarea
+                        id="lv-brief"
+                        className={styles.textarea}
+                        value={brief}
+                        onChange={(e) => setBrief(e.target.value)}
+                        placeholder="Highlight pricing, API speed, or a specific launch announcement."
+                        maxLength={500}
+                      />
+                    </div>
+
+                    {scenes.map((scene, idx) => (
+                      <div key={scene.id} className={styles.sceneCard}>
+                        <div className={styles.sceneTop}>
+                          <span className={styles.sceneIndex}>Scene {idx + 1}</span>
+                          <div className={styles.uploadRow}>
+                            <input
+                              ref={(el) => {
+                                sceneFileRefs.current[scene.id] = el
+                              }}
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
+                              hidden
+                              onChange={(e) =>
+                                void handleUploadSceneMedia(scene.id, e.target.files?.[0])
+                              }
+                            />
+                            {scene.mediaUrl ? (
+                              <span className={styles.fileNameChip}>
+                                <span className={styles.fileNameText}>
+                                  {scene.mediaKind === 'video' ? 'Clip attached' : 'Screenshot attached'}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={`Remove media from scene ${idx + 1}`}
+                                  onClick={() =>
+                                    handleUpdateScene(scene.id, {
+                                      mediaUrl: undefined,
+                                      mediaKind: undefined,
+                                    })
+                                  }
+                                >
+                                  <X size={13} aria-hidden="true" />
+                                </button>
+                              </span>
+                            ) : null}
+                            <button
+                              type="button"
+                              className={styles.secondaryBtn}
+                              disabled={uploadingSlot === scene.id}
+                              onClick={() => sceneFileRefs.current[scene.id]?.click()}
+                            >
+                              {uploadingSlot === scene.id ? (
+                                <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Upload size={14} aria-hidden="true" />
+                              )}
+                              <span>{scene.mediaUrl ? 'Replace media' : 'Upload image or clip'}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className={styles.row2}>
+                          <div className={styles.field}>
+                            <label className={styles.label} htmlFor={`lv-hl-${scene.id}`}>
+                              Headline
+                            </label>
+                            <input
+                              id={`lv-hl-${scene.id}`}
+                              className={styles.input}
+                              value={scene.headline}
+                              onChange={(e) =>
+                                handleUpdateScene(scene.id, { headline: e.target.value })
+                              }
+                              maxLength={120}
+                            />
+                          </div>
+                          <div className={styles.field}>
+                            <label className={styles.label} htmlFor={`lv-sub-${scene.id}`}>
+                              Supporting line
+                            </label>
+                            <input
+                              id={`lv-sub-${scene.id}`}
+                              className={styles.input}
+                              value={scene.subline ?? ''}
+                              onChange={(e) =>
+                                handleUpdateScene(scene.id, { subline: e.target.value })
+                              }
+                              maxLength={160}
+                            />
+                          </div>
+                        </div>
+
+                        {voiceEnabled ? (
+                          <div className={styles.field}>
+                            <label className={styles.label} htmlFor={`lv-vo-${scene.id}`}>
+                              Narration line (bulbul:v4-flash)
+                            </label>
+                            <input
+                              id={`lv-vo-${scene.id}`}
+                              className={styles.input}
+                              value={scene.voLine ?? ''}
+                              onChange={(e) =>
+                                handleUpdateScene(scene.id, { voLine: e.target.value })
+                              }
+                              maxLength={260}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </section>
+
+                  <section className={styles.panel} aria-labelledby="lv-audio-heading">
+                    <h2 id="lv-audio-heading" className={styles.sectionLabel}>
+                      Sound and voiceover
+                    </h2>
+                    <div className={styles.row3}>
+                      <div className={styles.field}>
+                        <label className={styles.label} htmlFor="lv-bgm">
+                          Background music
+                        </label>
+                        <select
+                          id="lv-bgm"
+                          className={styles.select}
+                          value={bgmId}
+                          onChange={(e) => setBgmId(e.target.value as LaunchBgmId)}
+                        >
+                          {bgmOptions.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className={styles.field}>
+                        <span className={styles.label}>Voice narration</span>
+                        <label className={styles.switchRow}>
+                          <input
+                            type="checkbox"
+                            className={styles.checkbox}
+                            checked={voiceEnabled}
+                            onChange={(e) => setVoiceEnabled(e.target.checked)}
+                          />
+                          <span className="text-[13.5px]">Enable bulbul:v4-flash</span>
+                        </label>
+                      </div>
+
+                      <div className={styles.field}>
+                        <label className={styles.label} htmlFor="lv-voice">
+                          Voice preset
+                        </label>
+                        <select
+                          id="lv-voice"
+                          className={styles.select}
+                          value={speaker}
+                          disabled={!voiceEnabled}
+                          onChange={(e) => {
+                            const nextSpeaker = e.target.value
+                            setSpeaker(nextSpeaker)
+                            const meta = voiceOptions.find((v) => v.id === nextSpeaker)
+                            if (meta) setVoiceLang(meta.lang)
+                          }}
+                        >
+                          {voiceOptions.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <span className={styles.actionNote}>
+                      Output: {selectedTpl.name} · {aspect} · {selectedTpl.durationSec}s · H.264 MP4
+                    </span>
+                  </section>
+                </>
+              ) : null}
+
               {jobs.length === 0 ? (
                 <div className={styles.emptyState}>
                   <strong>No launch videos yet.</strong>
-                  <span>
-                    Choose a template above and click Render launch video to save your first MP4
-                    here.
-                  </span>
+                  <span>Paste any public website link above to build your first video.</span>
                 </div>
               ) : (
                 <section className={styles.section}>
