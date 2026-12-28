@@ -41,11 +41,11 @@ function mapSupabaseUser(raw: {
   return { id: raw.id, email: raw.email, displayName };
 }
 
-export async function upsertProfileToSupabase(user: SupabaseAuthUser): Promise<void> {
+export async function upsertProfileToSupabase(user: SupabaseAuthUser): Promise<boolean> {
   const cfg = getSupabaseConfig();
-  if (!cfg) return;
+  if (!cfg || !user?.id || !user?.email) return false;
   try {
-    await fetch(`${cfg.url}/rest/v1/profiles`, {
+    const resp = await fetch(`${cfg.url}/rest/v1/profiles?on_conflict=auth_user_id`, {
       method: "POST",
       headers: {
         apikey: cfg.key,
@@ -59,8 +59,18 @@ export async function upsertProfileToSupabase(user: SupabaseAuthUser): Promise<v
         display_name: user.displayName,
       }),
     });
-  } catch {
-    // non-fatal
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => "");
+      console.warn(`[supabase:profiles] upsert failed (${resp.status}): ${txt.slice(0, 180)}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn(
+      "[supabase:profiles] upsert error:",
+      err instanceof Error ? err.message : String(err),
+    );
+    return false;
   }
 }
 
@@ -186,6 +196,7 @@ export async function supabaseRefreshSession(
     const user = data.user ? mapSupabaseUser(data.user) : null;
     if (!data.access_token || !user) return { error: "Invalid refresh response." };
     verifiedUserCache.set(data.access_token, { user, expiresAt: Date.now() + 30_000 });
+    void upsertProfileToSupabase(user);
     return {
       session: {
         user,
@@ -720,16 +731,48 @@ export async function listWsSessionOwnersFromSupabase(): Promise<
   }
 }
 
+export async function getConversationOwnerFromSupabase(
+  conversationId: string,
+): Promise<{ exists: boolean; ownerId: string | null } | null> {
+  const cfg = getSupabaseConfig();
+  if (!cfg || !conversationId) return null;
+  try {
+    const resp = await fetch(
+      `${cfg.url}/rest/v1/conversations?id=eq.${encodeURIComponent(conversationId)}&select=owner_id&limit=1`,
+      {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      },
+    );
+    if (!resp.ok) return null;
+    const rows = (await resp.json()) as Array<{ owner_id?: string | null }>;
+    if (!Array.isArray(rows) || rows.length === 0) return { exists: false, ownerId: null };
+    return { exists: true, ownerId: rows[0]?.owner_id ?? null };
+  } catch {
+    return null;
+  }
+}
+
 export async function listMessagesFromSupabase(
   conversationId: string,
   ownerId?: string | null,
-): Promise<Array<{ id: string; role: string; content: string; created_at: string }> | null> {
+): Promise<
+  Array<{
+    id: string;
+    role: string;
+    content: string;
+    metadata?: Record<string, unknown>;
+    created_at: string;
+  }> | null
+> {
   const cfg = getSupabaseConfig();
   if (!cfg) return null;
   try {
     const ownerFilter = ownerId ? `&owner_id=eq.${encodeURIComponent(ownerId)}` : "";
     const resp = await fetch(
-      `${cfg.url}/rest/v1/messages?conversation_id=eq.${encodeURIComponent(conversationId)}${ownerFilter}&select=id,role,content,created_at&order=created_at.asc&limit=200`,
+      `${cfg.url}/rest/v1/messages?conversation_id=eq.${encodeURIComponent(conversationId)}${ownerFilter}&select=id,role,content,metadata,created_at&order=created_at.asc&limit=200`,
       {
         headers: {
           apikey: cfg.key,
@@ -742,6 +785,7 @@ export async function listMessagesFromSupabase(
       id: string;
       role: string;
       content: string;
+      metadata?: Record<string, unknown>;
       created_at: string;
     }>;
   } catch {

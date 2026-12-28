@@ -58,6 +58,7 @@ import {
   deleteCloudProjectInSupabase,
   deleteConversationFromSupabase,
   fetchPersonalizationFromSupabase,
+  getConversationOwnerFromSupabase,
   getSupabaseGoogleOAuthUrl,
   insertMessageToSupabase,
   isSupabaseConfigured,
@@ -72,6 +73,7 @@ import {
   supabaseVerifyUser,
   upsertConversationToSupabase,
   upsertPersonalizationToSupabase,
+  upsertProfileToSupabase,
 } from "./supabase.js";
 import { wsOwnerRegistry } from "./wsOwnerRegistry.js";
 
@@ -1002,6 +1004,8 @@ export function createHttpServer(
     if (!user) {
       return c.json({ error: "Not authenticated." }, 401);
     }
+    // Always sync profile row on /me (covers Google OAuth sign-ins on first visit).
+    void upsertProfileToSupabase(user);
     return c.json({ user });
   });
 
@@ -1676,6 +1680,15 @@ export function createHttpServer(
 
     const rawConvId = typeof body.conversationId === "string" ? body.conversationId.trim() : "";
     const conversationId = isValidUuid(rawConvId) ? rawConvId : randomUUID();
+    if (isValidUuid(rawConvId)) {
+      const existingOwner = await getConversationOwnerFromSupabase(conversationId);
+      if (existingOwner?.exists && existingOwner.ownerId && existingOwner.ownerId !== user.id) {
+        return c.json(
+          { error: { message: "Access denied: this conversation belongs to another account." } },
+          403,
+        );
+      }
+    }
 
     const attachments = Array.isArray(body.attachments)
       ? (body.attachments as Array<{ url?: string; name?: string; mime?: string; kind?: string }>).filter(
@@ -1830,6 +1843,7 @@ export function createHttpServer(
       title,
       model: resolvedModel,
       reasoning_effort: validEffort,
+      updated_at: new Date().toISOString(),
     });
     if (lastUser?.["role"] === "user" && storedUserText) {
       await insertMessageToSupabase({

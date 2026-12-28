@@ -47,6 +47,7 @@ import {
   SUPABASE_AUTH_STORAGE_KEY,
   SupabaseAuthGate,
 } from "./auth/SupabaseAuthGate.js";
+import { SupabaseWebApp } from "./SupabaseWebApp.js";
 import {
   ConversationShareLandingLoader,
   ConversationShareLandingStatus,
@@ -1882,6 +1883,22 @@ async function bootstrapWebApp() {
 
   if (isWebRemoteControlRoute()) {
     await remoteEntry.start();
+    return;
+  }
+
+  // Option 2: Public Web app runs directly on Supabase + ImageKit + Cloudinary + Sarvam SSE
+  // (zero /ws, zero apricity-cli, zero db.sqlite). Legacy ?remote= and Desktop remain untouched.
+  if (!params.get("remote")) {
+    document.documentElement.classList.remove("dark", "theme-apricity-dark");
+    document.documentElement.classList.add("theme-apricity-light");
+    document.title = "Apricity";
+    root.render(
+      <AppErrorBoundary>
+        <SupabaseAuthGate>
+          <SupabaseWebApp />
+        </SupabaseAuthGate>
+      </AppErrorBoundary>,
+    );
     return;
   }
 
