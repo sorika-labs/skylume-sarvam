@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { ResolvedMediaTools } from "./mediaEngine.js";
-import type { TimedCue } from "./pipeline.js";
+import { distributeWordsProportionally, formatClock, type TimedCue } from "./pipeline.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -54,12 +54,15 @@ function getAudioDurationSec(tools: ResolvedMediaTools, filePath: string): Promi
  */
 export async function translateTextSarvam(
   text: string,
-  targetLanguageLabel: string
+  targetLanguageLabel: string,
+  sourceLanguageCode = "auto",
 ): Promise<string> {
   const apiKey = process.env.SARVAM_API_KEY?.trim();
   if (!apiKey || !text.trim()) return text;
 
   const targetCode = toSarvamLangCode(targetLanguageLabel);
+  const srcCode =
+    sourceLanguageCode && sourceLanguageCode !== targetCode ? sourceLanguageCode : "auto";
   const resp = await fetch("https://api.sarvam.ai/translate", {
     method: "POST",
     headers: {
@@ -68,17 +71,36 @@ export async function translateTextSarvam(
     },
     body: JSON.stringify({
       input: text.slice(0, 950),
-      source_language_code: "auto",
+      source_language_code: srcCode,
       target_language_code: targetCode,
       model: "mayura:v1",
-      mode: "formal",
+      mode: "modern-colloquial",
     }),
   });
 
   if (!resp.ok) {
-    const errText = await resp.text().catch(() => "");
-    console.warn(`[dubbing] Sarvam translate failed (${resp.status}): ${errText}`);
-    return text;
+    // Retry once with classic formal mode if a language does not support modern-colloquial.
+    const retry = await fetch("https://api.sarvam.ai/translate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "api-subscription-key": apiKey,
+      },
+      body: JSON.stringify({
+        input: text.slice(0, 950),
+        source_language_code: srcCode,
+        target_language_code: targetCode,
+        model: "mayura:v1",
+        mode: "formal",
+      }),
+    }).catch(() => null);
+    if (!retry?.ok) {
+      const errText = await resp.text().catch(() => "");
+      console.warn(`[dubbing] Sarvam translate failed (${resp.status}): ${errText}`);
+      return text;
+    }
+    const rData = (await retry.json()) as { translated_text?: string };
+    return (rData.translated_text ?? "").trim() || text;
   }
 
   const data = (await resp.json()) as { translated_text?: string };
@@ -427,12 +449,14 @@ export async function dubVideoWithSarvam(
   targetLanguageLabel: string,
   workDir: string,
   outputVideoPath: string,
-  sourceLanguageCode = "en-IN"
+  sourceLanguageCode = "en-IN",
+  maxWordsPerCue = 4,
 ): Promise<{
   ok: boolean;
   segmentsDubbed: number;
   method: "sarvam_dub_job" | "instant_voice_clone" | "bulbul_replace" | "none";
   note?: string;
+  syncedCues?: TimedCue[];
 }> {
   const apiKey = process.env.SARVAM_API_KEY?.trim();
   if (!apiKey || !tools.ffmpegPath || !fs.existsSync(inputVideoPath)) {
@@ -457,27 +481,17 @@ export async function dubVideoWithSarvam(
       note: "Sarvam Dubbing API (speaker voice preserved, original replaced).",
     };
   }
-  console.info("[dubbing] Official /jobs unavailable, trying Instant Voice Clone:", official.reason);
+  console.info("[dubbing] Official /jobs unavailable, using clean Bulbul TTS:", official.reason);
 
   if (cues.length === 0) {
     return { ok: false, segmentsDubbed: 0, method: "none", note: official.reason };
   }
 
-  // 2. Extract 15s speaker sample for voice cloning (saved voice_id OR one-shot inline ref_audio)
-  const sampleWav = await extractSpeakerSampleWav(tools, inputVideoPath, workDir);
-  const sampleWavBuffer = sampleWav && fs.existsSync(sampleWav) ? fs.readFileSync(sampleWav) : null;
-  const cloneCreate = sampleWav
-    ? await tryCreateInstantVoiceClone(sampleWav, apiKey, sourceLanguageCode)
-    : { voiceId: null, reason: "no sample audio" };
-  const clonedVoiceId = cloneCreate.voiceId;
-  let inlineCloneDisabled = false;
-  let lastCloneReason = cloneCreate.reason;
-
   const dubDir = path.join(workDir, "dub_segments");
   fs.rmSync(dubDir, { recursive: true, force: true });
   fs.mkdirSync(dubDir, { recursive: true });
 
-  // Merge tiny 3-5 word caption cues into natural sentence chunks so TTS never chops or overlaps.
+  // Merge tiny 3-5 word caption cues into natural complete sentences so Bulbul sounds fluent.
   const mergedCues: Array<{ text: string; startSec: number; endSec: number }> = [];
   for (const cue of cues) {
     const cleanText = cue.text.trim();
@@ -491,10 +505,10 @@ export async function dubVideoWithSarvam(
     if (
       prev &&
       !prevEndsSentence &&
-      gap < 0.65 &&
-      prevWords + curWords <= 14 &&
-      mergedDur <= 6.5 &&
-      prev.text.length + cleanText.length <= 220
+      gap < 0.7 &&
+      prevWords + curWords <= 18 &&
+      mergedDur <= 8.0 &&
+      prev.text.length + cleanText.length <= 280
     ) {
       prev.text = `${prev.text} ${cleanText}`.replace(/\s+/g, " ").trim();
       prev.endSec = Math.max(prev.endSec, cue.endSec);
@@ -505,41 +519,24 @@ export async function dubVideoWithSarvam(
 
   const videoDuration = (await getAudioDurationSec(tools, inputVideoPath)) || 30;
   const placed: Array<{ wavPath: string; startMs: number; atempo: number }> = [];
-  let usedClone = false;
-  // Strictly non-overlapping playback cursor prevents double-audio / overlapping voices.
+  const syncedCues: TimedCue[] = [];
+  let cueSeq = 1;
+  // Strictly non-overlapping playback cursor prevents double-audio & locks captions 1:1 to TTS.
   let cursorMs = 0;
+  const isHinglishTarget = targetLanguageLabel.trim().toLowerCase() === "hinglish";
 
   for (let i = 0; i < mergedCues.length; i++) {
     const cue = mergedCues[i];
     const rawWavPath = path.join(dubDir, `seg_${String(i).padStart(3, "0")}_raw.wav`);
     const wavPath = path.join(dubDir, `seg_${String(i).padStart(3, "0")}.wav`);
-    let ok = false;
-    if (clonedVoiceId) {
-      ok = await synthesizeWithClonedVoice(apiKey, clonedVoiceId, cue.text, targetLangCode, rawWavPath);
-      if (ok) usedClone = true;
+
+    // For Roman Hinglish captions, synthesize Hindi in Devanagari so Bulbul pronounces naturally.
+    let spokenText = cue.text;
+    if (isHinglishTarget && !/[\u0900-\u097F]/.test(cue.text)) {
+      spokenText = await translateTextSarvam(cue.text, "Hindi", "en-IN");
     }
-    if (!ok && sampleWavBuffer && !inlineCloneDisabled) {
-      const inline = await synthesizeWithInlineRefAudio(
-        apiKey,
-        sampleWavBuffer,
-        cue.text,
-        targetLangCode,
-        rawWavPath
-      );
-      if (inline.ok) {
-        ok = true;
-        usedClone = true;
-      } else {
-        lastCloneReason = inline.reason ?? lastCloneReason;
-        // Stop retrying inline clone on 401/403/404 so segment dubbing stays fast.
-        if (inline.reason && /\b(401|403|404)\b/.test(inline.reason)) {
-          inlineCloneDisabled = true;
-        }
-      }
-    }
-    if (!ok) {
-      ok = await synthesizeSegmentBulbul(apiKey, cue.text, targetLangCode, rawWavPath);
-    }
+
+    const ok = await synthesizeSegmentBulbul(apiKey, spokenText, targetLangCode, rawWavPath);
     if (!ok || !fs.existsSync(rawWavPath)) continue;
 
     // Trim leading/trailing silence generated by TTS so pacing stays tight and crisp.
@@ -571,23 +568,47 @@ export async function dubVideoWithSarvam(
     if (segDur <= 0.05) continue;
 
     const desiredStartMs = Math.max(0, Math.round(cue.startSec * 1000));
-    const startMs = Math.max(desiredStartMs, cursorMs > 0 ? cursorMs + 45 : 0);
+    const startMs = Math.max(desiredStartMs, cursorMs > 0 ? cursorMs + 50 : 0);
     const nextDesiredMs = mergedCues[i + 1]
       ? Math.round(mergedCues[i + 1].startSec * 1000)
       : Math.round(videoDuration * 1000);
-    const slotDur = Math.max(0.45, (nextDesiredMs - startMs) / 1000);
+    const slotDur = Math.max(0.5, (nextDesiredMs - startMs) / 1000);
     let atempo = 1.0;
     if (segDur > slotDur) {
-      atempo = Math.min(1.38, Math.max(1.0, segDur / slotDur));
+      atempo = Math.min(1.32, Math.max(1.0, segDur / slotDur));
     }
     const finalDurMs = Math.round((segDur / atempo) * 1000);
+    const actualStartSec = startMs / 1000;
+    const actualEndSec = (startMs + finalDurMs) / 1000;
     cursorMs = startMs + finalDurMs;
 
-    placed.push({
-      wavPath,
-      startMs,
-      atempo,
-    });
+    placed.push({ wavPath, startMs, atempo });
+
+    // Re-time caption words 1:1 to the EXACT dubbed audio start/end window!
+    const allWords = cue.text.split(/\s+/).filter(Boolean);
+    const chunkSize = Math.min(5, Math.max(3, maxWordsPerCue));
+    const totalWords = allWords.length;
+    if (totalWords > 0) {
+      const segSpan = Math.max(0.25, actualEndSec - actualStartSec);
+      for (let wIdx = 0; wIdx < totalWords; wIdx += chunkSize) {
+        const chunkWords = allWords.slice(wIdx, wIdx + chunkSize);
+        const cStart = actualStartSec + (wIdx / totalWords) * segSpan;
+        const cEnd = actualStartSec + (Math.min(totalWords, wIdx + chunkSize) / totalWords) * segSpan;
+        const chunkText = chunkWords.join(" ");
+        syncedCues.push({
+          id: `cue_${cueSeq++}`,
+          startSec: Number(cStart.toFixed(2)),
+          endSec: Number(cEnd.toFixed(2)),
+          startLabel: formatClock(cStart),
+          endLabel: formatClock(cEnd),
+          text: chunkText,
+          emphasis: "",
+          overlayType: "caption",
+          note: "Synced to dubbed voiceover",
+          words: distributeWordsProportionally(chunkText, cStart, cEnd),
+        });
+      }
+    }
   }
 
   if (placed.length === 0) {
@@ -648,9 +669,8 @@ export async function dubVideoWithSarvam(
   return {
     ok: success,
     segmentsDubbed: placed.length,
-    method: usedClone ? "instant_voice_clone" : "bulbul_replace",
-    note: usedClone
-      ? "Cloned creator voice (original audio replaced)."
-      : `Dubbed with Sarvam Bulbul voiceover (voice clone unavailable${lastCloneReason ? `: ${lastCloneReason}` : ""}).`,
+    method: "bulbul_replace",
+    note: `Dubbed ${placed.length} sentence(s) cleanly with Sarvam Bulbul (1:1 caption synced, original audio replaced).`,
+    syncedCues: syncedCues.length > 0 ? syncedCues : undefined,
   };
 }

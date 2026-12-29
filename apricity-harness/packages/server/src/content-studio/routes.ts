@@ -539,21 +539,63 @@ async function runPipelineJob(
         (project.dubbingEnabled ||
           (detectedLang !== null && !languageMatches(detectedLang, project.targetLanguage)));
       if (needsTranslation && !languageMatches(detectedLang, project.targetLanguage)) {
-        const translatedLines: string[] = [];
+        // Group tiny caption cues into complete sentences BEFORE translating so grammar & meaning stay intact.
+        const sentenceGroups: Array<{ text: string; startSec: number; endSec: number }> = [];
         for (const cue of cues) {
-          translatedLines.push(await translateTextSarvam(cue.text, project.targetLanguage));
+          const t = cue.text.trim();
+          if (!t) continue;
+          const prev = sentenceGroups[sentenceGroups.length - 1];
+          const gap = prev ? cue.startSec - prev.endSec : 0;
+          const prevWords = prev ? prev.text.split(/\s+/).filter(Boolean).length : 0;
+          const curWords = t.split(/\s+/).filter(Boolean).length;
+          const prevEnded = prev ? /[.?!।]$/.test(prev.text) : true;
+          if (
+            prev &&
+            !prevEnded &&
+            gap < 0.7 &&
+            prevWords + curWords <= 18 &&
+            prev.text.length + t.length <= 280
+          ) {
+            prev.text = `${prev.text} ${t}`.replace(/\s+/g, " ").trim();
+            prev.endSec = Math.max(prev.endSec, cue.endSec);
+          } else {
+            sentenceGroups.push({ text: t, startSec: cue.startSec, endSec: cue.endSec });
+          }
         }
-        cues = cues.map((cue, idx) => {
-          const translated = translatedLines[idx]?.trim() || cue.text;
-          return {
-            ...cue,
-            text: translated,
-            words: distributeWordsProportionally(translated, cue.startSec, cue.endSec),
-          };
-        });
+
+        const rebuiltCues: TimedCue[] = [];
+        let cSeq = 1;
+        for (const grp of sentenceGroups) {
+          const translated = (
+            await translateTextSarvam(grp.text, project.targetLanguage, detectedLang ?? "auto")
+          ).trim() || grp.text;
+          const words = translated.split(/\s+/).filter(Boolean);
+          const span = Math.max(0.4, grp.endSec - grp.startSec);
+          for (let wIdx = 0; wIdx < words.length; wIdx += maxWords) {
+            const slice = words.slice(wIdx, wIdx + maxWords);
+            const cStart = grp.startSec + (wIdx / Math.max(1, words.length)) * span;
+            const cEnd = grp.startSec + (Math.min(words.length, wIdx + maxWords) / Math.max(1, words.length)) * span;
+            const chunkText = slice.join(" ");
+            rebuiltCues.push({
+              id: `cue_${cSeq++}`,
+              startSec: Number(cStart.toFixed(2)),
+              endSec: Number(cEnd.toFixed(2)),
+              startLabel: formatClock(cStart),
+              endLabel: formatClock(cEnd),
+              text: chunkText,
+              emphasis: "",
+              overlayType: "caption",
+              note: `Translated from ${detectedLang ?? "source"} to ${project.targetLanguage}`,
+              words: distributeWordsProportionally(chunkText, cStart, cEnd),
+            });
+          }
+        }
+        if (rebuiltCues.length > 0) {
+          cues = rebuiltCues;
+        }
         addLog(
           project,
-          `Translated ${cues.length} cue(s) via Sarvam Mayura to ${project.targetLanguage}.`,
+          `Translated ${sentenceGroups.length} full sentence(s) (${cues.length} cues) via Sarvam Mayura to ${project.targetLanguage}.`,
         );
       }
     }
@@ -636,9 +678,15 @@ async function runPipelineJob(
           workDir,
           dubbedPath,
           detectedLang ?? "en-IN",
+          Math.min(5, Math.max(3, project.template.maxWordsPerLine || 4)),
         );
         if (dubRes.ok) {
           videoInputForRender = dubbedPath;
+          if (Array.isArray(dubRes.syncedCues) && dubRes.syncedCues.length > 0) {
+            project.cues = dubRes.syncedCues;
+            writeSrtFile(project.cues, srtPath);
+            project.srtUrl = `/api/content-studio/media/${project.id}/captions.srt`;
+          }
           updateStage(project, "dub", {
             status: "completed",
             detail: dubRes.note ?? `Dubbed ${dubRes.segmentsDubbed} segment(s).`,
