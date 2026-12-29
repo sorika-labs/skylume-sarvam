@@ -48,33 +48,13 @@ import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import { getFileManagerLabel } from "@/workspace-file-tree/helpers.js";
 import { getWorkspaceFileRelativePath } from "@/workspace-file-tree/model.js";
 import { resolveWorkspaceEditorSelection } from "@/lib/workspaceEditorSelection.js";
+import {
+  isWebPreviewSafePath,
+  isWebSandboxHtmlPath,
+  normalizeWebLocalPath,
+  openServerFileInSandboxedTab,
+} from "@/lib/webSandboxedPreview.js";
 import { logger } from "@/logger.js";
-
-const WEB_SANDBOX_HTML_EXT_RE = /\.(html|htm|svg)$/i;
-const WEB_PREVIEW_SAFE_EXT_RE = /\.(html|htm|svg|css|js|mjs|md|txt|csv)$/i;
-const WEB_PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
-
-function escapeHtmlAttr(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
-function buildSandboxedPreviewBlobUrl(content: string, filePath: string): string {
-  const title = filePath.split(/[\\/]/).pop() || "Preview";
-  if (WEB_SANDBOX_HTML_EXT_RE.test(filePath)) {
-    // Opaque null origin via sandbox="allow-scripts" (no allow-same-origin) keeps
-    // interactive HTML/JS isolated from app cookies, localStorage, and auth tokens.
-    const wrapper = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtmlAttr(title)}</title>
-<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b0f19}iframe{display:block;width:100%;height:100%;border:0}</style>
-</head><body><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="${escapeHtmlAttr(title)}" srcdoc="${escapeHtmlAttr(content)}"></iframe></body></html>`;
-    return URL.createObjectURL(new Blob([wrapper], { type: "text/html;charset=utf-8" }));
-  }
-  return URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
-}
 
 // 导出类型供共用时间线以 import type 引用（构建期擦除，不把 open-with 子树带进公开页 bundle）。
 export type OpenSplitButtonTarget =
@@ -198,11 +178,26 @@ export function OpenSplitButton({
             }).availableEditors,
     [editors, isRemoteSource, openInEditorRemoteTarget, fileApplications.apps],
   );
+  const webLocalCandidate = !platform.canOpenLocalFiles
+    ? target.type === "website"
+      ? (target.localPath ?? target.sourcePath ?? (/^file:/i.test(target.url) ? target.url : ""))
+      : isWebSandboxHtmlPath(target.path)
+        ? target.path
+        : ""
+    : "";
+  const webPreviewPath = webLocalCandidate
+    ? normalizeWebLocalPath(webLocalCandidate, workspacePath)
+    : "";
+  const canOpenWebPreview = Boolean(
+    webPreviewPath && isWebPreviewSafePath(webPreviewPath) && services?.fileService,
+  );
   const canPreview = openDefaultOnPrimary
-    ? Boolean(canOpenNative || sortedEditors.length)
-    : target.type === "website"
-      ? Boolean(onOpenBrowserUrl)
-      : Boolean(onOpenFileLink || onOpenCodeViewer);
+    ? Boolean(canOpenNative || sortedEditors.length || canOpenWebPreview)
+    : canOpenWebPreview
+      ? true
+      : target.type === "website"
+        ? Boolean(onOpenBrowserUrl)
+        : Boolean(onOpenFileLink || onOpenCodeViewer);
   useEffect(() => {
     primaryEditorLoadStarted.current = false;
     setEditors([]);
@@ -278,16 +273,16 @@ export function OpenSplitButton({
   ]);
 
   const handlePreview = () => {
+    if (canOpenWebPreview && (target.type === "website" || isWebSandboxHtmlPath(target.path))) {
+      handleOpenExternal();
+      return;
+    }
     if (openDefaultOnPrimary) {
       if (canOpenNative) handleOpenDefault();
       else if (sortedEditors[0]) handleOpenInEditor(sortedEditors[0]);
       return;
     }
     if (target.type === "website") {
-      if (!platform.canOpenLocalFiles && target.localPath && /^file:/i.test(target.url)) {
-        handleOpenExternal();
-        return;
-      }
       onOpenBrowserUrl?.(target.url);
       return;
     }
@@ -354,48 +349,19 @@ export function OpenSplitButton({
   };
 
   const handleOpenExternal = () => {
-    if (target.type === "website" && target.localPath && !platform.canOpenLocalFiles) {
-      const localPath = target.localPath.replace(/^file:\/\//i, "");
-      const fileService = services?.fileService;
-      const reportFailure = (error: unknown) => {
-        logger.warn("[OpenSplitButton] Failed to preview server file in web browser", {
-          path: localPath,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        toast(intl.formatMessage({ id: "chat.previewCards.openExternalFailed" }));
-      };
-      if (!fileService || !WEB_PREVIEW_SAFE_EXT_RE.test(localPath)) {
-        reportFailure("unsupported-web-preview");
-        return;
-      }
-      const popup = window.open("about:blank", "_blank");
-      if (popup) {
-        popup.opener = null;
-      }
-      void fileService
-        .readTextFile({
-          path: localPath,
-          offset: 0,
-          length: WEB_PREVIEW_MAX_BYTES,
-        })
-        .then((result) => {
-          if (result.isBinary) {
-            popup?.close();
-            reportFailure("binary-file");
-            return;
-          }
-          const blobUrl = buildSandboxedPreviewBlobUrl(result.content, localPath);
-          if (popup && !popup.closed) {
-            popup.location.replace(blobUrl);
-          } else {
-            window.open(blobUrl, "_blank", "noopener,noreferrer");
-          }
-          window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
-        })
-        .catch((error: unknown) => {
-          popup?.close();
-          reportFailure(error);
-        });
+    if (!platform.canOpenLocalFiles && webPreviewPath) {
+      openServerFileInSandboxedTab({
+        fileService: services?.fileService,
+        rawPath: webPreviewPath,
+        workspacePath,
+        onError: (error) => {
+          logger.warn("[OpenSplitButton] Failed to preview server file in web browser", {
+            path: webPreviewPath,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          toast(intl.formatMessage({ id: "chat.previewCards.openExternalFailed" }));
+        },
+      });
       return;
     }
 

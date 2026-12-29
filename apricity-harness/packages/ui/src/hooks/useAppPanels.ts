@@ -119,6 +119,7 @@ import { useOptionalPlatform } from "@/hooks/usePlatform.js";
 import { areWorkspaceFilePathsEqual } from "@/workspace-file-tree/model.js";
 import { logger } from "@/logger.js";
 import { getPathLeaf, joinFilePath, toFileUrl } from "@/lib/path.js";
+import { openServerFileInSandboxedTab } from "@/lib/webSandboxedPreview.js";
 import { shouldOpenWorkflowArtifactInBrowser } from "@/lib/workflowArtifactOpen.js";
 import { useWhiteboardStore } from "@/store/whiteboardStore.js";
 import { useModelTrajectoryOpenBridge } from "@/hooks/useModelTrajectoryOpenBridge.js";
@@ -888,6 +889,20 @@ export function useAppPanels(options: {
         (sourceRemoteSessionId ?? "") === (workspaceRemoteSessionId ?? "") &&
         sourceSessionId === sidePaneOwnerIdRef.current;
       if (!supportsEmbeddedBrowser) {
+        if (/^file:/i.test(payload.url)) {
+          openServerFileInSandboxedTab({
+            fileService: services.fileService,
+            rawPath: payload.url,
+            workspacePath: sourceWorkspaceKey,
+            onError: (error) => {
+              logger.warn("[App] Failed to open server file in sandboxed tab", {
+                url: payload.url,
+                error: error instanceof Error ? error.message : String(error),
+              });
+            },
+          });
+          return;
+        }
         // Web 端没有内置浏览器面板，这里退回浏览器新标签，至少保证外链是可访问的。
         window.open(payload.url, "_blank", "noopener,noreferrer");
         return;
@@ -936,6 +951,7 @@ export function useAppPanels(options: {
     [
       commitOpenedSidePaneState,
       revealSidePaneForCurrentOwner,
+      services.fileService,
       supportsEmbeddedBrowser,
       workspaceAbsPath,
       workspaceRemoteSessionId,
