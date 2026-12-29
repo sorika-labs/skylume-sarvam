@@ -14,6 +14,8 @@ export {
 } from "./AssistantCodeCommentFeatureProvider.js";
 export { Root } from "./Root.js";
 export { ApricityBrandMark } from "./ApricityBrandMark.js";
+export { RichMarkdownMessage } from "./RichMarkdownMessage.js";
+export type { MarkdownCodeArtifact } from "./RichMarkdownMessage.js";
 export { ContentStudioView } from "./content-studio/ContentStudioView.js";
 export { ContentStudioWorkspace } from "./content-studio/ContentStudioWorkspace.js";
 export { useWorkspaceModeStore } from "./content-studio/workspaceModeStore.js";

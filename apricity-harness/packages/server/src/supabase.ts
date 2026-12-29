@@ -755,6 +755,45 @@ export async function getConversationOwnerFromSupabase(
   }
 }
 
+export async function patchMessageMetadataInSupabase(
+  messageId: string,
+  ownerId: string,
+  patch: Record<string, unknown>,
+): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  if (!cfg || !messageId || !ownerId) return false;
+  try {
+    const getResp = await fetch(
+      `${cfg.url}/rest/v1/messages?id=eq.${encodeURIComponent(messageId)}&owner_id=eq.${encodeURIComponent(ownerId)}&select=metadata&limit=1`,
+      {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      },
+    );
+    if (!getResp.ok) return false;
+    const rows = (await getResp.json()) as Array<{ metadata?: Record<string, unknown> }>;
+    if (!Array.isArray(rows) || rows.length === 0) return false;
+    const nextMeta = { ...(rows[0]?.metadata ?? {}), ...patch };
+    const patchResp = await fetch(
+      `${cfg.url}/rest/v1/messages?id=eq.${encodeURIComponent(messageId)}&owner_id=eq.${encodeURIComponent(ownerId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ metadata: nextMeta }),
+      },
+    );
+    return patchResp.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function listMessagesFromSupabase(
   conversationId: string,
   ownerId?: string | null,

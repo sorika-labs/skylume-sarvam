@@ -1,25 +1,39 @@
 import { ApricityBrandMark, ContentStudioWorkspace } from "@apricity/ui";
 import {
   ArrowUp,
+  BarChart3,
   ChevronDown,
   FileText,
+  Info,
+  Keyboard,
   LayoutGrid,
   LoaderCircle,
   LogOut,
   Menu,
   Mic,
+  Palette,
   PanelLeft,
+  PanelRight,
   Plus,
   Search,
   Settings,
+  SlidersHorizontal,
   Square,
   Trash2,
   UserRound,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readStoredAuthSession, type StoredAuthSession } from "./auth/SupabaseAuthGate.js";
-import { MarkdownMessage } from "./components/MarkdownMessage.js";
+import {
+  MessageActionsBar,
+  ReasoningAccordion,
+  RightArtifactsPanel,
+  UsageCircleButton,
+  extractCodeArtifacts,
+  formatShortTokens,
+} from "./components/ChatExtras.js";
+import { MarkdownMessage, type MarkdownCodeArtifact } from "./components/MarkdownMessage.js";
 
 interface ChatSummary {
   id: string;
@@ -41,9 +55,15 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  reasoning?: string;
+  durationMs?: number;
+  startedAt?: number;
+  feedback?: "up" | "down" | null;
   attachments?: ChatAttachment[];
   created_at?: string;
 }
+
+type SettingsTabId = "account" | "general" | "appearance" | "usage" | "shortcuts" | "about";
 
 type ReasoningEffort = "none" | "low" | "medium" | "high";
 
@@ -75,13 +95,6 @@ interface DailyUsageSnapshot {
   remainingTokens: number;
   requestCount: number;
   byModel: Record<string, number>;
-}
-
-function formatTokenCount(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return "0";
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return String(Math.round(n));
 }
 
 const TONE_OPTIONS = [
@@ -168,7 +181,28 @@ export function SupabaseWebApp() {
   const audioChunksRef = useRef<Blob[]>([]);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"general" | "usage">("general");
+  const [settingsTab, setSettingsTab] = useState<SettingsTabId>("general");
+  const [chatDensity, setChatDensity] = useState<"comfortable" | "compact">(() => {
+    try {
+      return window.localStorage.getItem("apricity-web-density") === "compact"
+        ? "compact"
+        : "comfortable";
+    } catch {
+      return "comfortable";
+    }
+  });
+  const [textScale, setTextScale] = useState<"standard" | "large">(() => {
+    try {
+      return window.localStorage.getItem("apricity-web-textscale") === "large"
+        ? "large"
+        : "standard";
+    } catch {
+      return "standard";
+    }
+  });
+  const [rightPanelOpen, setRightPanelOpen] = useState(false);
+  const [rightPanelTab, setRightPanelTab] = useState<"preview" | "code" | "files">("preview");
+  const [selectedArtifact, setSelectedArtifact] = useState<MarkdownCodeArtifact | null>(null);
   const [usage, setUsage] = useState<DailyUsageSnapshot | null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
@@ -251,6 +285,7 @@ export function SupabaseWebApp() {
   useEffect(() => {
     void loadChats();
     void loadPersonalization();
+    void loadUsage();
     const onAuthChange = () => {
       const next = readStoredAuthSession();
       setSession(next);
@@ -258,23 +293,27 @@ export function SupabaseWebApp() {
         setChats([]);
         setActiveChatId(null);
         setMessages([]);
+        setUsage(null);
       } else {
         void loadChats();
         void loadPersonalization();
+        void loadUsage();
       }
     };
     window.addEventListener("apricity-auth-change", onAuthChange);
     return () => window.removeEventListener("apricity-auth-change", onAuthChange);
-  }, [loadChats, loadPersonalization]);
+  }, [loadChats, loadPersonalization, loadUsage]);
 
   useEffect(() => {
     try {
       window.localStorage.setItem("apricity-web-model", model);
       window.localStorage.setItem("apricity-web-effort", effort);
+      window.localStorage.setItem("apricity-web-density", chatDensity);
+      window.localStorage.setItem("apricity-web-textscale", textScale);
     } catch {
       // ignore
     }
-  }, [model, effort]);
+  }, [model, effort, chatDensity, textScale]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -286,6 +325,7 @@ export function SupabaseWebApp() {
         setModelMenuOpen(false);
         setSettingsOpen(false);
         setMobileMenuOpen(false);
+        setRightPanelOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -343,7 +383,12 @@ export function SupabaseWebApp() {
           id: string;
           role: string;
           content: string;
-          metadata?: { attachments?: ChatAttachment[] };
+          metadata?: {
+            attachments?: ChatAttachment[];
+            reasoning?: string;
+            duration_ms?: number;
+            feedback?: "up" | "down" | null;
+          };
           created_at?: string;
         }>;
       };
@@ -353,18 +398,55 @@ export function SupabaseWebApp() {
           id: m.id,
           role: m.role as "user" | "assistant",
           content: m.content,
+          ...(typeof m.metadata?.reasoning === "string" && m.metadata.reasoning
+            ? { reasoning: m.metadata.reasoning }
+            : {}),
+          ...(typeof m.metadata?.duration_ms === "number" && m.metadata.duration_ms > 0
+            ? { durationMs: m.metadata.duration_ms }
+            : {}),
+          ...(m.metadata?.feedback === "up" || m.metadata?.feedback === "down"
+            ? { feedback: m.metadata.feedback }
+            : {}),
           ...(Array.isArray(m.metadata?.attachments) && m.metadata.attachments.length > 0
             ? { attachments: m.metadata.attachments }
             : {}),
           created_at: m.created_at,
         }));
       setMessages(loaded);
+      setSelectedArtifact(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load conversation.");
     } finally {
       setMessagesLoading(false);
     }
   };
+
+  const handleFeedback = useCallback(
+    async (messageId: string, next: "up" | "down" | null) => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...m, feedback: next } : m)),
+      );
+      if (
+        !activeChatId ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(messageId)
+      ) {
+        return;
+      }
+      try {
+        await fetch(
+          `/api/chats/${encodeURIComponent(activeChatId)}/messages/${encodeURIComponent(messageId)}/feedback`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ feedback: next }),
+          },
+        );
+      } catch {
+        // non-fatal optimistic feedback update
+      }
+    },
+    [activeChatId],
+  );
 
   const handleDeleteChat = async (id: string) => {
     try {
@@ -486,10 +568,13 @@ export function SupabaseWebApp() {
       ...(outgoingAttachments.length > 0 ? { attachments: outgoingAttachments } : {}),
     };
     const assistantPlaceholderId = `a_${Date.now()}`;
+    const streamStartedAt = Date.now();
     const assistantMsg: ChatMessage = {
       id: assistantPlaceholderId,
       role: "assistant",
       content: "",
+      reasoning: "",
+      startedAt: streamStartedAt,
     };
 
     const historyForApi = [...messages, userMsg].map((m) => ({
@@ -543,6 +628,7 @@ export function SupabaseWebApp() {
       const decoder = new TextDecoder();
       let buffer = "";
       let accumulated = "";
+      let reasoningAccum = "";
 
       while (true) {
         const { value, done } = await reader.read();
@@ -556,17 +642,27 @@ export function SupabaseWebApp() {
           if (!payload || payload === "[DONE]") continue;
           try {
             const parsed = JSON.parse(payload) as {
-              choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+              choices?: Array<{
+                delta?: { content?: string; reasoning_content?: string; reasoning?: string };
+                message?: { content?: string; reasoning_content?: string; reasoning?: string };
+              }>;
             };
-            const delta =
-              parsed.choices?.[0]?.delta?.content ??
-              parsed.choices?.[0]?.message?.content ??
+            const choice = parsed.choices?.[0];
+            const delta = choice?.delta?.content ?? choice?.message?.content ?? "";
+            const rDelta =
+              choice?.delta?.reasoning_content ??
+              choice?.delta?.reasoning ??
+              choice?.message?.reasoning_content ??
+              choice?.message?.reasoning ??
               "";
-            if (delta) {
-              accumulated += delta;
+            if (delta || rDelta) {
+              if (delta) accumulated += delta;
+              if (rDelta) reasoningAccum += rDelta;
               setMessages((prev) =>
                 prev.map((m) =>
-                  m.id === assistantPlaceholderId ? { ...m, content: accumulated } : m,
+                  m.id === assistantPlaceholderId
+                    ? { ...m, content: accumulated, reasoning: reasoningAccum }
+                    : m,
                 ),
               );
             }
@@ -576,7 +672,14 @@ export function SupabaseWebApp() {
         }
       }
 
+      const finalDuration = Math.max(100, Date.now() - streamStartedAt);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantPlaceholderId ? { ...m, durationMs: finalDuration } : m,
+        ),
+      );
       void loadChats();
+      void loadUsage();
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") {
         return;
@@ -621,6 +724,19 @@ export function SupabaseWebApp() {
     : chats;
   const selectedModel = MODEL_OPTIONS.find((m) => m.id === model) ?? MODEL_OPTIONS[0]!;
   const isHome = !activeChatId && messages.length === 0;
+  const chatArtifacts = useMemo(() => extractCodeArtifacts(messages), [messages]);
+  const chatFiles = useMemo(() => {
+    const out: ChatAttachment[] = [];
+    for (const msg of messages) {
+      if (Array.isArray(msg.attachments)) out.push(...msg.attachments);
+    }
+    return out;
+  }, [messages]);
+  const handlePreviewCode = useCallback((artifact: MarkdownCodeArtifact) => {
+    setSelectedArtifact(artifact);
+    setRightPanelTab("preview");
+    setRightPanelOpen(true);
+  }, []);
 
   const renderComposer = (placeholder: string) => (
     <div className="w-full max-w-[740px] rounded-[22px] border border-[#e5e7eb] bg-white px-4 pb-3 pt-3.5 shadow-[0_8px_30px_rgba(15,23,42,0.06)] transition focus-within:border-[#cbd5e1]">
@@ -694,6 +810,16 @@ export function SupabaseWebApp() {
         </div>
 
         <div className="flex items-center gap-1.5">
+          {session ? (
+            <UsageCircleButton
+              tokensUsed={usage?.tokensUsed ?? 0}
+              limitTokens={usage?.limitTokens ?? 2_000_000}
+              onClick={() => {
+                setSettingsTab("usage");
+                setSettingsOpen(true);
+              }}
+            />
+          ) : null}
           <div className="relative" ref={modelMenuRef}>
             <button
               type="button"
@@ -1028,6 +1154,27 @@ export function SupabaseWebApp() {
               </h1>
             ) : null}
           </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!isHome ? (
+              <button
+                type="button"
+                aria-label={rightPanelOpen ? "Hide output panel" : "Show output panel"}
+                title="Outputs & files"
+                onClick={() => setRightPanelOpen((v) => !v)}
+                className={`relative flex size-9 cursor-pointer items-center justify-center rounded-lg transition ${
+                  rightPanelOpen
+                    ? "bg-[#f1f5f9] text-[#0f172a]"
+                    : "text-[#475569] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                }`}
+              >
+                <PanelRight className="size-4" aria-hidden="true" />
+                {chatArtifacts.length + chatFiles.length > 0 && !rightPanelOpen ? (
+                  <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[#0f172a]" />
+                ) : null}
+              </button>
+            ) : null}
+          </div>
         </header>
 
         {isHome ? (
@@ -1048,14 +1195,20 @@ export function SupabaseWebApp() {
         ) : (
           <>
             <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-2">
-              <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
+              <div
+                className={`mx-auto flex w-full max-w-[780px] flex-col ${
+                  chatDensity === "compact" ? "gap-4" : "gap-7"
+                } ${textScale === "large" ? "text-[16px]" : "text-[15px]"}`}
+              >
                 {messagesLoading ? (
                   <div className="py-12 text-center text-[14px] text-[#64748b]">
                     Loading conversation...
                   </div>
                 ) : (
-                  messages.map((msg) =>
-                    msg.role === "user" ? (
+                  messages.map((msg, msgIdx) => {
+                    const isStreamingThis =
+                      streaming && msg.role === "assistant" && msgIdx === messages.length - 1;
+                    return msg.role === "user" ? (
                       <div key={msg.id} className="flex flex-col items-end gap-2">
                         {msg.attachments && msg.attachments.length > 0 ? (
                           <div className="flex flex-wrap justify-end gap-2">
@@ -1082,23 +1235,41 @@ export function SupabaseWebApp() {
                             )}
                           </div>
                         ) : null}
-                        <div className="max-w-[82%] whitespace-pre-wrap rounded-[18px] bg-[#f3f4f6] px-4 py-2.5 text-[15px] leading-relaxed text-[#0f172a]">
+                        <div className="max-w-[82%] whitespace-pre-wrap rounded-[18px] bg-[#f3f4f6] px-4 py-2.5 leading-relaxed text-[#0f172a]">
                           {msg.content}
                         </div>
                       </div>
                     ) : (
                       <div key={msg.id} className="min-w-0">
+                        <ReasoningAccordion
+                          reasoning={msg.reasoning}
+                          durationMs={msg.durationMs}
+                          isStreaming={isStreamingThis && !msg.content}
+                          startedAt={msg.startedAt}
+                        />
                         {msg.content ? (
-                          <MarkdownMessage content={msg.content} />
-                        ) : streaming ? (
+                          <>
+                            <MarkdownMessage
+                              content={msg.content}
+                              onPreviewCode={handlePreviewCode}
+                            />
+                            {!isStreamingThis ? (
+                              <MessageActionsBar
+                                content={msg.content}
+                                feedback={msg.feedback ?? null}
+                                onFeedback={(next) => void handleFeedback(msg.id, next)}
+                              />
+                            ) : null}
+                          </>
+                        ) : !isStreamingThis ? null : !msg.startedAt ? (
                           <div className="inline-flex items-center gap-2 text-[14px] text-[#64748b]">
                             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                             <span>Thinking...</span>
                           </div>
                         ) : null}
                       </div>
-                    ),
-                  )
+                    );
+                  })
                 )}
                 {error ? (
                   <div
@@ -1121,237 +1292,362 @@ export function SupabaseWebApp() {
         )}
       </main>
 
-      {/* Personalization & Account Settings Modal */}
+      <RightArtifactsPanel
+        open={rightPanelOpen && !isHome}
+        tab={rightPanelTab}
+        onTabChange={setRightPanelTab}
+        onClose={() => setRightPanelOpen(false)}
+        selectedArtifact={selectedArtifact}
+        onSelectArtifact={setSelectedArtifact}
+        artifacts={chatArtifacts}
+        files={chatFiles}
+      />
+
+      {/* Full Multi-Tab Apricity Settings Modal */}
       {settingsOpen ? (
         <div
           role="dialog"
           aria-modal="true"
+          aria-label="Settings"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSettingsOpen(false);
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4 backdrop-blur-[2px]"
         >
-          <div className="w-full max-w-[480px] rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[18px] font-semibold text-[#0f172a]">Settings</h2>
-              <button
-                type="button"
-                aria-label="Close settings"
-                onClick={() => setSettingsOpen(false)}
-                className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-[#64748b] hover:bg-[#f1f5f9]"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="mb-4 flex gap-1 rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-1">
-              <button
-                type="button"
-                onClick={() => setSettingsTab("general")}
-                className={`h-8 flex-1 cursor-pointer rounded-lg text-[13px] font-medium transition ${
-                  settingsTab === "general"
-                    ? "bg-white text-[#0f172a] shadow-sm"
-                    : "text-[#64748b] hover:text-[#0f172a]"
-                }`}
-              >
-                General
-              </button>
-              <button
-                type="button"
-                onClick={() => setSettingsTab("usage")}
-                className={`h-8 flex-1 cursor-pointer rounded-lg text-[13px] font-medium transition ${
-                  settingsTab === "usage"
-                    ? "bg-white text-[#0f172a] shadow-sm"
-                    : "text-[#64748b] hover:text-[#0f172a]"
-                }`}
-              >
-                Usage
-              </button>
-            </div>
-
-            {settingsTab === "general" ? (
-              <div className="space-y-3.5">
-                {session ? (
-                  <div className="flex items-center justify-between rounded-xl border border-[#e5e7eb] bg-[#f8fafc] px-3.5 py-2.5">
-                    <div className="min-w-0">
-                      <div className="truncate text-[14px] font-medium text-[#0f172a]">
-                        {session.user.displayName}
-                      </div>
-                      <div className="truncate text-[12.5px] text-[#64748b]">{session.user.email}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSettingsOpen(false);
-                        triggerSignOut();
-                      }}
-                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white px-3 text-[13px] font-medium text-[#334155] hover:bg-[#f1f5f9]"
-                    >
-                      <LogOut className="size-3.5" aria-hidden="true" />
-                      <span>Sign out</span>
-                    </button>
-                  </div>
-                ) : null}
-
-                <div>
-                  <label htmlFor="pref-nick" className="mb-1 block text-[13px] font-medium text-[#334155]">
-                    Nickname
-                  </label>
-                  <input
-                    id="pref-nick"
-                    value={nickname}
-                    onChange={(e) => setNickname(e.target.value)}
-                    placeholder="What should Apricity call you?"
-                    className="h-10 w-full rounded-xl border border-[#e5e7eb] px-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="pref-tone" className="mb-1 block text-[13px] font-medium text-[#334155]">
-                    Default tone
-                  </label>
-                  <select
-                    id="pref-tone"
-                    value={tone}
-                    onChange={(e) => setTone(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#e5e7eb] bg-white px-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
-                  >
-                    {TONE_OPTIONS.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="pref-inst" className="mb-1 block text-[13px] font-medium text-[#334155]">
-                    Custom instructions
-                  </label>
-                  <textarea
-                    id="pref-inst"
-                    rows={3}
-                    value={instructions}
-                    onChange={(e) => setInstructions(e.target.value)}
-                    placeholder="Example: Answer in crisp Hinglish and show code first."
-                    className="w-full rounded-xl border border-[#e5e7eb] p-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
-                  />
-                </div>
-
-                {prefsNotice ? (
-                  <div className="text-[13px] text-[#334155]">{prefsNotice}</div>
-                ) : null}
-
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setSettingsOpen(false)}
-                    className="h-10 cursor-pointer rounded-xl border border-[#e5e7eb] px-4 text-[13.5px] font-medium text-[#334155] hover:bg-[#f8fafc]"
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingPrefs}
-                    onClick={() => void handleSavePersonalization()}
-                    className="h-10 cursor-pointer rounded-xl bg-[#0f172a] px-4 text-[13.5px] font-medium text-white hover:opacity-90 disabled:opacity-50"
-                  >
-                    {savingPrefs ? "Saving..." : "Save"}
-                  </button>
-                </div>
+          <div className="flex max-h-[86dvh] w-full max-w-[740px] flex-col overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-2xl sm:flex-row">
+            {/* Left settings navigation */}
+            <nav className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b border-[#e5e7eb] bg-[#f8fafc] p-2.5 sm:w-48 sm:flex-col sm:border-b-0 sm:border-r">
+              <div className="hidden px-2.5 pb-2 pt-1 text-[13px] font-semibold text-[#0f172a] sm:block">
+                Settings
               </div>
-            ) : (
-              <div className="space-y-4">
-                {usageLoading ? (
-                  <div className="py-8 text-center text-[13.5px] text-[#64748b]">
-                    Loading today&apos;s usage...
-                  </div>
-                ) : usageError ? (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700">
-                    {usageError}
-                  </div>
-                ) : usage ? (
-                  <>
-                    <div className="rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-4">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-[13px] font-medium text-[#334155]">
-                          Daily allowance
-                        </span>
-                        <span className="text-[13px] font-semibold tabular-nums text-[#0f172a]">
-                          {formatTokenCount(usage.tokensUsed)} / {formatTokenCount(usage.limitTokens)}
-                        </span>
-                      </div>
-                      <div
-                        className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#e2e8f0]"
-                        role="progressbar"
-                        aria-valuemin={0}
-                        aria-valuemax={usage.limitTokens}
-                        aria-valuenow={Math.min(usage.tokensUsed, usage.limitTokens)}
-                      >
-                        <div
-                          className="h-full rounded-full bg-[#0f172a] transition-all"
-                          style={{
-                            width: `${Math.min(
-                              100,
-                              usage.limitTokens > 0
-                                ? Math.round((usage.tokensUsed / usage.limitTokens) * 100)
-                                : 0,
-                            )}%`,
+              {(
+                [
+                  { id: "account", label: "Account", Icon: UserRound },
+                  { id: "general", label: "Personalization", Icon: SlidersHorizontal },
+                  { id: "appearance", label: "Appearance", Icon: Palette },
+                  { id: "usage", label: "Usage", Icon: BarChart3 },
+                  { id: "shortcuts", label: "Shortcuts", Icon: Keyboard },
+                  { id: "about", label: "About", Icon: Info },
+                ] as const
+              ).map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSettingsTab(id)}
+                  className={`flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left text-[13px] font-medium transition ${
+                    settingsTab === id
+                      ? "bg-white text-[#0f172a] shadow-sm"
+                      : "text-[#64748b] hover:bg-[#eef2f6] hover:text-[#0f172a]"
+                  }`}
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </nav>
+
+            {/* Right settings content */}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex items-center justify-between border-b border-[#f1f5f9] px-5 py-3.5">
+                <h2 className="text-[16px] font-semibold capitalize text-[#0f172a]">
+                  {settingsTab === "general" ? "Personalization" : settingsTab}
+                </h2>
+                <button
+                  type="button"
+                  aria-label="Close settings"
+                  onClick={() => setSettingsOpen(false)}
+                  className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-[#64748b] hover:bg-[#f1f5f9]"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-5">
+                {settingsTab === "account" ? (
+                  <div className="space-y-4">
+                    {session ? (
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#e2e8f0] bg-white text-[#334155]">
+                            <UserRound className="size-5" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-[14.5px] font-semibold text-[#0f172a]">
+                              {session.user.displayName}
+                            </div>
+                            <div className="truncate text-[13px] text-[#64748b]">
+                              {session.user.email}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSettingsOpen(false);
+                            triggerSignOut();
                           }}
-                        />
+                          className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white px-3 text-[13px] font-medium text-[#334155] hover:bg-[#f1f5f9]"
+                        >
+                          <LogOut className="size-3.5" aria-hidden="true" />
+                          <span>Sign out</span>
+                        </button>
                       </div>
-                      <div className="mt-2 flex items-center justify-between text-[12px] text-[#64748b]">
-                        <span className="tabular-nums">
-                          {formatTokenCount(usage.remainingTokens)} remaining today
-                        </span>
-                        <span className="tabular-nums">{usage.requestCount} requests</span>
+                    ) : (
+                      <div className="rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-4">
+                        <p className="text-[13.5px] text-[#475569]">
+                          Sign in to sync your chats, files, Content Studio clips, and preferences
+                          privately to your account.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSettingsOpen(false);
+                            openAuthModal();
+                          }}
+                          className="mt-3 h-9 cursor-pointer rounded-lg bg-[#0f172a] px-4 text-[13px] font-medium text-white hover:opacity-90"
+                        >
+                          Sign in
+                        </button>
                       </div>
+                    )}
+                    <div className="rounded-xl border border-[#e5e7eb] p-4 text-[13px] text-[#64748b]">
+                      All conversations, messages, and uploaded files are isolated strictly to your
+                      account ID.
+                    </div>
+                  </div>
+                ) : settingsTab === "general" ? (
+                  <div className="space-y-4">
+                    <div>
+                      <label htmlFor="pref-nick" className="mb-1 block text-[13px] font-medium text-[#334155]">
+                        Nickname
+                      </label>
+                      <input
+                        id="pref-nick"
+                        value={nickname}
+                        onChange={(e) => setNickname(e.target.value)}
+                        placeholder="Optional name Apricity can use occasionally"
+                        className="h-10 w-full rounded-xl border border-[#e5e7eb] px-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
+                      />
                     </div>
 
-                    {Object.keys(usage.byModel).length > 0 ? (
-                      <div className="space-y-1.5">
-                        <div className="text-[12px] font-medium text-[#64748b]">By model</div>
-                        <div className="divide-y divide-[#f1f5f9] rounded-xl border border-[#e5e7eb]">
-                          {Object.entries(usage.byModel).map(([mId, count]) => (
-                            <div
-                              key={mId}
-                              className="flex items-center justify-between px-3.5 py-2 text-[13px]"
-                            >
-                              <span className="font-medium text-[#334155]">{mId}</span>
-                              <span className="tabular-nums text-[#64748b]">
-                                {formatTokenCount(count)}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                    <div>
+                      <label htmlFor="pref-tone" className="mb-1 block text-[13px] font-medium text-[#334155]">
+                        Default tone
+                      </label>
+                      <select
+                        id="pref-tone"
+                        value={tone}
+                        onChange={(e) => setTone(e.target.value)}
+                        className="h-10 w-full rounded-xl border border-[#e5e7eb] bg-white px-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
+                      >
+                        {TONE_OPTIONS.map((t) => (
+                          <option key={t.value} value={t.value}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="pref-inst" className="mb-1 block text-[13px] font-medium text-[#334155]">
+                        Custom instructions
+                      </label>
+                      <textarea
+                        id="pref-inst"
+                        rows={4}
+                        value={instructions}
+                        onChange={(e) => setInstructions(e.target.value)}
+                        placeholder="Example: Answer in crisp Hinglish and show code first."
+                        className="w-full rounded-xl border border-[#e5e7eb] p-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
+                      />
+                    </div>
+
+                    {prefsNotice ? (
+                      <div className="text-[13px] text-[#334155]">{prefsNotice}</div>
                     ) : null}
 
-                    <p className="text-[12px] text-[#64748b]">
-                      Resets daily at 00:00 UTC ({usage.day}).
-                    </p>
-                  </>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={savingPrefs}
+                        onClick={() => void handleSavePersonalization()}
+                        className="h-9 cursor-pointer rounded-xl bg-[#0f172a] px-4 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+                      >
+                        {savingPrefs ? "Saving..." : "Save changes"}
+                      </button>
+                    </div>
+                  </div>
+                ) : settingsTab === "appearance" ? (
+                  <div className="space-y-5">
+                    <div>
+                      <div className="mb-2 text-[13px] font-medium text-[#334155]">
+                        Chat density
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(["comfortable", "compact"] as const).map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => setChatDensity(opt)}
+                            className={`h-10 cursor-pointer rounded-xl border text-[13px] font-medium capitalize transition ${
+                              chatDensity === opt
+                                ? "border-[#0f172a] bg-[#f8fafc] text-[#0f172a]"
+                                : "border-[#e5e7eb] text-[#64748b] hover:bg-[#f8fafc]"
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-2 text-[13px] font-medium text-[#334155]">
+                        Message text size
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(["standard", "large"] as const).map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => setTextScale(opt)}
+                            className={`h-10 cursor-pointer rounded-xl border text-[13px] font-medium capitalize transition ${
+                              textScale === opt
+                                ? "border-[#0f172a] bg-[#f8fafc] text-[#0f172a]"
+                                : "border-[#e5e7eb] text-[#64748b] hover:bg-[#f8fafc]"
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : settingsTab === "usage" ? (
+                  <div className="space-y-4">
+                    {usageLoading ? (
+                      <div className="py-8 text-center text-[13.5px] text-[#64748b]">
+                        Loading today&apos;s usage...
+                      </div>
+                    ) : usageError ? (
+                      <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700">
+                        {usageError}
+                      </div>
+                    ) : usage ? (
+                      <>
+                        <div className="rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-4">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-[13px] font-medium text-[#334155]">
+                              Daily allowance
+                            </span>
+                            <span className="text-[13px] font-semibold tabular-nums text-[#0f172a]">
+                              {formatShortTokens(usage.tokensUsed)} /{" "}
+                              {formatShortTokens(usage.limitTokens)}
+                            </span>
+                          </div>
+                          <div
+                            className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#e2e8f0]"
+                            role="progressbar"
+                            aria-valuemin={0}
+                            aria-valuemax={usage.limitTokens}
+                            aria-valuenow={Math.min(usage.tokensUsed, usage.limitTokens)}
+                          >
+                            <div
+                              className="h-full rounded-full bg-[#0f172a] transition-all"
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  usage.limitTokens > 0
+                                    ? Math.round((usage.tokensUsed / usage.limitTokens) * 100)
+                                    : 0,
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                          <div className="mt-2 flex items-center justify-between text-[12px] text-[#64748b]">
+                            <span className="tabular-nums">
+                              {formatShortTokens(usage.remainingTokens)} remaining today
+                            </span>
+                            <span className="tabular-nums">{usage.requestCount} requests</span>
+                          </div>
+                        </div>
+
+                        {Object.keys(usage.byModel).length > 0 ? (
+                          <div className="space-y-1.5">
+                            <div className="text-[12px] font-medium text-[#64748b]">By model</div>
+                            <div className="divide-y divide-[#f1f5f9] rounded-xl border border-[#e5e7eb]">
+                              {Object.entries(usage.byModel).map(([mId, count]) => (
+                                <div
+                                  key={mId}
+                                  className="flex items-center justify-between px-3.5 py-2 text-[13px]"
+                                >
+                                  <span className="font-medium text-[#334155]">{mId}</span>
+                                  <span className="tabular-nums text-[#64748b]">
+                                    {formatShortTokens(count)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
+
+                        <div className="flex items-center justify-between pt-1">
+                          <p className="text-[12px] text-[#64748b]">
+                            Resets daily at 00:00 UTC ({usage.day}).
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => void loadUsage()}
+                            className="h-8 cursor-pointer rounded-lg border border-[#e5e7eb] px-3 text-[12.5px] font-medium text-[#334155] hover:bg-[#f8fafc]"
+                          >
+                            Refresh
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="py-6 text-center text-[13.5px] text-[#64748b]">
+                        Sign in to view your daily usage.
+                      </div>
+                    )}
+                  </div>
+                ) : settingsTab === "shortcuts" ? (
+                  <div className="divide-y divide-[#f1f5f9] rounded-xl border border-[#e5e7eb]">
+                    {[
+                      { action: "New task", keys: "Ctrl + N" },
+                      { action: "Send message", keys: "Enter" },
+                      { action: "New line", keys: "Shift + Enter" },
+                      { action: "Close dialogs & panel", keys: "Esc" },
+                    ].map((row) => (
+                      <div
+                        key={row.action}
+                        className="flex items-center justify-between px-4 py-2.5 text-[13.5px]"
+                      >
+                        <span className="text-[#334155]">{row.action}</span>
+                        <kbd className="rounded-md border border-[#e2e8f0] bg-[#f8fafc] px-2 py-0.5 font-mono text-[11.5px] text-[#475569]">
+                          {row.keys}
+                        </kbd>
+                      </div>
+                    ))}
+                  </div>
                 ) : (
-                  <div className="py-6 text-center text-[13.5px] text-[#64748b]">
-                    Sign in to view your daily usage.
+                  <div className="space-y-3 text-[13.5px] text-[#475569]">
+                    <div className="font-semibold text-[#0f172a]">Apricity Web Workspace</div>
+                    <p>
+                      Built with Sarvam AI models and speech stack for fast Indian-language chat,
+                      math and code formatting, voice dictation, and Content Studio video clipping
+                      and dubbing.
+                    </p>
+                    <div className="rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-3.5 text-[12.5px]">
+                      <div className="font-medium text-[#0f172a]">Powered by Sarvam AI</div>
+                      <p className="mt-1 text-[#64748b]">
+                        sarvam-105b, glm5.3-flash, saaras:v4 (ASR & dictation), bulbul:v4-flash
+                        (dubbing voice), mayura:v1 (translation), and Document AI.
+                      </p>
+                    </div>
                   </div>
                 )}
-
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => void loadUsage()}
-                    className="h-10 cursor-pointer rounded-xl border border-[#e5e7eb] px-4 text-[13.5px] font-medium text-[#334155] hover:bg-[#f8fafc]"
-                  >
-                    Refresh
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettingsOpen(false)}
-                    className="h-10 cursor-pointer rounded-xl bg-[#0f172a] px-4 text-[13.5px] font-medium text-white hover:opacity-90"
-                  >
-                    Done
-                  </button>
-                </div>
               </div>
-            )}
+            </div>
           </div>
         </div>
       ) : null}
