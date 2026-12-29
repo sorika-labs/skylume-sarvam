@@ -157,10 +157,21 @@ export interface ContentProject {
   createdAt: string
 }
 
+export interface DemoClipInfo {
+  id: string
+  label: string
+  description: string
+  url: string
+  defaultLanguage: string
+  defaultTemplateId: CaptionTemplateId
+  durationSec: number
+}
+
 export interface CreateProjectPayload {
   title?: string
   sourceUrl?: string
   sourceType: 'youtube' | 'upload'
+  demoClipId?: string
   uploadedFilename?: string
   uploadedSizeBytes?: number
   startTime: string
@@ -187,6 +198,12 @@ export const fetchCaptionTemplates = async (): Promise<CaptionTemplate[]> => {
   const res = await request(`${BASE}/templates`, { method: 'GET' })
   const data = (await res.json()) as { templates: CaptionTemplate[] }
   return data.templates
+}
+
+export const fetchStudioDemos = async (): Promise<DemoClipInfo[]> => {
+  const res = await request(`${BASE}/demos`, { method: 'GET' })
+  const data = (await res.json()) as { demos: DemoClipInfo[] }
+  return Array.isArray(data.demos) ? data.demos : []
 }
 
 export const inspectYouTubeMeta = async (url: string): Promise<InspectedVideoMeta> => {

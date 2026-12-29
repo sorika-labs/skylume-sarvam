@@ -1,7 +1,6 @@
 import { ApricityBrandMark, ContentStudioWorkspace } from "@apricity/ui";
 import {
   ArrowUp,
-  CalendarClock,
   ChevronDown,
   FileText,
   LayoutGrid,
@@ -57,15 +56,10 @@ interface ModelOption {
 
 const MODEL_OPTIONS: ModelOption[] = [
   { id: "sarvam-105b", label: "sarvam-105b", vision: false, supportsEffort: true },
-  {
-    id: "sarvam-105b-conversations",
-    label: "sarvam-105b-conversations",
-    vision: false,
-    supportsEffort: true,
-  },
   { id: "glm5.3-flash", label: "glm5.3-flash", vision: true, supportsEffort: true },
-  { id: "glm5.3", label: "glm5.3", vision: true, supportsEffort: true },
 ];
+
+const EFFORT_STEPS: ReasoningEffort[] = ["none", "low", "medium", "high"];
 
 const EFFORT_LABELS: Record<ReasoningEffort, string> = {
   none: "Off",
@@ -73,6 +67,22 @@ const EFFORT_LABELS: Record<ReasoningEffort, string> = {
   medium: "Medium",
   high: "High",
 };
+
+interface DailyUsageSnapshot {
+  day: string;
+  tokensUsed: number;
+  limitTokens: number;
+  remainingTokens: number;
+  requestCount: number;
+  byModel: Record<string, number>;
+}
+
+function formatTokenCount(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  return String(Math.round(n));
+}
 
 const TONE_OPTIONS = [
   { value: "friendly", label: "Friendly" },
@@ -127,7 +137,10 @@ export function SupabaseWebApp() {
   const [uploadingFile, setUploadingFile] = useState(false);
   const [model, setModel] = useState<string>(() => {
     try {
-      return window.localStorage.getItem("apricity-web-model") || "sarvam-105b";
+      const saved = window.localStorage.getItem("apricity-web-model");
+      if (saved === "glm5.3-flash" || saved === "glm5.3") return "glm5.3-flash";
+      if (saved === "sarvam-105b" || saved === "sarvam-105b-conversations") return "sarvam-105b";
+      return "sarvam-105b";
     } catch {
       return "sarvam-105b";
     }
@@ -155,7 +168,10 @@ export function SupabaseWebApp() {
   const audioChunksRef = useRef<Blob[]>([]);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [automationsOpen, setAutomationsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<"general" | "usage">("general");
+  const [usage, setUsage] = useState<DailyUsageSnapshot | null>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
+  const [usageError, setUsageError] = useState<string | null>(null);
   const [nickname, setNickname] = useState("");
   const [tone, setTone] = useState("friendly");
   const [instructions, setInstructions] = useState("");
@@ -203,6 +219,35 @@ export function SupabaseWebApp() {
     }
   }, []);
 
+  const loadUsage = useCallback(async () => {
+    const auth = readStoredAuthSession();
+    if (!auth) {
+      setUsage(null);
+      return;
+    }
+    setUsageLoading(true);
+    setUsageError(null);
+    try {
+      const resp = await fetch("/api/usage", { cache: "no-store" });
+      if (!resp.ok) {
+        const d = (await resp.json().catch(() => null)) as { error?: { message?: string } } | null;
+        throw new Error(d?.error?.message || "Could not load usage.");
+      }
+      const data = (await resp.json()) as DailyUsageSnapshot;
+      setUsage(data);
+    } catch (err) {
+      setUsageError(err instanceof Error ? err.message : "Could not load usage.");
+    } finally {
+      setUsageLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (settingsOpen && settingsTab === "usage") {
+      void loadUsage();
+    }
+  }, [settingsOpen, settingsTab, loadUsage]);
+
   useEffect(() => {
     void loadChats();
     void loadPersonalization();
@@ -240,7 +285,6 @@ export function SupabaseWebApp() {
       if (e.key === "Escape") {
         setModelMenuOpen(false);
         setSettingsOpen(false);
-        setAutomationsOpen(false);
         setMobileMenuOpen(false);
       }
     };
@@ -693,24 +737,42 @@ export function SupabaseWebApp() {
                   </button>
                 ))}
                 <div className="my-1.5 h-px bg-[#e5e7eb]" />
-                <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#94a3b8]">
-                  Reasoning
+                <div className="flex items-center justify-between px-2 pb-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#94a3b8]">
+                    Reasoning
+                  </span>
+                  <span className="text-[12px] font-medium text-[#0f172a]">
+                    {EFFORT_LABELS[effort]}
+                  </span>
                 </div>
-                <div className="grid grid-cols-4 gap-1 px-1 pb-1">
-                  {(["none", "low", "medium", "high"] as ReasoningEffort[]).map((lv) => (
-                    <button
-                      key={lv}
-                      type="button"
-                      onClick={() => setEffort(lv)}
-                      className={`h-8 cursor-pointer rounded-lg text-[12px] font-medium transition ${
-                        effort === lv
-                          ? "bg-[#0f172a] text-white"
-                          : "bg-[#f8fafc] text-[#475569] hover:bg-[#e2e8f0]"
-                      }`}
-                    >
-                      {EFFORT_LABELS[lv]}
-                    </button>
-                  ))}
+                <div className="px-2 pb-1.5">
+                  <input
+                    type="range"
+                    min={0}
+                    max={3}
+                    step={1}
+                    aria-label="Reasoning effort"
+                    value={Math.max(0, EFFORT_STEPS.indexOf(effort))}
+                    onChange={(e) => {
+                      const next = EFFORT_STEPS[Number(e.target.value)] ?? "none";
+                      setEffort(next);
+                    }}
+                    className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#e2e8f0] accent-[#0f172a]"
+                  />
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#64748b]">
+                    {EFFORT_STEPS.map((lv) => (
+                      <button
+                        key={lv}
+                        type="button"
+                        onClick={() => setEffort(lv)}
+                        className={`cursor-pointer transition ${
+                          effort === lv ? "font-semibold text-[#0f172a]" : "hover:text-[#0f172a]"
+                        }`}
+                      >
+                        {EFFORT_LABELS[lv]}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             ) : null}
@@ -794,15 +856,6 @@ export function SupabaseWebApp() {
           <span className="rounded-md border border-[#e5e7eb] bg-[#f8fafc] px-1.5 py-0.5 text-[11px] font-normal text-[#64748b]">
             Ctrl+N
           </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAutomationsOpen(true)}
-          className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 text-[13.5px] font-medium text-[#3f3f46] transition hover:bg-[#ececef] hover:text-[#0f172a]"
-        >
-          <CalendarClock className="size-4 text-[#52525b]" aria-hidden="true" />
-          <span>Automations</span>
         </button>
 
         <button
@@ -1088,122 +1141,217 @@ export function SupabaseWebApp() {
               </button>
             </div>
 
-            {session ? (
-              <div className="mb-4 flex items-center justify-between rounded-xl border border-[#e5e7eb] bg-[#f8fafc] px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <div className="truncate text-[14px] font-medium text-[#0f172a]">
-                    {session.user.displayName}
-                  </div>
-                  <div className="truncate text-[12.5px] text-[#64748b]">{session.user.email}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSettingsOpen(false);
-                    triggerSignOut();
-                  }}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white px-3 text-[13px] font-medium text-[#334155] hover:bg-[#f1f5f9]"
-                >
-                  <LogOut className="size-3.5" aria-hidden="true" />
-                  <span>Sign out</span>
-                </button>
-              </div>
-            ) : null}
-
-            <div className="space-y-3.5">
-              <div>
-                <label htmlFor="pref-nick" className="mb-1 block text-[13px] font-medium text-[#334155]">
-                  Nickname
-                </label>
-                <input
-                  id="pref-nick"
-                  value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
-                  placeholder="What should Apricity call you?"
-                  className="h-10 w-full rounded-xl border border-[#e5e7eb] px-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="pref-tone" className="mb-1 block text-[13px] font-medium text-[#334155]">
-                  Default tone
-                </label>
-                <select
-                  id="pref-tone"
-                  value={tone}
-                  onChange={(e) => setTone(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-[#e5e7eb] bg-white px-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
-                >
-                  {TONE_OPTIONS.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="pref-inst" className="mb-1 block text-[13px] font-medium text-[#334155]">
-                  Custom instructions
-                </label>
-                <textarea
-                  id="pref-inst"
-                  rows={3}
-                  value={instructions}
-                  onChange={(e) => setInstructions(e.target.value)}
-                  placeholder="Example: Answer in crisp Hinglish and show code first."
-                  className="w-full rounded-xl border border-[#e5e7eb] p-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
-                />
-              </div>
-
-              {prefsNotice ? (
-                <div className="text-[13px] text-[#334155]">{prefsNotice}</div>
-              ) : null}
-
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(false)}
-                  className="h-10 cursor-pointer rounded-xl border border-[#e5e7eb] px-4 text-[13.5px] font-medium text-[#334155] hover:bg-[#f8fafc]"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  disabled={savingPrefs}
-                  onClick={() => void handleSavePersonalization()}
-                  className="h-10 cursor-pointer rounded-xl bg-[#0f172a] px-4 text-[13.5px] font-medium text-white hover:opacity-90 disabled:opacity-50"
-                >
-                  {savingPrefs ? "Saving..." : "Save"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Automations honest status modal */}
-      {automationsOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4 backdrop-blur-[2px]"
-        >
-          <div className="w-full max-w-[400px] rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xl">
-            <h2 className="text-[18px] font-semibold text-[#0f172a]">Automations</h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-[#64748b]">
-              Scheduled cloud runs are coming soon on the Web workspace. Use Content Studio for
-              clips and launch videos today.
-            </p>
-            <div className="mt-5 flex justify-end">
+            <div className="mb-4 flex gap-1 rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-1">
               <button
                 type="button"
-                onClick={() => setAutomationsOpen(false)}
-                className="h-10 cursor-pointer rounded-xl bg-[#0f172a] px-4 text-[13.5px] font-medium text-white hover:opacity-90"
+                onClick={() => setSettingsTab("general")}
+                className={`h-8 flex-1 cursor-pointer rounded-lg text-[13px] font-medium transition ${
+                  settingsTab === "general"
+                    ? "bg-white text-[#0f172a] shadow-sm"
+                    : "text-[#64748b] hover:text-[#0f172a]"
+                }`}
               >
-                OK
+                General
+              </button>
+              <button
+                type="button"
+                onClick={() => setSettingsTab("usage")}
+                className={`h-8 flex-1 cursor-pointer rounded-lg text-[13px] font-medium transition ${
+                  settingsTab === "usage"
+                    ? "bg-white text-[#0f172a] shadow-sm"
+                    : "text-[#64748b] hover:text-[#0f172a]"
+                }`}
+              >
+                Usage
               </button>
             </div>
+
+            {settingsTab === "general" ? (
+              <div className="space-y-3.5">
+                {session ? (
+                  <div className="flex items-center justify-between rounded-xl border border-[#e5e7eb] bg-[#f8fafc] px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <div className="truncate text-[14px] font-medium text-[#0f172a]">
+                        {session.user.displayName}
+                      </div>
+                      <div className="truncate text-[12.5px] text-[#64748b]">{session.user.email}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSettingsOpen(false);
+                        triggerSignOut();
+                      }}
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white px-3 text-[13px] font-medium text-[#334155] hover:bg-[#f1f5f9]"
+                    >
+                      <LogOut className="size-3.5" aria-hidden="true" />
+                      <span>Sign out</span>
+                    </button>
+                  </div>
+                ) : null}
+
+                <div>
+                  <label htmlFor="pref-nick" className="mb-1 block text-[13px] font-medium text-[#334155]">
+                    Nickname
+                  </label>
+                  <input
+                    id="pref-nick"
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    placeholder="What should Apricity call you?"
+                    className="h-10 w-full rounded-xl border border-[#e5e7eb] px-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pref-tone" className="mb-1 block text-[13px] font-medium text-[#334155]">
+                    Default tone
+                  </label>
+                  <select
+                    id="pref-tone"
+                    value={tone}
+                    onChange={(e) => setTone(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#e5e7eb] bg-white px-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
+                  >
+                    {TONE_OPTIONS.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="pref-inst" className="mb-1 block text-[13px] font-medium text-[#334155]">
+                    Custom instructions
+                  </label>
+                  <textarea
+                    id="pref-inst"
+                    rows={3}
+                    value={instructions}
+                    onChange={(e) => setInstructions(e.target.value)}
+                    placeholder="Example: Answer in crisp Hinglish and show code first."
+                    className="w-full rounded-xl border border-[#e5e7eb] p-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
+                  />
+                </div>
+
+                {prefsNotice ? (
+                  <div className="text-[13px] text-[#334155]">{prefsNotice}</div>
+                ) : null}
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(false)}
+                    className="h-10 cursor-pointer rounded-xl border border-[#e5e7eb] px-4 text-[13.5px] font-medium text-[#334155] hover:bg-[#f8fafc]"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingPrefs}
+                    onClick={() => void handleSavePersonalization()}
+                    className="h-10 cursor-pointer rounded-xl bg-[#0f172a] px-4 text-[13.5px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    {savingPrefs ? "Saving..." : "Save"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {usageLoading ? (
+                  <div className="py-8 text-center text-[13.5px] text-[#64748b]">
+                    Loading today&apos;s usage...
+                  </div>
+                ) : usageError ? (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700">
+                    {usageError}
+                  </div>
+                ) : usage ? (
+                  <>
+                    <div className="rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-4">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[13px] font-medium text-[#334155]">
+                          Daily allowance
+                        </span>
+                        <span className="text-[13px] font-semibold tabular-nums text-[#0f172a]">
+                          {formatTokenCount(usage.tokensUsed)} / {formatTokenCount(usage.limitTokens)}
+                        </span>
+                      </div>
+                      <div
+                        className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#e2e8f0]"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={usage.limitTokens}
+                        aria-valuenow={Math.min(usage.tokensUsed, usage.limitTokens)}
+                      >
+                        <div
+                          className="h-full rounded-full bg-[#0f172a] transition-all"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              usage.limitTokens > 0
+                                ? Math.round((usage.tokensUsed / usage.limitTokens) * 100)
+                                : 0,
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                      <div className="mt-2 flex items-center justify-between text-[12px] text-[#64748b]">
+                        <span className="tabular-nums">
+                          {formatTokenCount(usage.remainingTokens)} remaining today
+                        </span>
+                        <span className="tabular-nums">{usage.requestCount} requests</span>
+                      </div>
+                    </div>
+
+                    {Object.keys(usage.byModel).length > 0 ? (
+                      <div className="space-y-1.5">
+                        <div className="text-[12px] font-medium text-[#64748b]">By model</div>
+                        <div className="divide-y divide-[#f1f5f9] rounded-xl border border-[#e5e7eb]">
+                          {Object.entries(usage.byModel).map(([mId, count]) => (
+                            <div
+                              key={mId}
+                              className="flex items-center justify-between px-3.5 py-2 text-[13px]"
+                            >
+                              <span className="font-medium text-[#334155]">{mId}</span>
+                              <span className="tabular-nums text-[#64748b]">
+                                {formatTokenCount(count)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <p className="text-[12px] text-[#64748b]">
+                      Resets daily at 00:00 UTC ({usage.day}).
+                    </p>
+                  </>
+                ) : (
+                  <div className="py-6 text-center text-[13.5px] text-[#64748b]">
+                    Sign in to view your daily usage.
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void loadUsage()}
+                    className="h-10 cursor-pointer rounded-xl border border-[#e5e7eb] px-4 text-[13.5px] font-medium text-[#334155] hover:bg-[#f8fafc]"
+                  >
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(false)}
+                    className="h-10 cursor-pointer rounded-xl bg-[#0f172a] px-4 text-[13.5px] font-medium text-white hover:opacity-90"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       ) : null}

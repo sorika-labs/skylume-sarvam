@@ -57,6 +57,7 @@ import {
   createCloudProjectInSupabase,
   deleteCloudProjectInSupabase,
   deleteConversationFromSupabase,
+  fetchDailyUsageFromSupabase,
   fetchPersonalizationFromSupabase,
   getConversationOwnerFromSupabase,
   getSupabaseGoogleOAuthUrl,
@@ -72,6 +73,7 @@ import {
   supabaseSignUp,
   supabaseVerifyUser,
   upsertConversationToSupabase,
+  upsertDailyUsageToSupabase,
   upsertPersonalizationToSupabase,
   upsertProfileToSupabase,
 } from "./supabase.js";
@@ -1335,18 +1337,120 @@ export function createHttpServer(
   });
 
   // Apricity Sarvam Token Factory proxy (key stays strictly server-side)
-  const ALLOWED_SARVAM_MODELS = new Set([
-    "sarvam-105b",
-    "sarvam-105b-conversations",
-    "glm5.3",
-    "glm5.3-flash",
-  ]);
+  const ALLOWED_SARVAM_MODELS = new Set(["sarvam-105b", "glm5.3-flash"]);
+  const DAILY_WEIGHTED_TOKEN_LIMIT = 2_000_000;
+  // Server-side per-model accounting factors (never returned to clients).
+  const MODEL_USAGE_FACTORS: Record<string, number> = {
+    "sarvam-105b": 1.0,
+    "glm5.3-flash": 1.5,
+  };
+  const MAX_WEB_INPUT_CHARS = 16_000;
+  const WEB_RATE_LIMIT_PER_MIN = 25;
+
+  interface DailyUsageState {
+    ownerId: string;
+    day: string;
+    tokensUsed: number;
+    weightedTokens: number;
+    requestCount: number;
+    byModel: Record<string, number>;
+    hydrated: boolean;
+  }
+  const dailyUsageCache = new Map<string, DailyUsageState>();
+  const webRateWindowMap = new Map<string, number[]>();
+
+  const utcDayKey = (): string => new Date().toISOString().slice(0, 10);
+
+  const getDailyUsage = async (ownerId: string): Promise<DailyUsageState> => {
+    const day = utcDayKey();
+    const key = `${ownerId}:${day}`;
+    const existing = dailyUsageCache.get(key);
+    if (existing?.hydrated) return existing;
+    const remote = await fetchDailyUsageFromSupabase(ownerId, day);
+    const state: DailyUsageState = {
+      ownerId,
+      day,
+      tokensUsed: Math.max(0, Number(remote?.tokens_used ?? existing?.tokensUsed ?? 0) || 0),
+      weightedTokens: Math.max(
+        0,
+        Number(remote?.weighted_tokens ?? existing?.weightedTokens ?? 0) || 0,
+      ),
+      requestCount: Math.max(0, Number(remote?.request_count ?? existing?.requestCount ?? 0) || 0),
+      byModel:
+        remote?.by_model && typeof remote.by_model === "object"
+          ? { ...remote.by_model }
+          : existing?.byModel
+            ? { ...existing.byModel }
+            : {},
+      hydrated: true,
+    };
+    dailyUsageCache.set(key, state);
+    if (dailyUsageCache.size > 5000) {
+      for (const k of dailyUsageCache.keys()) {
+        if (!k.endsWith(`:${day}`)) dailyUsageCache.delete(k);
+      }
+    }
+    return state;
+  };
+
+  const recordDailyUsage = async (
+    ownerId: string,
+    modelId: string,
+    rawTokens: number,
+  ): Promise<void> => {
+    const cleanRaw = Math.max(1, Math.round(rawTokens));
+    const factor = MODEL_USAGE_FACTORS[modelId] ?? 1.0;
+    const countedTokens = Math.max(1, Math.round(cleanRaw * factor));
+    const state = await getDailyUsage(ownerId);
+    state.tokensUsed += cleanRaw;
+    state.weightedTokens += countedTokens;
+    state.requestCount += 1;
+    state.byModel[modelId] = (state.byModel[modelId] ?? 0) + countedTokens;
+    dailyUsageCache.set(`${ownerId}:${state.day}`, state);
+    await upsertDailyUsageToSupabase({
+      owner_id: ownerId,
+      day: state.day,
+      tokens_used: state.tokensUsed,
+      weighted_tokens: state.weightedTokens,
+      request_count: state.requestCount,
+      by_model: state.byModel,
+    });
+  };
+
+  const checkWebRateLimit = (ownerId: string): boolean => {
+    const now = Date.now();
+    const cutoff = now - 60_000;
+    const prev = webRateWindowMap.get(ownerId) ?? [];
+    const recent = prev.filter((ts) => ts > cutoff);
+    if (recent.length >= WEB_RATE_LIMIT_PER_MIN) {
+      webRateWindowMap.set(ownerId, recent);
+      return false;
+    }
+    recent.push(now);
+    webRateWindowMap.set(ownerId, recent);
+    return true;
+  };
+
+  app.get("/api/usage", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (!user) {
+      return c.json({ error: { message: "Sign in required." } }, 401);
+    }
+    const usage = await getDailyUsage(user.id);
+    const remainingTokens = Math.max(0, DAILY_WEIGHTED_TOKEN_LIMIT - usage.weightedTokens);
+    return c.json({
+      day: usage.day,
+      tokensUsed: usage.weightedTokens,
+      limitTokens: DAILY_WEIGHTED_TOKEN_LIMIT,
+      remainingTokens,
+      requestCount: usage.requestCount,
+      byModel: usage.byModel,
+    });
+  });
+
   app.get("/api/sarvam/health", (c) => c.json({ ok: true, ...getSarvamStatus() }));
   app.get("/api/sarvam/v1/models", (c) => {
-    const status = getSarvamStatus();
-    const ids = Array.from(
-      new Set([status.model, "glm5.3-flash", "glm5.3", "sarvam-105b-conversations"]),
-    );
+    const ids = Array.from(ALLOWED_SARVAM_MODELS);
     return c.json({
       object: "list",
       data: ids.map((id) => ({
@@ -1372,9 +1476,11 @@ export function createHttpServer(
     const requestedModel =
       typeof rawBody["model"] === "string" ? rawBody["model"].trim() : "";
     const resolvedModel =
-      requestedModel && (ALLOWED_SARVAM_MODELS.has(requestedModel) || requestedModel === status.model)
+      requestedModel && ALLOWED_SARVAM_MODELS.has(requestedModel)
         ? requestedModel
-        : status.model;
+        : ALLOWED_SARVAM_MODELS.has(status.model)
+          ? status.model
+          : "sarvam-105b";
     const requestedEffort = rawBody["reasoning_effort"];
     const validEffort =
       requestedEffort === "none" ||
@@ -1383,8 +1489,37 @@ export function createHttpServer(
       requestedEffort === "high"
         ? requestedEffort
         : "none";
-    // Strict per-user personalization (never leaks local disk personalization across users in public web mode)
+    // Strict per-user personalization & anti-bypass guard in public web mode.
     const authedUser = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (isPublicWebMode) {
+      if (!authedUser) {
+        return c.json({ error: { message: "Sign in required.", type: "auth_error" } }, 401);
+      }
+      if (!checkWebRateLimit(authedUser.id)) {
+        return c.json(
+          { error: { message: "Too many requests. Please wait a minute and try again.", type: "rate_limit" } },
+          429,
+        );
+      }
+      const usage = await getDailyUsage(authedUser.id);
+      if (usage.weightedTokens >= DAILY_WEIGHTED_TOKEN_LIMIT) {
+        return c.json(
+          { error: { message: "Daily limit reached. Come back tomorrow.", type: "quota_exceeded" } },
+          429,
+        );
+      }
+      const proxyInputChars = (rawBody["messages"] as Array<{ content?: unknown }>).reduce(
+        (sum, m) => sum + extractPlainTextContent(m?.content).length,
+        0,
+      );
+      if (proxyInputChars > MAX_WEB_INPUT_CHARS) {
+        return c.json(
+          { error: { message: `Input exceeds ${MAX_WEB_INPUT_CHARS.toLocaleString()} characters.`, type: "invalid_request" } },
+          400,
+        );
+      }
+      void recordDailyUsage(authedUser.id, resolvedModel, Math.ceil(proxyInputChars / 4) + 128);
+    }
     const remotePref = authedUser ? await fetchPersonalizationFromSupabase(authedUser.id) : null;
     const profile: PersonalizationProfile = remotePref
       ? {
@@ -1400,8 +1535,7 @@ export function createHttpServer(
       content: buildPrioritySystemPrompt(profile),
     };
     const incomingMessages = rawBody["messages"] as Array<Record<string, unknown>>;
-    const isTextOnlySarvamModel =
-      resolvedModel === "sarvam-105b" || resolvedModel === "sarvam-105b-conversations";
+    const isTextOnlySarvamModel = resolvedModel === "sarvam-105b";
 
     // Transparently extract text from uploaded images via Sarvam Document AI for text-only models.
     const extractImageTextViaDocAi = async (imageUrl: string): Promise<string | null> => {
@@ -1666,11 +1800,40 @@ export function createHttpServer(
       return c.json({ error: { message: "Provide at least one message." } }, 400);
     }
 
+    if (!checkWebRateLimit(user.id)) {
+      return c.json(
+        { error: { message: "Too many requests. Please wait a minute and try again." } },
+        429,
+      );
+    }
+
+    const totalInputChars = (body.messages as Array<{ content?: unknown }>).reduce(
+      (sum, m) => sum + extractPlainTextContent(m?.content).length,
+      0,
+    );
+    if (totalInputChars > MAX_WEB_INPUT_CHARS) {
+      return c.json(
+        {
+          error: {
+            message: `Message is too long (${totalInputChars.toLocaleString()} chars). Maximum is ${MAX_WEB_INPUT_CHARS.toLocaleString()} characters.`,
+          },
+        },
+        400,
+      );
+    }
+
+    const currentUsage = await getDailyUsage(user.id);
+    if (currentUsage.weightedTokens >= DAILY_WEIGHTED_TOKEN_LIMIT) {
+      return c.json({ error: { message: "Daily limit reached. Come back tomorrow." } }, 429);
+    }
+
     const requestedModel = typeof body.model === "string" ? body.model.trim() : "";
     const resolvedModel =
-      requestedModel && (ALLOWED_SARVAM_MODELS.has(requestedModel) || requestedModel === status.model)
+      requestedModel && ALLOWED_SARVAM_MODELS.has(requestedModel)
         ? requestedModel
-        : status.model;
+        : ALLOWED_SARVAM_MODELS.has(status.model)
+          ? status.model
+          : "sarvam-105b";
     const validEffort: "none" | "low" | "medium" | "high" =
       body.reasoningEffort === "low" ||
       body.reasoningEffort === "medium" ||
@@ -1710,8 +1873,7 @@ export function createHttpServer(
       content: buildPrioritySystemPrompt(profile),
     };
 
-    const isTextOnlySarvamModel =
-      resolvedModel === "sarvam-105b" || resolvedModel === "sarvam-105b-conversations";
+    const isTextOnlySarvamModel = resolvedModel === "sarvam-105b";
 
     const extractDocOrImageText = async (fileUrl: string, fileName: string, mime: string): Promise<string | null> => {
       try {
@@ -1871,6 +2033,7 @@ export function createHttpServer(
         messages: [prioritySystemMessage, ...formattedMessages],
         reasoning_effort: validEffort,
         stream: true,
+        stream_options: { include_usage: true },
         max_tokens: 16384,
       }),
     });
@@ -1894,6 +2057,7 @@ export function createHttpServer(
           if (raw.length > 512 * 1024) break;
         }
         let assistantText = "";
+        let reportedTotalTokens = 0;
         for (const line of raw.split(/\r?\n/)) {
           if (!line.startsWith("data:")) continue;
           const chunkStr = line.slice(5).trim();
@@ -1901,16 +2065,32 @@ export function createHttpServer(
           try {
             const parsed = JSON.parse(chunkStr) as {
               choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+              usage?: { total_tokens?: number; prompt_tokens?: number; completion_tokens?: number };
             };
             const delta =
               parsed.choices?.[0]?.delta?.content ??
               parsed.choices?.[0]?.message?.content ??
               "";
             if (delta) assistantText += delta;
+            if (parsed.usage) {
+              const tot = Number(
+                parsed.usage.total_tokens ??
+                  (Number(parsed.usage.prompt_tokens ?? 0) +
+                    Number(parsed.usage.completion_tokens ?? 0)),
+              );
+              if (Number.isFinite(tot) && tot > reportedTotalTokens) {
+                reportedTotalTokens = tot;
+              }
+            }
           } catch {
             // ignore partial JSON chunk
           }
         }
+        const rawTokens =
+          reportedTotalTokens > 0
+            ? reportedTotalTokens
+            : Math.ceil((totalInputChars + assistantText.length) / 4);
+        await recordDailyUsage(user.id, resolvedModel, rawTokens);
         if (assistantText.trim()) {
           await insertMessageToSupabase({
             conversation_id: conversationId,

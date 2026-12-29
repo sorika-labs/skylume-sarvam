@@ -793,6 +793,128 @@ export async function listMessagesFromSupabase(
   }
 }
 
+export interface SupabaseDailyUsageRow {
+  owner_id: string;
+  day: string;
+  tokens_used: number;
+  weighted_tokens: number;
+  request_count: number;
+  by_model?: Record<string, number>;
+}
+
+export async function fetchDailyUsageFromSupabase(
+  ownerId: string,
+  day: string,
+): Promise<SupabaseDailyUsageRow | null> {
+  const cfg = getSupabaseConfig();
+  if (!cfg || !ownerId || !day) return null;
+  try {
+    const resp = await fetch(
+      `${cfg.url}/rest/v1/daily_usage?owner_id=eq.${encodeURIComponent(ownerId)}&day=eq.${encodeURIComponent(day)}&select=owner_id,day,tokens_used,weighted_tokens,request_count,by_model&limit=1`,
+      {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      },
+    );
+    if (!resp.ok) return null;
+    const rows = (await resp.json()) as SupabaseDailyUsageRow[];
+    return Array.isArray(rows) && rows.length > 0 ? rows[0]! : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function upsertDailyUsageToSupabase(
+  row: SupabaseDailyUsageRow,
+): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  if (!cfg || !row.owner_id || !row.day) return false;
+  try {
+    const resp = await fetch(`${cfg.url}/rest/v1/daily_usage?on_conflict=owner_id,day`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates",
+      },
+      body: JSON.stringify({
+        owner_id: row.owner_id,
+        day: row.day,
+        tokens_used: row.tokens_used,
+        weighted_tokens: row.weighted_tokens,
+        request_count: row.request_count,
+        by_model: row.by_model ?? {},
+      }),
+    });
+    if (!resp.ok) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function uploadLocalFileToSupabaseStorage(
+  filePath: string,
+  storagePath: string,
+  contentType = "video/mp4",
+  bucket = "content-studio",
+): Promise<string | null> {
+  const cfg = getSupabaseConfig();
+  if (!cfg || !filePath || !storagePath) return null;
+  try {
+    const { readFile } = await import("node:fs/promises");
+    const buf = await readFile(filePath);
+    const cleanPath = storagePath.replace(/^\/+/, "").replace(/\.\./g, "");
+    const uploadUrl = `${cfg.url}/storage/v1/object/${encodeURIComponent(bucket)}/${cleanPath}`;
+    let resp = await fetch(uploadUrl, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": contentType,
+        "x-upsert": "true",
+      },
+      body: new Uint8Array(buf),
+    });
+    if (resp.status === 404 || resp.status === 400) {
+      // Attempt one-time public bucket creation when service role allows it.
+      await fetch(`${cfg.url}/storage/v1/bucket`, {
+        method: "POST",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ id: bucket, name: bucket, public: true }),
+      }).catch(() => {});
+      resp = await fetch(uploadUrl, {
+        method: "POST",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          "Content-Type": contentType,
+          "x-upsert": "true",
+        },
+        body: new Uint8Array(buf),
+      });
+    }
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => "");
+      console.warn(`[supabase:storage] upload failed (${resp.status}): ${txt.slice(0, 140)}`);
+      return null;
+    }
+    return `${cfg.url}/storage/v1/object/public/${encodeURIComponent(bucket)}/${cleanPath}`;
+  } catch (err) {
+    console.warn("[supabase:storage] upload error:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 export async function deleteConversationFromSupabase(
   conversationId: string,
   ownerId: string,

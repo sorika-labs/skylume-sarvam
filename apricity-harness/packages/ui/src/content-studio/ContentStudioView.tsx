@@ -7,14 +7,39 @@ import { ThinkingLoader } from '../components/affectui/ThinkingLoader.js'
 import { Button } from '../components/ui/button.js'
 import {
   CONTENT_STUDIO_API_ORIGIN,
+  fetchStudioDemos,
   inspectYouTubeMeta,
   uploadStudioMedia,
   type CaptionTemplate,
   type CaptionTemplateId,
   type ContentProject,
+  type DemoClipInfo,
   type FramingMode,
   type InspectedVideoMeta,
 } from './contentStudioApi.js'
+
+const FALLBACK_DEMOS: DemoClipInfo[] = [
+  {
+    id: 'demo_captioned_output',
+    label: 'Captioned 9:16',
+    description: 'Pre-rendered vertical clip with animated Serif Glow captions.',
+    url: 'https://res.cloudinary.com/pagdupbf/video/upload/v1798542300/apricity/demos/demo_captioned_output.mp4',
+    defaultLanguage: 'Hindi',
+    defaultTemplateId: 'raj_serif_glow',
+    durationSec: 30,
+  },
+  {
+    id: 'demo_dubbed_sample',
+    label: 'Hindi to Tamil Dubbed',
+    description: 'Sample Hindi clip dubbed into Tamil with Mayura and Bulbul.',
+    url: 'https://res.cloudinary.com/pagdupbf/video/upload/v1798542304/apricity/demos/demo_dubbed_sample.mp4',
+    defaultLanguage: 'Hindi',
+    defaultTemplateId: 'raj_serif_glow',
+    durationSec: 30,
+  },
+]
+
+const DEMO_SEEN_KEY = 'apricity-cs-demo-seen'
 import { useContentStudioStore } from './contentStudioStore.js'
 import { formatClock, SmartRangePicker } from './SmartRangePicker.js'
 import './dsw-aliases.css'
@@ -382,6 +407,16 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
     originalName: string
     sizeBytes: number
   } | null>(null)
+  const [selectedDemo, setSelectedDemo] = useState<DemoClipInfo | null>(null)
+  const [demos, setDemos] = useState<DemoClipInfo[]>(FALLBACK_DEMOS)
+  const [demoModalMode, setDemoModalMode] = useState<'closed' | 'picker' | 'watch'>(() => {
+    try {
+      return window.sessionStorage.getItem(DEMO_SEEN_KEY) ? 'closed' : 'picker'
+    } catch {
+      return 'picker'
+    }
+  })
+  const [watchDemoId, setWatchDemoId] = useState<string>('demo_captioned_output')
   const [localDuration, setLocalDuration] = useState<number | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
@@ -407,7 +442,68 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
     }
   }, [loaded, loadStudio])
 
+  useEffect(() => {
+    let active = true
+    void fetchStudioDemos()
+      .then((list) => {
+        if (active && list.length > 0) {
+          setDemos(list)
+        }
+      })
+      .catch(() => {
+        // keep fallback Cloudinary demo clips
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const closeDemoModal = () => {
+    setDemoModalMode('closed')
+    try {
+      window.sessionStorage.setItem(DEMO_SEEN_KEY, '1')
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  useEffect(() => {
+    if (demoModalMode === 'closed') {return}
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeDemoModal()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [demoModalMode])
+
+  const handleLoadDemoClip = (demo?: DemoClipInfo) => {
+    const chosen =
+      demo ?? demos.find((d) => d.id === 'demo_dubbed_sample') ?? demos[0] ?? FALLBACK_DEMOS[1]!
+    setSourceType('upload')
+    setUploadedMeta(null)
+    setSelectedDemo(chosen)
+    setSourceUrl(`${chosen.label} (Demo)`)
+    setTitle('Demo Clip')
+    setTemplateId(chosen.defaultTemplateId)
+    setTargetLanguage(chosen.defaultLanguage)
+    setAspectRatio('9:16')
+    setFramingMode('auto')
+    setDubbingEnabled(false)
+    setCaptionsEnabled(true)
+    setStartSec(0)
+    setEndSec(chosen.durationSec || 30)
+    setLocalDuration(chosen.durationSec || 30)
+    closeDemoModal()
+  }
+
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null
+  useEffect(() => {
+    if (activeProject && demoModalMode === 'picker') {
+      setDemoModalMode('closed')
+    }
+  }, [activeProject, demoModalMode])
   const runningProjectId = activeProject?.jobStatus === 'running' ? activeProject.id : null
   useEffect(() => {
     if (!runningProjectId) {return}
@@ -454,6 +550,7 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
     }
     try {
       const meta = await uploadStudioMedia(file)
+      setSelectedDemo(null)
       setUploadedMeta(meta)
       setSourceUrl(meta.originalName)
       if (!title) {setTitle(meta.originalName.replace(/\.[^.]+$/, ''))}
@@ -469,10 +566,15 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
     if (creating || endSec <= startSec) {return}
     await submitProject({
       title: title.trim() || undefined,
-      sourceType,
-      sourceUrl: sourceType === 'youtube' ? sourceUrl.trim() : uploadedMeta?.originalName ?? '',
-      uploadedFilename: uploadedMeta?.uploadedFilename,
-      uploadedSizeBytes: uploadedMeta?.sizeBytes,
+      sourceType: selectedDemo ? 'upload' : sourceType,
+      sourceUrl: selectedDemo
+        ? `${selectedDemo.label} (Demo)`
+        : sourceType === 'youtube'
+          ? sourceUrl.trim()
+          : uploadedMeta?.originalName ?? '',
+      demoClipId: selectedDemo?.id,
+      uploadedFilename: selectedDemo ? undefined : uploadedMeta?.uploadedFilename,
+      uploadedSizeBytes: selectedDemo ? undefined : uploadedMeta?.sizeBytes,
       startTime: formatClock(startSec),
       endTime: formatClock(endSec),
       clipCount,
@@ -492,7 +594,10 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
     !creating &&
     !uploading &&
     endSec > startSec &&
-    (sourceType === 'youtube' ? Boolean(sourceUrl.trim()) : Boolean(uploadedMeta))
+    (sourceType === 'youtube'
+      ? Boolean(sourceUrl.trim())
+      : Boolean(uploadedMeta || selectedDemo))
+  const activeWatchDemo = demos.find((d) => d.id === watchDemoId) ?? demos[0] ?? FALLBACK_DEMOS[0]!
 
   return (
     <div className={styles.view}>
@@ -506,6 +611,13 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
         </div>
 
         <div className={styles.toolStrip}>
+          <button
+            type="button"
+            className={styles.tryDemoHeaderBtn}
+            onClick={() => setDemoModalMode('picker')}
+          >
+            Try demo
+          </button>
           {tools && (!tools.ytdlp || !tools.ffmpeg) ? (
             <span className={clsx(styles.statusTag, styles.statusFailed)}>
               {!tools.ytdlp && !tools.ffmpeg
@@ -578,6 +690,24 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
                       {inspecting ? 'Loading...' : 'Load info'}
                     </button>
                   </>
+                ) : selectedDemo ? (
+                  <div className={styles.demoLoadedPill}>
+                    <span className={styles.demoLoadedText}>
+                      <span className={styles.badgePill}>Demo clip loaded</span>
+                      <span>{selectedDemo.label}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.demoClearBtn}
+                      onClick={() => {
+                        setSelectedDemo(null)
+                        setSourceUrl('')
+                        setTitle('')
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 ) : (
                   <>
                     <div
@@ -850,13 +980,160 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
                   {formatClock(Math.max(0, endSec - startSec))} selected
                 </span>
                 <Button type="submit" variant="default" size="lg" className="h-11 px-5" disabled={!canSubmit}>
-                  {creating ? 'Starting...' : 'Create clip'}
+                  {creating ? 'Starting...' : selectedDemo ? 'Generate' : 'Create clip'}
                 </Button>
               </div>
             </form>
           </div>
         )}
       </div>
+
+      {demoModalMode !== 'closed' ? (
+        <div
+          className={styles.demoBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Content Studio Demo Options"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {closeDemoModal()}
+          }}
+        >
+          <div className={clsx(styles.demoModal, demoModalMode === 'watch' && styles.demoModalWide)}>
+            {demoModalMode === 'picker' ? (
+              <>
+                <div className={styles.demoModalHeader}>
+                  <div>
+                    <h2 className={styles.demoModalTitle}>Try Content Studio</h2>
+                    <p className={styles.demoModalSub}>
+                      Pick how you want to explore captions and Indian-language dubbing.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close"
+                    className={styles.demoCloseBtn}
+                    onClick={closeDemoModal}
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className={styles.demoOptionList}>
+                  <button
+                    type="button"
+                    className={clsx(styles.demoOptionCard, styles.demoOptionPrimary)}
+                    onClick={() => setDemoModalMode('watch')}
+                  >
+                    <span className={styles.demoOptionTitle}>Watch demo</span>
+                    <span className={styles.demoOptionDesc}>
+                      Play real pre-rendered captioned and dubbed output clips immediately.
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={styles.demoOptionCard}
+                    onClick={() => handleLoadDemoClip()}
+                  >
+                    <span className={styles.demoOptionTitle}>Try with demo clip</span>
+                    <span className={styles.demoOptionDesc}>
+                      Pre-fills a sample video and caption style so you only click Generate.
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={styles.demoOptionCard}
+                    onClick={closeDemoModal}
+                  >
+                    <span className={styles.demoOptionTitle}>Try by yourself</span>
+                    <span className={styles.demoOptionDesc}>
+                      Upload your own MP4, MOV, or WebM video and configure everything manually.
+                    </span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={styles.demoModalHeader}>
+                  <div>
+                    <h2 className={styles.demoModalTitle}>Demo output preview</h2>
+                    <p className={styles.demoModalSub}>{activeWatchDemo.description}</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close"
+                    className={styles.demoCloseBtn}
+                    onClick={closeDemoModal}
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className={styles.segmented} role="tablist" aria-label="Sample clips">
+                  {demos.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeWatchDemo.id === d.id}
+                      className={clsx(
+                        styles.segmentBtn,
+                        activeWatchDemo.id === d.id && styles.segmentBtnActive
+                      )}
+                      onClick={() => setWatchDemoId(d.id)}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className={styles.demoVideoWrap}>
+                  <video
+                    key={activeWatchDemo.id}
+                    src={activeWatchDemo.url}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className={styles.demoVideo}
+                  />
+                </div>
+
+                <div className={styles.demoPlayerFooter}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={styles.demoDownloadLink}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => setDemoModalMode('picker')}
+                    >
+                      Back
+                    </button>
+                    <a
+                      href={activeWatchDemo.url}
+                      download={`${activeWatchDemo.id}.mp4`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={styles.demoDownloadLink}
+                    >
+                      Download MP4
+                    </a>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    className="h-9 px-4"
+                    onClick={() => handleLoadDemoClip(activeWatchDemo)}
+                  >
+                    Try with this clip
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -66,7 +66,7 @@ const CUSTOM_PROVIDER_TEMPLATES = [
 export function buildBuiltinProviderConfigJson(params: BuiltinProviderConfigParams): string {
   const defaultModelId = params.sarvamModel.trim() || "sarvam-105b";
   const tokenFactoryModelIds = Array.from(
-    new Set([defaultModelId, "glm5.3-flash", "glm5.3"]),
+    new Set([defaultModelId, "glm5.3-flash"]),
   );
   const providerRules = params.sarvamConfigured
     ? [

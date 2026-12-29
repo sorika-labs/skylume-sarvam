@@ -9,6 +9,7 @@ import {
   deleteStudioJobFromSupabase,
   listStudioJobsFromSupabase,
   resolveUserFromAuthHeader,
+  uploadLocalFileToSupabaseStorage,
   upsertStudioJobToSupabase,
 } from "../supabase.js";
 import { dubVideoWithSarvam, translateTextSarvam } from "./dubbingEngine.js";
@@ -735,42 +736,75 @@ async function runPipelineJob(
       });
     }
 
-    // Stage 6: Persist final assets strictly to Cloudinary per-user folder (no Supabase Storage!)
+    // Stage 6: Persist final assets to Cloudinary primary, Supabase Storage fallback.
     const ownerFolder = project.ownerId
       ? project.ownerId.replace(/[^a-zA-Z0-9_-]/g, "")
       : "guest";
     const cldFolder = `apricity/users/${ownerFolder}/videos/${project.id}`;
+    const sbPrefix = `${ownerFolder}/${project.id}`;
     const finalVideoFile = fs.existsSync(renderedPath)
       ? renderedPath
       : fs.existsSync(clipPath)
         ? clipPath
         : null;
     let videoUploadedToCloud = false;
-    if (finalVideoFile && isCloudinaryConfigured()) {
-      addLog(project, "Uploading output video to Cloudinary...");
-      const cldUrl = await uploadFileToCloudinary(
-        finalVideoFile,
-        `${project.id}_${path.basename(finalVideoFile)}`,
-        "video",
-        cldFolder,
-      );
-      if (cldUrl) {
-        project.mediaUrl = cldUrl;
-        videoUploadedToCloud = true;
-        addLog(project, "Video saved on Cloudinary.");
-      } else {
-        addLog(project, "Cloudinary upload returned empty; keeping temporary local stream.");
+    if (finalVideoFile) {
+      if (isCloudinaryConfigured()) {
+        addLog(project, "Uploading output video to Cloudinary...");
+        const cldUrl = await uploadFileToCloudinary(
+          finalVideoFile,
+          `${project.id}_${path.basename(finalVideoFile)}`,
+          "video",
+          cldFolder,
+        );
+        if (cldUrl) {
+          project.mediaUrl = cldUrl;
+          videoUploadedToCloud = true;
+          addLog(project, "Video saved on Cloudinary.");
+        } else {
+          addLog(project, "Cloudinary upload failed; trying Supabase Storage fallback...");
+        }
+      }
+      if (!videoUploadedToCloud) {
+        const sbUrl = await uploadLocalFileToSupabaseStorage(
+          finalVideoFile,
+          `${sbPrefix}_${path.basename(finalVideoFile)}`,
+          "video/mp4",
+          "content-studio",
+        );
+        if (sbUrl) {
+          project.mediaUrl = sbUrl;
+          videoUploadedToCloud = true;
+          addLog(project, "Video saved on Supabase Storage fallback.");
+        } else {
+          addLog(project, "Cloud upload unavailable; keeping temporary local stream.");
+        }
       }
     }
-    if (fs.existsSync(srtPath) && isCloudinaryConfigured()) {
-      const cldSrt = await uploadFileToCloudinary(
-        srtPath,
-        `${project.id}_captions.srt`,
-        "raw",
-        cldFolder,
-      );
-      if (cldSrt) {
-        project.srtUrl = cldSrt;
+    if (fs.existsSync(srtPath)) {
+      let srtUploaded = false;
+      if (isCloudinaryConfigured()) {
+        const cldSrt = await uploadFileToCloudinary(
+          srtPath,
+          `${project.id}_captions.srt`,
+          "raw",
+          cldFolder,
+        );
+        if (cldSrt) {
+          project.srtUrl = cldSrt;
+          srtUploaded = true;
+        }
+      }
+      if (!srtUploaded) {
+        const sbSrt = await uploadLocalFileToSupabaseStorage(
+          srtPath,
+          `${sbPrefix}_captions.srt`,
+          "text/plain; charset=utf-8",
+          "content-studio",
+        );
+        if (sbSrt) {
+          project.srtUrl = sbSrt;
+        }
       }
     }
     if (videoUploadedToCloud) {
@@ -828,6 +862,40 @@ export function mountContentStudioRoutes(app: Hono): void {
   );
 
   cs.get("/templates", (c) => c.json({ templates: CAPTION_TEMPLATES }));
+
+  const DEMO_CLIPS: Record<
+    string,
+    {
+      id: string;
+      label: string;
+      description: string;
+      url: string;
+      defaultLanguage: string;
+      defaultTemplateId: CaptionTemplateId;
+      durationSec: number;
+    }
+  > = {
+    demo_captioned_output: {
+      id: "demo_captioned_output",
+      label: "Captioned 9:16",
+      description: "Pre-rendered vertical clip with animated Serif Glow captions.",
+      url: "https://res.cloudinary.com/pagdupbf/video/upload/v1798542300/apricity/demos/demo_captioned_output.mp4",
+      defaultLanguage: "Hindi",
+      defaultTemplateId: "raj_serif_glow",
+      durationSec: 30,
+    },
+    demo_dubbed_sample: {
+      id: "demo_dubbed_sample",
+      label: "Hindi to Tamil Dubbed",
+      description: "Sample Hindi clip dubbed into Tamil with Mayura and Bulbul.",
+      url: "https://res.cloudinary.com/pagdupbf/video/upload/v1798542304/apricity/demos/demo_dubbed_sample.mp4",
+      defaultLanguage: "Hindi",
+      defaultTemplateId: "raj_serif_glow",
+      durationSec: 30,
+    },
+  };
+
+  cs.get("/demos", (c) => c.json({ demos: Object.values(DEMO_CLIPS) }));
 
   cs.post("/inspect-url", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { url?: unknown };
@@ -955,6 +1023,7 @@ export function mountContentStudioRoutes(app: Hono): void {
       title?: unknown;
       sourceUrl?: unknown;
       sourceType?: unknown;
+      demoClipId?: unknown;
       uploadedFilename?: unknown;
       uploadedSizeBytes?: unknown;
       startTime?: unknown;
@@ -970,14 +1039,40 @@ export function mountContentStudioRoutes(app: Hono): void {
       instructions?: unknown;
     };
 
-    const sourceUrl = typeof body.sourceUrl === "string" ? body.sourceUrl.trim() : "";
-    const sourceType: "youtube" | "upload" = body.sourceType === "upload" ? "upload" : "youtube";
-    const uploadedFilename =
+    const rawDemoId = typeof body.demoClipId === "string" ? body.demoClipId.trim() : "";
+    const demoClip = rawDemoId && Object.hasOwn(DEMO_CLIPS, rawDemoId) ? DEMO_CLIPS[rawDemoId] : undefined;
+
+    let sourceUrl = typeof body.sourceUrl === "string" ? body.sourceUrl.trim() : "";
+    let sourceType: "youtube" | "upload" =
+      demoClip || body.sourceType === "upload" ? "upload" : "youtube";
+    let uploadedFilename =
       typeof body.uploadedFilename === "string"
         ? path.basename(body.uploadedFilename.trim())
         : undefined;
-    const uploadedSizeBytes =
+    let uploadedSizeBytes =
       typeof body.uploadedSizeBytes === "number" ? body.uploadedSizeBytes : undefined;
+
+    if (demoClip) {
+      try {
+        const resp = await fetch(demoClip.url);
+        if (!resp.ok) {
+          throw new Error(`Demo clip fetch failed (${resp.status})`);
+        }
+        const buf = Buffer.from(await resp.arrayBuffer());
+        if (buf.length === 0 || buf.length > MAX_UPLOAD_BYTES) {
+          throw new Error("Demo clip is empty or exceeds size limit.");
+        }
+        const fname = `demo_${demoClip.id}_${crypto.randomUUID().slice(0, 8)}.mp4`;
+        fs.writeFileSync(path.join(uploadsDir, fname), buf);
+        uploadedFilename = fname;
+        uploadedSizeBytes = buf.length;
+        sourceType = "upload";
+        sourceUrl = `${demoClip.label} (Demo)`;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Could not load demo clip.";
+        return c.json({ error: { message: msg } }, 502);
+      }
+    }
 
     if (sourceType === "youtube" && !sourceUrl) {
       return c.json({ error: { message: "Please paste a YouTube URL." } }, 400);
