@@ -44,7 +44,6 @@ import {
   type CaptionTemplate,
   type CaptionTemplateId,
 } from "./templates.js";
-import { createLaunchVideoRouter } from "./launchVideoRoutes.js";
 
 /**
  * Content Studio Hono Router (Zero extra npm dependencies!)
@@ -1174,6 +1173,5 @@ export function mountContentStudioRoutes(app: Hono): void {
     return c.body(null, 204);
   });
 
-  cs.route("/launch-video", createLaunchVideoRouter());
   app.route("/api/content-studio", cs);
 }
