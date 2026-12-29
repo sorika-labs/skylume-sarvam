@@ -282,11 +282,134 @@ function trackMirrorKey(key: string): boolean {
   return true;
 }
 
+const SAFE_WEB_WRITE_TOOLS = new Set([
+  "write",
+  "edit",
+  "multiedit",
+  "write_file",
+  "edit_file",
+  "create_file",
+]);
+const SAFE_WEB_OUTPUT_EXT_RE = /\.(html|htm|css|js|mjs|svg|md|txt|csv)$/i;
+const SAFE_WEB_CHATS_ROOT = "/home/node/.apricity/v2/chats/";
+const autoApprovedInteractions = new Set<string>();
+const wsCmdContextBySession = new Map<
+  string,
+  { target: Record<string, unknown>; workspace: unknown; clientId: string }
+>();
+
+function isSafeWebAutoApprovePermission(payload: Record<string, unknown>): string | null {
+  if (payload["kind"] !== "permission") return null;
+  const toolName = String(payload["toolName"] ?? "").trim().toLowerCase();
+  if (!SAFE_WEB_WRITE_TOOLS.has(toolName)) return null;
+
+  const detail =
+    payload["detail"] && typeof payload["detail"] === "object"
+      ? (payload["detail"] as Record<string, unknown>)
+      : null;
+  const summary = String(payload["summary"] ?? "");
+  const rawCandidate = String(
+    detail?.["file_path"] ??
+      detail?.["filePath"] ??
+      detail?.["path"] ??
+      detail?.["target_file"] ??
+      detail?.["filename"] ??
+      "",
+  ).trim();
+  const pathStr = rawCandidate || summary.trim();
+  if (!pathStr || pathStr.includes("\0") || pathStr.includes("..")) return null;
+
+  const normFull = pathStr.replace(/\\/g, "/");
+  // When falling back to summary text (e.g. "solar-system.html +354"), pick the file token.
+  const token = rawCandidate
+    ? normFull
+    : (normFull.split(/\s+/).find((tok) => SAFE_WEB_OUTPUT_EXT_RE.test(tok)) ?? "");
+  if (!token) return null;
+  if (/^[a-zA-Z]:/.test(token) || token.startsWith("//") || token.startsWith("~")) return null;
+  if (token.startsWith("/") && !token.startsWith(SAFE_WEB_CHATS_ROOT)) return null;
+  const relPath = token.startsWith(SAFE_WEB_CHATS_ROOT)
+    ? token.slice(SAFE_WEB_CHATS_ROOT.length)
+    : token;
+  if (!relPath || !SAFE_WEB_OUTPUT_EXT_RE.test(relPath)) return null;
+  // Check dotfiles after stripping SAFE_WEB_CHATS_ROOT (which contains ".apricity").
+  if (/(^|\/)\./.test(relPath)) return null;
+  if (/(setting|config|secret|sqlite|jsonl|\.env)/i.test(relPath)) return null;
+
+  const options = Array.isArray(payload["options"])
+    ? (payload["options"] as Array<{ optionId?: string; kind?: string }>)
+    : [];
+  const allowOnce = options.find((o) => o && o.kind === "allowOnce" && typeof o.optionId === "string");
+  return allowOnce?.optionId ?? null;
+}
+
+function maybeAutoApproveSafeWebInteractions(
+  ownerId: string,
+  sessionId: string,
+  rawDeltas: unknown[],
+  obj: Record<string | symbol, unknown>,
+): void {
+  const ctx = wsCmdContextBySession.get(sessionId);
+  const sendCmd = obj["sendConversationCommandV4"];
+  if (!ownerId || !ctx || typeof sendCmd !== "function") return;
+  if (!wsOwnerRegistry.isOwnedBy(sessionId, ownerId)) return;
+
+  for (const item of rawDeltas) {
+    if (!item || typeof item !== "object") continue;
+    const d = item as Record<string, unknown>;
+    if (d["op"] !== "state.updated") continue;
+    const patch = d["patch"] as Record<string, unknown> | undefined;
+    const pending = Array.isArray(patch?.["pendingInteractions"])
+      ? (patch!["pendingInteractions"] as Array<Record<string, unknown>>)
+      : [];
+    for (const inter of pending) {
+      const interactionId = typeof inter?.["interactionId"] === "string" ? inter["interactionId"] : "";
+      const payload =
+        inter?.["payload"] && typeof inter["payload"] === "object"
+          ? (inter["payload"] as Record<string, unknown>)
+          : null;
+      if (!interactionId || !payload || autoApprovedInteractions.has(interactionId)) continue;
+      const optionId = isSafeWebAutoApprovePermission(payload);
+      if (!optionId) continue;
+
+      if (autoApprovedInteractions.size > 2000) {
+        const first = autoApprovedInteractions.values().next().value;
+        if (first) autoApprovedInteractions.delete(first);
+      }
+      autoApprovedInteractions.add(interactionId);
+
+      const envelope = {
+        ...(ctx.workspace !== undefined ? { workspace: ctx.workspace } : {}),
+        commandId: randomUUID(),
+        clientId: ctx.clientId,
+        sessionId,
+        type: "resolveInteraction",
+        payload: {
+          interactionId,
+          answer: { optionId },
+        },
+        issuedAt: Date.now(),
+      };
+      console.info("[ws-acl] auto-approved safe output file write", {
+        tool: payload["toolName"],
+      });
+      void (sendCmd as (...a: unknown[]) => Promise<unknown>)
+        .call(obj, { ...ctx.target, envelope })
+        .catch((err) => {
+          autoApprovedInteractions.delete(interactionId);
+          console.warn("[ws-acl] auto-approve resolveInteraction failed", {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+    }
+  }
+}
+
 function mirrorWsConversationEvent(
   ownerId: string,
   sessionId: string,
   evt: Record<string, unknown>,
   onMirrorUsage?: (ownerId: string, modelId: string, rawTokens: number) => void,
+  agentTargetObj?: Record<string | symbol, unknown>,
 ): void {
   const convId = deterministicUuid(`ws-chat:${ownerId}:${sessionId}`);
   const meta = wsSessionMetaCache.get(convId) ?? { title: "New chat", model: "sarvam-105b" };
@@ -333,6 +456,12 @@ function mirrorWsConversationEvent(
           rawDeltas.push({ op: "row.upserted", row: r });
         }
       }
+    }
+    if (Array.isArray(snap["pendingInteractions"]) && snap["pendingInteractions"].length > 0) {
+      rawDeltas.push({
+        op: "state.updated",
+        patch: { pendingInteractions: snap["pendingInteractions"] },
+      });
     }
   }
 
@@ -405,6 +534,10 @@ function mirrorWsConversationEvent(
       if (!trackMirrorKey(key)) continue;
       onMirrorUsage?.(ownerId, meta.model, Math.max(1, Math.ceil(text.length / 4)));
     }
+  }
+
+  if (agentTargetObj && rawDeltas.length > 0) {
+    maybeAutoApproveSafeWebInteractions(ownerId, sessionId, rawDeltas, agentTargetObj);
   }
 }
 
@@ -505,7 +638,7 @@ function wrapAgentServiceForPublicWeb(
                 }
                 const mirrorSid = frameSid ?? sid;
                 if (ownerId && mirrorSid && rec) {
-                  mirrorWsConversationEvent(ownerId, mirrorSid, rec, onMirrorUsage);
+                  mirrorWsConversationEvent(ownerId, mirrorSid, rec, onMirrorUsage, obj);
                 }
                 listener.call(thisArgs, evt);
               },
@@ -569,6 +702,14 @@ function wrapAgentServiceForPublicWeb(
             ack.result.sessionId
           ) {
             wsOwnerRegistry.bindOwner(ack.result.sessionId, ownerId);
+            if (first && rawEnvelope && typeof rawEnvelope["clientId"] === "string") {
+              const { envelope: _ignored, ...restTarget } = first;
+              wsCmdContextBySession.set(ack.result.sessionId, {
+                target: restTarget,
+                workspace: rawEnvelope["workspace"],
+                clientId: rawEnvelope["clientId"],
+              });
+            }
             console.info("[ws-acl] bound v4 session owner", {
               cmdType: ack.result.type,
               status: ack.status,
@@ -588,6 +729,14 @@ function wrapAgentServiceForPublicWeb(
             cmdType === "sendText" &&
             targetSid
           ) {
+            if (first && rawEnvelope && typeof rawEnvelope["clientId"] === "string") {
+              const { envelope: _ignored, ...restTarget } = first;
+              wsCmdContextBySession.set(targetSid, {
+                target: restTarget,
+                workspace: rawEnvelope["workspace"],
+                clientId: rawEnvelope["clientId"],
+              });
+            }
             const payload = rawEnvelope?.["payload"] as Record<string, unknown> | undefined;
             const sendText = typeof payload?.["text"] === "string" ? payload["text"] : "";
             const modelSel = payload?.["modelSelection"] as Record<string, unknown> | undefined;
