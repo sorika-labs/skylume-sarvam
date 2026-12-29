@@ -64,6 +64,7 @@ import {
   createCloudProjectInSupabase,
   deleteCloudProjectInSupabase,
   deleteConversationFromSupabase,
+  renameConversationInSupabase,
   fetchDailyUsageFromSupabase,
   fetchPersonalizationFromSupabase,
   getConversationOwnerFromSupabase,
@@ -1331,6 +1332,25 @@ export function createHttpServer(
     return c.json({ messages: messages ?? [] });
   });
 
+  app.patch("/api/chats/:id", async (c) => {
+    const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
+    if (!user) {
+      return c.json({ error: "Please sign in to rename chats." }, 401);
+    }
+    const id = c.req.param("id").trim();
+    const body = (await c.req.json().catch(() => null)) as { title?: unknown } | null;
+    const title = typeof body?.title === "string" ? body.title.trim().slice(0, 120) : "";
+    if (!id || !title) {
+      return c.json({ error: "Missing conversation id or title." }, 400);
+    }
+    const mirroredId = deterministicUuid(`ws-chat:${user.id}:${id}`);
+    await Promise.all([
+      renameConversationInSupabase(id, user.id, title),
+      mirroredId !== id ? renameConversationInSupabase(mirroredId, user.id, title) : Promise.resolve(true),
+    ]);
+    return c.json({ ok: true, title });
+  });
+
   app.delete("/api/chats/:id", async (c) => {
     const user = await resolveUserFromAuthHeader(c.req.header("authorization"));
     if (!user) {
@@ -1340,7 +1360,11 @@ export function createHttpServer(
     if (!id) {
       return c.json({ error: "Missing conversation id." }, 400);
     }
-    await deleteConversationFromSupabase(id, user.id);
+    const mirroredId = deterministicUuid(`ws-chat:${user.id}:${id}`);
+    await Promise.all([
+      deleteConversationFromSupabase(id, user.id),
+      mirroredId !== id ? deleteConversationFromSupabase(mirroredId, user.id) : Promise.resolve(true),
+    ]);
     return c.json({ ok: true });
   });
 

@@ -7,6 +7,7 @@ import { useResolvedRemoteWorkspaceSessionId } from "@/hooks/useResolvedRemoteWo
 import { useApricitySessionStore } from "@/store/apricitySessionStore.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
 import { toast } from "@/components/ui/toast.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import { logger } from "@/logger.js";
 
 /** UI 命令适配：复用原 Host 入口，成功后仅处理本窗口展示，不保存会话事实。 */
@@ -43,11 +44,20 @@ export function useProjectTaskActions(task: ProjectTask, refresh: () => Promise<
   );
   const rename = useCallback(
     async (_id: string, title: string) => {
-      const result = await mutate({ kind: "rename", title });
+      const cleanTitle = title.trim();
+      const result = await mutate({ kind: "rename", title: cleanTitle });
+      if (!isDesktopRuntime() && cleanTitle) {
+        await fetch(`/api/chats/${encodeURIComponent(task.taskId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: cleanTitle }),
+        }).catch(() => {});
+        window.dispatchEvent(new Event("apricity-cloud-chats-changed"));
+      }
       await refresh();
       return result ?? null;
     },
-    [mutate, refresh],
+    [mutate, refresh, task.taskId],
   );
   const pin = useCallback(
     async (_id: string, pinned: boolean) => {
@@ -71,6 +81,16 @@ export function useProjectTaskActions(task: ProjectTask, refresh: () => Promise<
   );
   const archive = useCallback(async () => {
     try {
+      if (!isDesktopRuntime()) {
+        await mutate({ kind: "delete" });
+        await fetch(`/api/chats/${encodeURIComponent(task.taskId)}`, {
+          method: "DELETE",
+        }).catch(() => {});
+        removeTaskState(task.workspacePath, task.taskId, task.workspaceIdentity);
+        window.dispatchEvent(new Event("apricity-cloud-chats-changed"));
+        await refresh();
+        return null;
+      }
       const result = await mutate({ kind: "archive", archived: !task.archived });
       // 重构漏掉了归档后的 UI 清理，导致侧栏消失而主区继续显示；与 Header 保持同一语义。
       if (!task.archived) removeTaskState(task.workspacePath, task.taskId, task.workspaceIdentity);

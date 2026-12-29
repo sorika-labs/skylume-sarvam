@@ -236,10 +236,25 @@ export function TaskGroupedView({
       mutation,
       getTaskRemoteSessionId(task),
     );
-    if (mutation.kind === "archive" && mutation.archived)
+    if (mutation.kind === "delete" || (mutation.kind === "archive" && mutation.archived))
       useApricitySessionStore
         .getState()
         .removeTaskState(task.workspacePath, task.taskId, task.workspaceIdentity);
+    if (!isDesktopRuntime()) {
+      if (mutation.kind === "delete") {
+        await fetch(`/api/chats/${encodeURIComponent(task.taskId)}`, {
+          method: "DELETE",
+        }).catch(() => {});
+        window.dispatchEvent(new Event("apricity-cloud-chats-changed"));
+      } else if (mutation.kind === "rename") {
+        await fetch(`/api/chats/${encodeURIComponent(task.taskId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: mutation.title }),
+        }).catch(() => {});
+        window.dispatchEvent(new Event("apricity-cloud-chats-changed"));
+      }
+    }
     await refresh();
     return result;
   };
@@ -270,9 +285,23 @@ export function TaskGroupedView({
       onSelect(path, id, identity, task ? getTaskRemoteSessionId(task) : undefined, task?.unreadAt);
     },
     onCloseTask: (task: ProjectTask) =>
-      action(() => mutate(task, { kind: "archive", archived: true }), "taskList.archiveFailed"),
+      action(
+        () =>
+          mutate(
+            task,
+            !isDesktopRuntime() ? { kind: "delete" } : { kind: "archive", archived: true },
+          ),
+        "taskList.archiveFailed",
+      ),
     onArchiveTask: (task: ProjectTask) =>
-      action(() => mutate(task, { kind: "archive", archived: true }), "taskList.archiveFailed"),
+      action(
+        () =>
+          mutate(
+            task,
+            !isDesktopRuntime() ? { kind: "delete" } : { kind: "archive", archived: true },
+          ),
+        "taskList.archiveFailed",
+      ),
     onOpenFileTree: presentation.onOpenTaskFiles
       ? (task: ProjectTask) =>
           action(() => presentation.onOpenTaskFiles!(task, getTaskRemoteSessionId(task)))

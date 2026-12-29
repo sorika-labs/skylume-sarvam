@@ -1,4 +1,4 @@
-import { Check, Copy, History, Search, Trash2, X } from "lucide-react";
+import { Check, Copy, History, Pencil, Search, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { RichMarkdownMessage } from "./RichMarkdownMessage.js";
 
@@ -49,6 +49,8 @@ export function CloudTaskListRows({
   const [chats, setChats] = useState<CloudConversation[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
 
   const fetchList = useCallback(async () => {
     try {
@@ -72,9 +74,26 @@ export function CloudTaskListRows({
   useEffect(() => {
     void fetchList();
     const onAuth = () => void fetchList();
+    const onChanged = () => void fetchList();
     window.addEventListener("apricity-auth-change", onAuth);
-    return () => window.removeEventListener("apricity-auth-change", onAuth);
+    window.addEventListener("apricity-cloud-chats-changed", onChanged);
+    return () => {
+      window.removeEventListener("apricity-auth-change", onAuth);
+      window.removeEventListener("apricity-cloud-chats-changed", onChanged);
+    };
   }, [fetchList]);
+
+  const commitRename = useCallback(async (id: string) => {
+    const clean = editingTitle.trim().slice(0, 120);
+    setEditingId(null);
+    if (!clean) return;
+    setChats((prev) => prev.map((x) => (x.id === id ? { ...x, title: clean } : x)));
+    await fetch(`/api/chats/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: clean }),
+    }).catch(() => {});
+  }, [editingTitle]);
 
   const excludeSet = new Set(excludeTitles.map((t) => t.trim().toLowerCase()).filter(Boolean));
   const visible = chats.filter((c) => !excludeSet.has((c.title || "").trim().toLowerCase()));
@@ -99,29 +118,76 @@ export function CloudTaskListRows({
     <div className="space-y-0.5 px-1 pb-2">
       {visible.map((chat) => (
         <div key={chat.id} className="group relative flex items-center">
-          <button
-            type="button"
-            onClick={() => setSelectedId(chat.id)}
-            className="flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 pr-7 text-left text-[13px] text-foreground transition hover:bg-selected/70"
-          >
-            <span className="min-w-0 flex-1 truncate">{chat.title || "Untitled chat"}</span>
-            <span className="shrink-0 text-[11px] tabular-nums text-foreground-subtlest group-hover:hidden">
-              {formatCompactAge(chat.updated_at || chat.created_at)}
-            </span>
-          </button>
-          <button
-            type="button"
-            aria-label={`Delete ${chat.title}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              void fetch(`/api/chats/${encodeURIComponent(chat.id)}`, { method: "DELETE" }).then(() =>
-                setChats((prev) => prev.filter((x) => x.id !== chat.id)),
-              );
-            }}
-            className="absolute right-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-foreground-subtlest opacity-0 transition hover:bg-selected hover:text-destructive group-hover:opacity-100"
-          >
-            <Trash2 className="size-3.5" aria-hidden="true" />
-          </button>
+          {editingId === chat.id ? (
+            <form
+              className="flex min-h-[34px] w-full items-center gap-1 rounded-lg border border-border bg-input px-2 py-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void commitRename(chat.id);
+              }}
+            >
+              <input
+                autoFocus
+                type="text"
+                value={editingTitle}
+                onChange={(e) => setEditingTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setEditingId(null);
+                }}
+                onBlur={() => void commitRename(chat.id)}
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none"
+              />
+              <button
+                type="submit"
+                aria-label="Save name"
+                className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-foreground-subtle hover:bg-selected hover:text-foreground"
+              >
+                <Check className="size-3.5" aria-hidden="true" />
+              </button>
+            </form>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setSelectedId(chat.id)}
+                className="flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 pr-14 text-left text-[13px] text-foreground transition hover:bg-selected/70"
+              >
+                <span className="min-w-0 flex-1 truncate">{chat.title || "Untitled chat"}</span>
+                <span className="shrink-0 text-[11px] tabular-nums text-foreground-subtlest group-hover:hidden">
+                  {formatCompactAge(chat.updated_at || chat.created_at)}
+                </span>
+              </button>
+              <div className="absolute right-1 flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
+                <button
+                  type="button"
+                  aria-label={`Rename ${chat.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingTitle(chat.title || "");
+                    setEditingId(chat.id);
+                  }}
+                  className="flex size-6 cursor-pointer items-center justify-center rounded-md text-foreground-subtlest transition hover:bg-selected hover:text-foreground"
+                >
+                  <Pencil className="size-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${chat.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void fetch(`/api/chats/${encodeURIComponent(chat.id)}`, {
+                      method: "DELETE",
+                    }).then((res) => {
+                      if (res.ok) setChats((prev) => prev.filter((x) => x.id !== chat.id));
+                    });
+                  }}
+                  className="flex size-6 cursor-pointer items-center justify-center rounded-md text-foreground-subtlest transition hover:bg-selected hover:text-destructive"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </>
+          )}
         </div>
       ))}
       <CloudHistoryModal

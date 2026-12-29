@@ -988,3 +988,34 @@ export async function deleteConversationFromSupabase(
     return false;
   }
 }
+
+export async function renameConversationInSupabase(
+  conversationId: string,
+  ownerId: string,
+  title: string,
+): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  const cleanTitle = title.trim().slice(0, 120);
+  if (!cfg || !conversationId || !ownerId || !cleanTitle) return false;
+  try {
+    const resp = await fetch(
+      `${cfg.url}/rest/v1/conversations?id=eq.${encodeURIComponent(conversationId)}&owner_id=eq.${encodeURIComponent(ownerId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify({
+          title: cleanTitle,
+          updated_at: new Date().toISOString(),
+        }),
+      },
+    );
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}

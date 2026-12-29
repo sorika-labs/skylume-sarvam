@@ -59,6 +59,7 @@ import {
   isConversationSharePath,
   resolveConversationShareCodeFromPath,
 } from "./share/conversationShareRoute.js";
+import { PrivacyPolicyPage, TermsPage } from "./legal/LegalPages.js";
 import type {
   WebRemoteControlFailure,
   WebRemoteControlFailureReason,
@@ -1865,6 +1866,22 @@ async function bootstrapExternalRelayWebRemoteControl(
 }
 
 async function bootstrapWebApp() {
+  const cleanPath = window.location.pathname.replace(/\/+$/, "") || "/";
+  if (cleanPath === "/privacy" || cleanPath === "/privacy-policy") {
+    document.documentElement.classList.remove("dark", "theme-apricity-dark");
+    document.documentElement.classList.add("theme-apricity-light");
+    document.title = "Privacy Policy - Apricity";
+    root.render(<PrivacyPolicyPage />);
+    return;
+  }
+  if (cleanPath === "/terms" || cleanPath === "/terms-and-conditions") {
+    document.documentElement.classList.remove("dark", "theme-apricity-dark");
+    document.documentElement.classList.add("theme-apricity-light");
+    document.title = "Terms & Conditions - Apricity";
+    root.render(<TermsPage />);
+    return;
+  }
+
   installApiAuthInterceptor();
   const params = new URLSearchParams(window.location.search);
   if (isWebRemoteControlRoute()) {

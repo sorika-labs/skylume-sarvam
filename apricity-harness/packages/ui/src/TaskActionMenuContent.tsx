@@ -1,3 +1,5 @@
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
+
 interface TaskActionMenuItemProps {
   children: React.ReactNode;
   "data-testid"?: string;
@@ -117,7 +119,9 @@ export function TaskActionMenuContent({
             }
           }}
         >
-          {intl.formatMessage({ id: isArchived ? "taskList.unarchive" : "taskList.archive" })}
+          {!isDesktopRuntime()
+            ? intl.formatMessage({ id: "common.delete" })
+            : intl.formatMessage({ id: isArchived ? "taskList.unarchive" : "taskList.archive" })}
         </Item>
       ) : null}
       <Item

@@ -1,4 +1,5 @@
 import { SidebarNativeTooltip } from "@/ControlHintTooltip.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import type { ProjectTask as ApricityTaskMeta } from "@/project-sidebar/contract.js";
 
 import {
@@ -140,7 +141,9 @@ export function GroupedTaskContextMenuContent({
             }
           }}
         >
-          {intl.formatMessage({ id: "taskList.archive" })}
+          {!isDesktopRuntime()
+            ? intl.formatMessage({ id: "common.delete" })
+            : intl.formatMessage({ id: "taskList.archive" })}
         </ContextMenuItem>
       </SidebarNativeTooltip>
       <SidebarNativeTooltip>

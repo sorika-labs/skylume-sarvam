@@ -11,7 +11,9 @@ import {
   Moon,
   Pin,
   Smartphone,
+  Trash2,
 } from "lucide-react";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import { isCronTask, isOffPeakTask, type ApricityTaskMeta } from "@apricity/shared";
 import {
   TID_TASK_ARCHIVE,
@@ -454,13 +456,12 @@ export const MemoTaskItem = memo(function TaskListItem({
       {intl.formatMessage({ id: "taskList.remoteConnectionUnknown" })}
     </Badge>
   ) : null;
-  const archiveLabel = intl.formatMessage({
-    id: isArchiveConfirming
-      ? "common.confirm"
-      : isArchived
-        ? "taskList.unarchive"
-        : "taskList.archive",
-  });
+  const isWeb = !isDesktopRuntime();
+  const archiveLabel = isArchiveConfirming
+    ? intl.formatMessage({ id: "common.confirm" })
+    : isWeb
+      ? intl.formatMessage({ id: "common.delete" })
+      : intl.formatMessage({ id: isArchived ? "taskList.unarchive" : "taskList.archive" });
   const taskTitleWithChanges = formatTaskTitleWithChanges(taskTitle, taskChangeSummary, intl);
   const workspaceLabel = getPathLeaf(task.workspacePath);
   const taskItemKey = `${buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity)}:${task.taskId}`;
@@ -532,7 +533,7 @@ export const MemoTaskItem = memo(function TaskListItem({
             // 远端任务使用 cloud 语义图标，避免用户误把远端归档当成本地归档。
             <CloudUpload className="h-3.5 w-3.5" />
           ) : (
-            <Archive className="h-3.5 w-3.5" />
+            {isWeb ? <Trash2 className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
           )}
         </TaskRowActionButton>
       )}

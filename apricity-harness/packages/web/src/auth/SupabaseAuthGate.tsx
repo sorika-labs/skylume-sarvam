@@ -705,8 +705,17 @@ export function SupabaseAuthGate({ children }: { children: ReactNode }) {
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between text-[12.5px] text-[#94a3b8]">
-              <span>© 2026 Apricity</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[#94a3b8]">
+              <div className="flex items-center gap-2.5">
+                <span>© 2026 Apricity</span>
+                <span aria-hidden="true">·</span>
+                <a href="/privacy" className="text-[#64748b] no-underline hover:text-[#0f172a]">
+                  Privacy
+                </a>
+                <a href="/terms" className="text-[#64748b] no-underline hover:text-[#0f172a]">
+                  Terms
+                </a>
+              </div>
               <span className="inline-flex items-center gap-1.5 text-[#64748b]">
                 <Globe className="size-3.5" />
                 <span>ENG</span>
