@@ -82,13 +82,16 @@ export function useProjectTaskActions(task: ProjectTask, refresh: () => Promise<
   const archive = useCallback(async () => {
     try {
       if (!isDesktopRuntime()) {
-        await mutate({ kind: "delete" });
-        await fetch(`/api/chats/${encodeURIComponent(task.taskId)}`, {
-          method: "DELETE",
-        }).catch(() => {});
+        const [localRes] = await Promise.allSettled([
+          mutate({ kind: "delete" }),
+          fetch(`/api/chats/${encodeURIComponent(task.taskId)}`, { method: "DELETE" }),
+        ]);
+        if (localRes.status === "rejected") {
+          await mutate({ kind: "archive", archived: true }).catch(() => {});
+        }
         removeTaskState(task.workspacePath, task.taskId, task.workspaceIdentity);
         window.dispatchEvent(new Event("apricity-cloud-chats-changed"));
-        await refresh();
+        await refresh().catch(() => {});
         return null;
       }
       const result = await mutate({ kind: "archive", archived: !task.archived });

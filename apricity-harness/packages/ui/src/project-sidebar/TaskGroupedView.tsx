@@ -230,30 +230,52 @@ export function TaskGroupedView({
     return () => cancelAnimationFrame(frame);
   }, [draftFocusVersion, draftGroupId, drag.root]);
   const mutate = async (task: ProjectTask, mutation: ProjectTaskMutation) => {
+    if (!isDesktopRuntime() && mutation.kind === "delete") {
+      const remoteSid = getTaskRemoteSessionId(task);
+      const [localRes, cloudRes] = await Promise.allSettled([
+        mutateProjectTask({ service, controller }, task, { kind: "delete" }, remoteSid),
+        fetch(`/api/chats/${encodeURIComponent(task.taskId)}`, { method: "DELETE" }),
+      ]);
+      // If SQLite deleteTask rejects (e.g. active/legacy task), archive it locally so it leaves the list.
+      if (localRes.status === "rejected") {
+        await mutateProjectTask(
+          { service, controller },
+          task,
+          { kind: "archive", archived: true },
+          remoteSid,
+        ).catch(() => {});
+      }
+      useApricitySessionStore
+        .getState()
+        .removeTaskState(task.workspacePath, task.taskId, task.workspaceIdentity);
+      window.dispatchEvent(new Event("apricity-cloud-chats-changed"));
+      await refresh().catch(() => {});
+      if (
+        localRes.status === "rejected" &&
+        (cloudRes.status === "rejected" || !cloudRes.value.ok)
+      ) {
+        return null;
+      }
+      return null;
+    }
+
     const result = await mutateProjectTask(
       { service, controller },
       task,
       mutation,
       getTaskRemoteSessionId(task),
     );
-    if (mutation.kind === "delete" || (mutation.kind === "archive" && mutation.archived))
+    if (mutation.kind === "archive" && mutation.archived)
       useApricitySessionStore
         .getState()
         .removeTaskState(task.workspacePath, task.taskId, task.workspaceIdentity);
-    if (!isDesktopRuntime()) {
-      if (mutation.kind === "delete") {
-        await fetch(`/api/chats/${encodeURIComponent(task.taskId)}`, {
-          method: "DELETE",
-        }).catch(() => {});
-        window.dispatchEvent(new Event("apricity-cloud-chats-changed"));
-      } else if (mutation.kind === "rename") {
-        await fetch(`/api/chats/${encodeURIComponent(task.taskId)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: mutation.title }),
-        }).catch(() => {});
-        window.dispatchEvent(new Event("apricity-cloud-chats-changed"));
-      }
+    if (!isDesktopRuntime() && mutation.kind === "rename") {
+      await fetch(`/api/chats/${encodeURIComponent(task.taskId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: mutation.title }),
+      }).catch(() => {});
+      window.dispatchEvent(new Event("apricity-cloud-chats-changed"));
     }
     await refresh();
     return result;
