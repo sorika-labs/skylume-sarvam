@@ -532,8 +532,10 @@ export const MemoTaskItem = memo(function TaskListItem({
             // 本地和远端 task 混排时，统一 archive 图标无法提示操作会落在哪个 sqlite。
             // 远端任务使用 cloud 语义图标，避免用户误把远端归档当成本地归档。
             <CloudUpload className="h-3.5 w-3.5" />
+          ) : isWeb ? (
+            <Trash2 className="h-3.5 w-3.5" />
           ) : (
-            {isWeb ? <Trash2 className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+            <Archive className="h-3.5 w-3.5" />
           )}
         </TaskRowActionButton>
       )}
