@@ -104,7 +104,7 @@ export function buildBuiltinProviderConfigJson(params: BuiltinProviderConfigPara
             contextWindow: 131072,
             inputFormat: {
               supportsText: true,
-              supportsImage: true,
+              supportsImage: modelId === "glm5.3-flash",
               supportsVideo: false,
               supportsAudio: false,
               supportsPdf: true,

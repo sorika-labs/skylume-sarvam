@@ -1,6 +1,7 @@
 import { CalendarClock, Film } from "lucide-react";
 import { memo } from "react";
 import { TID_AUTOMATIONS_OPEN } from "@apricity/shared/test-ids";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import type { ProjectSidebarProps } from "@/project-sidebar/contract.js";
 import { Button } from "@/components/ui/button.js";
 import { NewTaskButtonGroup } from "@/NewTaskButtonGroup.js";
@@ -41,8 +42,8 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
       {/* Relay V2 远控：当前电脑是项目与任务的上一级，放在导航首行；手机端占用原顶部留白。 */}
       {deviceNavigation ? <WebRemoteControlDeviceHeader navigation={deviceNavigation} /> : null}
       <NewTaskButtonGroup onCreateTask={onCreate} />
-      {/* 远控主视图会把自动化和插件市场重置为聊天；入口必须一同隐藏，避免点击无效。 */}
-      {!props.isWebRemoteControl && props.onOpenAutomations ? (
+      {/* Automations stay desktop-only; hidden on Web remote and public Web workspace. */}
+      {isDesktopRuntime() && !props.isWebRemoteControl && props.onOpenAutomations ? (
         <Button
           variant="ghost"
           size="lg"

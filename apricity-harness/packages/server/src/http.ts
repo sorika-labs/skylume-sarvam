@@ -1496,8 +1496,43 @@ export function createHttpServer(
         ? requestedEffort
         : "none";
     // Strict per-user personalization & anti-bypass guard in public web mode.
-    const authedUser = await resolveUserFromAuthHeader(c.req.header("authorization"));
-    if (isPublicWebMode) {
+    // Internal loopback calls from apricity-cli (Bearer server-managed, no proxy headers,
+    // loopback host & socket) are permitted so the full Root workspace works seamlessly.
+    const authHeader = c.req.header("authorization")?.trim() ?? "";
+    const hasProxyHeader = Boolean(
+      c.req.header("x-forwarded-for") ||
+        c.req.header("x-real-ip") ||
+        c.req.header("cf-connecting-ip") ||
+        c.req.header("forwarded"),
+    );
+    const reqUrlHost = (() => {
+      try {
+        return new URL(c.req.url).hostname.toLowerCase();
+      } catch {
+        return "";
+      }
+    })();
+    const rawRemoteAddr =
+      (
+        c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined
+      )?.incoming?.socket?.remoteAddress ?? "";
+    const isLoopbackAddr =
+      !rawRemoteAddr ||
+      rawRemoteAddr === "127.0.0.1" ||
+      rawRemoteAddr === "::1" ||
+      rawRemoteAddr === "::ffff:127.0.0.1";
+    const isLoopbackHost =
+      reqUrlHost === "127.0.0.1" || reqUrlHost === "localhost" || reqUrlHost === "::1" || reqUrlHost === "[::1]";
+    const isInternalCliCall =
+      authHeader === "Bearer server-managed" &&
+      !hasProxyHeader &&
+      isLoopbackHost &&
+      isLoopbackAddr;
+
+    const authedUser = isInternalCliCall
+      ? null
+      : await resolveUserFromAuthHeader(authHeader || undefined);
+    if (isPublicWebMode && !isInternalCliCall) {
       if (!authedUser) {
         return c.json({ error: { message: "Sign in required.", type: "auth_error" } }, 401);
       }

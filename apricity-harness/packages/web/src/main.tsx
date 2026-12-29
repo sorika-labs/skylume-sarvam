@@ -47,7 +47,6 @@ import {
   SUPABASE_AUTH_STORAGE_KEY,
   SupabaseAuthGate,
 } from "./auth/SupabaseAuthGate.js";
-import { SupabaseWebApp } from "./SupabaseWebApp.js";
 import {
   ConversationShareLandingLoader,
   ConversationShareLandingStatus,
@@ -1886,20 +1885,11 @@ async function bootstrapWebApp() {
     return;
   }
 
-  // Option 2: Public Web app runs directly on Supabase + ImageKit + Cloudinary + Sarvam SSE
-  // (zero /ws, zero apricity-cli, zero db.sqlite). Legacy ?remote= and Desktop remain untouched.
+  // Public Web runs the full Apricity Root app over /ws, strictly isolated per verified
+  // Supabase user_id by wsOwnerRegistry ACL and server-side Z+ guardrails.
   if (!params.get("remote")) {
     document.documentElement.classList.remove("dark", "theme-apricity-dark");
     document.documentElement.classList.add("theme-apricity-light");
-    document.title = "Apricity";
-    root.render(
-      <AppErrorBoundary>
-        <SupabaseAuthGate>
-          <SupabaseWebApp />
-        </SupabaseAuthGate>
-      </AppErrorBoundary>,
-    );
-    return;
   }
 
   let bootstrap: WebBootstrapResult;
