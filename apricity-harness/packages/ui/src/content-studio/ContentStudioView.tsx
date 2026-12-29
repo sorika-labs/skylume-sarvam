@@ -30,8 +30,8 @@ const FALLBACK_DEMOS: DemoClipInfo[] = [
   },
   {
     id: 'demo_dubbed_sample',
-    label: 'Hindi to Tamil Dubbed',
-    description: 'Sample Hindi clip dubbed into Tamil with Mayura and Bulbul.',
+    label: 'Raw to Hindi Edited',
+    description: 'Sample raw clip edited with Hindi animated captions.',
     url: 'https://res.cloudinary.com/pagdupbf/video/upload/v1798542304/apricity/demos/demo_dubbed_sample.mp4',
     defaultLanguage: 'Hindi',
     defaultTemplateId: 'raj_serif_glow',
@@ -407,6 +407,7 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
     originalName: string
     sizeBytes: number
   } | null>(null)
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null)
   const [selectedDemo, setSelectedDemo] = useState<DemoClipInfo | null>(null)
   const [demos, setDemos] = useState<DemoClipInfo[]>(FALLBACK_DEMOS)
   const [demoModalMode, setDemoModalMode] = useState<'closed' | 'picker' | 'watch'>(() => {
@@ -478,9 +479,21 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
     return () => window.removeEventListener('keydown', onKey)
   }, [demoModalMode])
 
+  useEffect(() => {
+    return () => {
+      if (localPreviewUrl) {
+        URL.revokeObjectURL(localPreviewUrl)
+      }
+    }
+  }, [localPreviewUrl])
+
   const handleLoadDemoClip = (demo?: DemoClipInfo) => {
     const chosen =
       demo ?? demos.find((d) => d.id === 'demo_dubbed_sample') ?? demos[0] ?? FALLBACK_DEMOS[1]!
+    if (localPreviewUrl) {
+      URL.revokeObjectURL(localPreviewUrl)
+      setLocalPreviewUrl(null)
+    }
     setSourceType('upload')
     setUploadedMeta(null)
     setSelectedDemo(chosen)
@@ -534,8 +547,13 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
     if (!file) {return}
     setUploadError(null)
     setUploading(true)
-    // Read duration locally right in browser for instant range scrubber
+    // Keep object URL for instant inline video preview & read duration locally right in browser
+    if (localPreviewUrl) {
+      URL.revokeObjectURL(localPreviewUrl)
+    }
     const objUrl = URL.createObjectURL(file)
+    setSelectedDemo(null)
+    setLocalPreviewUrl(objUrl)
     const v = document.createElement('video')
     v.preload = 'metadata'
     v.src = objUrl
@@ -546,7 +564,6 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
         setStartSec(0)
         setEndSec(Math.min(d, 45))
       }
-      URL.revokeObjectURL(objUrl)
     }
     try {
       const meta = await uploadStudioMedia(file)
@@ -749,6 +766,29 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
 
               {inspectError ? <div className={styles.errorBox}>{inspectError}</div> : null}
               {uploadError ? <div className={styles.errorBox}>{uploadError}</div> : null}
+
+              {sourceType === 'upload' && (localPreviewUrl || selectedDemo) ? (
+                <div className={styles.inlinePreviewCard}>
+                  <video
+                    key={selectedDemo ? selectedDemo.url : localPreviewUrl!}
+                    src={selectedDemo ? selectedDemo.url : localPreviewUrl!}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className={styles.inlinePreviewVideo}
+                  />
+                  <div className={styles.inlinePreviewMeta}>
+                    <span className={styles.inlinePreviewName}>
+                      {selectedDemo
+                        ? `${selectedDemo.label} (Demo clip)`
+                        : uploadedMeta?.originalName ?? 'Selected video preview'}
+                    </span>
+                    <span className={styles.sectionHint}>
+                      {localDuration ? `Duration ${formatClock(localDuration)}` : 'Ready to preview'}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
 
               {sourceType === 'youtube' && inspecting ? (
                 <div className={styles.metaPreview} aria-busy="true" aria-label="Loading video info">

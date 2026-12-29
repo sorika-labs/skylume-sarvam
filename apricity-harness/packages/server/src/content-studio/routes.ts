@@ -886,8 +886,8 @@ export function mountContentStudioRoutes(app: Hono): void {
     },
     demo_dubbed_sample: {
       id: "demo_dubbed_sample",
-      label: "Hindi to Tamil Dubbed",
-      description: "Sample Hindi clip dubbed into Tamil with Mayura and Bulbul.",
+      label: "Raw to Hindi Edited",
+      description: "Sample raw clip edited with Hindi animated captions.",
       url: "https://res.cloudinary.com/pagdupbf/video/upload/v1798542304/apricity/demos/demo_dubbed_sample.mp4",
       defaultLanguage: "Hindi",
       defaultTemplateId: "raj_serif_glow",
