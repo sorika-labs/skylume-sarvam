@@ -512,6 +512,31 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
   }
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null
+  const prevActiveIdRef = useRef<string | null>(activeProjectId)
+  useEffect(() => {
+    const prev = prevActiveIdRef.current
+    prevActiveIdRef.current = activeProjectId
+    if (prev !== null && activeProjectId === null) {
+      setUploadedMeta(null)
+      setSelectedDemo(null)
+      setLocalPreviewUrl((oldUrl) => {
+        if (oldUrl) {URL.revokeObjectURL(oldUrl)}
+        return null
+      })
+      setLocalDuration(null)
+      setSourceUrl('')
+      setVideoMeta(null)
+      setInspectError(null)
+      setUploadError(null)
+      setTitle('')
+      setStartSec(0)
+      setEndSec(45)
+      setTranscriptText('')
+      setInstructions('')
+      setDubbingEnabled(false)
+      setCaptionsEnabled(true)
+    }
+  }, [activeProjectId])
   useEffect(() => {
     if (activeProject && demoModalMode === 'picker') {
       setDemoModalMode('closed')

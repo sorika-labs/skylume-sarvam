@@ -1160,7 +1160,10 @@ export function createHttpServer(
       return c.json({ error: "Please sign in to access your chats." }, 401);
     }
     const conversations = await listConversationsFromSupabase(user.id);
-    return c.json({ conversations: conversations ?? [] });
+    const visible = (conversations ?? []).filter(
+      (c) => c && c.model !== "ws-acl" && !String(c.title ?? "").startsWith("ws:"),
+    );
+    return c.json({ conversations: visible });
   });
 
   app.get("/api/chats/:id/messages", async (c) => {
