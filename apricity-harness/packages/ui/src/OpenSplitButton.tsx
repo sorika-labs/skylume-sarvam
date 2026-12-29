@@ -39,6 +39,7 @@ import {
   useFileApplications,
 } from "@/file-menu/index.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
+import { useOptionalServices } from "@/hooks/useServices.js";
 import { useFileContextActions } from "@/hooks/useFileContextActions.js";
 import { useWorkspaceOpenInEditorTarget } from "@/hooks/useWorkspaceOpenInEditorTarget.js";
 import { useApricityIntl } from "@/i18n/IntlProvider.js";
@@ -48,6 +49,32 @@ import { getFileManagerLabel } from "@/workspace-file-tree/helpers.js";
 import { getWorkspaceFileRelativePath } from "@/workspace-file-tree/model.js";
 import { resolveWorkspaceEditorSelection } from "@/lib/workspaceEditorSelection.js";
 import { logger } from "@/logger.js";
+
+const WEB_SANDBOX_HTML_EXT_RE = /\.(html|htm|svg)$/i;
+const WEB_PREVIEW_SAFE_EXT_RE = /\.(html|htm|svg|css|js|mjs|md|txt|csv)$/i;
+const WEB_PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function buildSandboxedPreviewBlobUrl(content: string, filePath: string): string {
+  const title = filePath.split(/[\\/]/).pop() || "Preview";
+  if (WEB_SANDBOX_HTML_EXT_RE.test(filePath)) {
+    // Opaque null origin via sandbox="allow-scripts" (no allow-same-origin) keeps
+    // interactive HTML/JS isolated from app cookies, localStorage, and auth tokens.
+    const wrapper = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtmlAttr(title)}</title>
+<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b0f19}iframe{display:block;width:100%;height:100%;border:0}</style>
+</head><body><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="${escapeHtmlAttr(title)}" srcdoc="${escapeHtmlAttr(content)}"></iframe></body></html>`;
+    return URL.createObjectURL(new Blob([wrapper], { type: "text/html;charset=utf-8" }));
+  }
+  return URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+}
 
 // 导出类型供共用时间线以 import type 引用（构建期擦除，不把 open-with 子树带进公开页 bundle）。
 export type OpenSplitButtonTarget =
@@ -104,6 +131,7 @@ export function OpenSplitButton({
 }: OpenSplitButtonProps) {
   const { intl } = useApricityIntl();
   const platform = usePlatform();
+  const services = useOptionalServices();
 
   const previewSource = target.type === "file" ? target.previewSource : undefined;
   const matchedOpenContext = useWorkspaceOpenInEditorTarget({
@@ -256,6 +284,10 @@ export function OpenSplitButton({
       return;
     }
     if (target.type === "website") {
+      if (!platform.canOpenLocalFiles && target.localPath && /^file:/i.test(target.url)) {
+        handleOpenExternal();
+        return;
+      }
       onOpenBrowserUrl?.(target.url);
       return;
     }
@@ -322,6 +354,51 @@ export function OpenSplitButton({
   };
 
   const handleOpenExternal = () => {
+    if (target.type === "website" && target.localPath && !platform.canOpenLocalFiles) {
+      const localPath = target.localPath.replace(/^file:\/\//i, "");
+      const fileService = services?.fileService;
+      const reportFailure = (error: unknown) => {
+        logger.warn("[OpenSplitButton] Failed to preview server file in web browser", {
+          path: localPath,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        toast(intl.formatMessage({ id: "chat.previewCards.openExternalFailed" }));
+      };
+      if (!fileService || !WEB_PREVIEW_SAFE_EXT_RE.test(localPath)) {
+        reportFailure("unsupported-web-preview");
+        return;
+      }
+      const popup = window.open("about:blank", "_blank");
+      if (popup) {
+        popup.opener = null;
+      }
+      void fileService
+        .readTextFile({
+          path: localPath,
+          offset: 0,
+          length: WEB_PREVIEW_MAX_BYTES,
+        })
+        .then((result) => {
+          if (result.isBinary) {
+            popup?.close();
+            reportFailure("binary-file");
+            return;
+          }
+          const blobUrl = buildSandboxedPreviewBlobUrl(result.content, localPath);
+          if (popup && !popup.closed) {
+            popup.location.replace(blobUrl);
+          } else {
+            window.open(blobUrl, "_blank", "noopener,noreferrer");
+          }
+          window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+        })
+        .catch((error: unknown) => {
+          popup?.close();
+          reportFailure(error);
+        });
+      return;
+    }
+
     if (target.type !== "website" || !target.localPath || !platform.openExternalFile) {
       platform.openExternal(target.type === "website" ? target.url : target.path);
       return;
