@@ -663,6 +663,7 @@ export async function dubVideoWithSarvam(
   );
 
   const args = [
+    "-nostdin",
     ...inputArgs,
     "-filter_complex",
     filterParts.join(";"),
@@ -682,7 +683,11 @@ export async function dubVideoWithSarvam(
     outputVideoPath,
   ];
 
-  await execFileAsync(tools.ffmpegPath, args, { timeout: 120_000, maxBuffer: 12 * 1024 * 1024 });
+  await execFileAsync(tools.ffmpegPath, args, {
+    timeout: 120_000,
+    killSignal: "SIGKILL",
+    maxBuffer: 12 * 1024 * 1024,
+  });
   const success = fs.existsSync(outputVideoPath) && fs.statSync(outputVideoPath).size > 0;
   return {
     ok: success,

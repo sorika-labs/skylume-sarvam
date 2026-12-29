@@ -282,7 +282,24 @@ export async function trimLocalVideo(
 ): Promise<void> {
   if (!tools.ffmpegPath) throw new Error("ffmpeg is required to trim local video.");
   const duration = Math.max(1, endSec - startSec);
+  const actualDuration = getAudioDurationSec(tools, inputPath, 0);
+
+  // Instant fast-path: if the uploaded clip already starts at 0 and fits inside the requested
+  // window, copy bytes directly instead of spawning ffmpeg on CPU-basic containers.
+  if (
+    startSec <= 0.25 &&
+    actualDuration > 0 &&
+    actualDuration <= endSec + 1.5 &&
+    /\.mp4$/i.test(inputPath)
+  ) {
+    fs.copyFileSync(inputPath, outputPath);
+    if (fs.existsSync(outputPath) && fs.statSync(outputPath).size > 16_000) {
+      return;
+    }
+  }
+
   const copyArgs = [
+    "-nostdin",
     "-y",
     "-ss",
     String(startSec),
@@ -299,7 +316,11 @@ export async function trimLocalVideo(
     outputPath,
   ];
   try {
-    await execFileAsync(tools.ffmpegPath, copyArgs, { timeout: 30_000, maxBuffer: 4 * 1024 * 1024 });
+    await execFileAsync(tools.ffmpegPath, copyArgs, {
+      timeout: 20_000,
+      killSignal: "SIGKILL",
+      maxBuffer: 4 * 1024 * 1024,
+    });
     if (fs.existsSync(outputPath) && fs.statSync(outputPath).size > 16_000) {
       return;
     }
@@ -308,6 +329,7 @@ export async function trimLocalVideo(
   }
 
   const args = [
+    "-nostdin",
     "-y",
     "-ss",
     String(startSec),
@@ -315,12 +337,16 @@ export async function trimLocalVideo(
     inputPath,
     "-t",
     String(duration),
+    "-vf",
+    "scale='min(1280,iw)':-2",
     "-c:v",
     "libx264",
     "-preset",
     "ultrafast",
+    "-threads",
+    "2",
     "-crf",
-    "24",
+    "25",
     "-c:a",
     "aac",
     "-b:a",
@@ -329,7 +355,11 @@ export async function trimLocalVideo(
     "+faststart",
     outputPath,
   ];
-  await execFileAsync(tools.ffmpegPath, args, { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 });
+  await execFileAsync(tools.ffmpegPath, args, {
+    timeout: 60_000,
+    killSignal: "SIGKILL",
+    maxBuffer: 8 * 1024 * 1024,
+  });
 }
 
 function getAudioDurationSec(tools: ResolvedMediaTools, filePath: string, fallback: number): number {
@@ -1372,6 +1402,7 @@ export async function renderCaptionedClip(
     }
 
     args = [
+      "-nostdin",
       "-y",
       "-i",
       inputClipPath,
@@ -1395,7 +1426,11 @@ export async function renderCaptionedClip(
     ];
   }
 
-  await execFileAsync(tools.ffmpegPath, args, { timeout: 420_000, maxBuffer: 12 * 1024 * 1024 });
+  await execFileAsync(tools.ffmpegPath, args, {
+    timeout: 420_000,
+    killSignal: "SIGKILL",
+    maxBuffer: 12 * 1024 * 1024,
+  });
   if (!fs.existsSync(outputPath) || fs.statSync(outputPath).size === 0) {
     throw new Error("Rendered video file is empty.");
   }

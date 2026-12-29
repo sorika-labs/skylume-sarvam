@@ -373,8 +373,10 @@ async function runPipelineJob(
       const srcPath = path.join(uploadsDir, project.uploadedFilename);
       if (fs.existsSync(srcPath) && resolvedTools.ffmpeg) {
         try {
+          console.info("[content-studio] trim start", { id: project.id, startSec: project.startSec, endSec: project.endSec });
           await trimLocalVideo(resolvedTools, srcPath, clipPath, project.startSec, project.endSec);
           const sizeMb = (fs.statSync(clipPath).size / (1024 * 1024)).toFixed(1);
+          console.info("[content-studio] trim done", { id: project.id, sizeMb });
           updateStage(project, "ingest", {
             status: "completed",
             detail: `Trimmed local video to ${project.startLabel}–${project.endLabel} (${sizeMb} MB).`,
@@ -382,6 +384,7 @@ async function runPipelineJob(
           addLog(project, `Trimmed local segment (${sizeMb} MB).`);
         } catch (err) {
           const msg = err instanceof Error ? err.message.slice(0, 220) : "Local trim failed";
+          console.warn("[content-studio] trim failed", { id: project.id, msg });
           updateStage(project, "ingest", { status: "failed", detail: msg });
           addLog(project, `Local trim issue: ${msg}`);
         }
