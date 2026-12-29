@@ -429,6 +429,7 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
   const [framingMode, setFramingMode] = useState<FramingMode>('auto')
   const [targetLanguage, setTargetLanguage] = useState('Hindi')
   const [dubbingEnabled, setDubbingEnabled] = useState(false)
+  const [speakerGender, setSpeakerGender] = useState<'auto' | 'male' | 'female'>('auto')
 
   const [showMore, setShowMore] = useState(false)
   const [title, setTitle] = useState('')
@@ -534,6 +535,7 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
       setTranscriptText('')
       setInstructions('')
       setDubbingEnabled(false)
+      setSpeakerGender('auto')
       setCaptionsEnabled(true)
     }
   }, [activeProjectId])
@@ -626,6 +628,7 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
       templateId,
       captionsEnabled,
       dubbingEnabled,
+      speakerGender,
       transcriptText: transcriptText.trim() || undefined,
       instructions: instructions.trim() || undefined,
     })
@@ -976,6 +979,33 @@ export const ContentStudioView = ({ siderCollapsed }: { siderCollapsed: boolean 
                     {dubbingEnabled ? `Dub (${targetLanguage})` : 'Original'}
                   </button>
                 </div>
+
+                {dubbingEnabled ? (
+                  <div className={styles.controlGroup}>
+                    <span className={styles.controlLabel}>Speaker</span>
+                    <div className={styles.segmented}>
+                      {(
+                        [
+                          { id: 'auto', label: 'Auto' },
+                          { id: 'male', label: 'Male' },
+                          { id: 'female', label: 'Female' },
+                        ] as const
+                      ).map((g) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          className={clsx(
+                            styles.segmentBtn,
+                            speakerGender === g.id && styles.segmentBtnActive
+                          )}
+                          onClick={() => setSpeakerGender(g.id)}
+                        >
+                          {g.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               {/* Progressive disclosure for power options */}

@@ -183,6 +183,7 @@ export interface CreateProjectPayload {
   templateId: CaptionTemplateId
   captionsEnabled: boolean
   dubbingEnabled: boolean
+  speakerGender?: 'auto' | 'male' | 'female'
   transcriptText?: string
   instructions?: string
 }

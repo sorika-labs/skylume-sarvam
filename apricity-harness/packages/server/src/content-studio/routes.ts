@@ -100,6 +100,7 @@ export interface ContentProject {
   template: CaptionTemplate;
   captionsEnabled: boolean;
   dubbingEnabled: boolean;
+  speakerGender?: "auto" | "male" | "female";
   instructions: string;
   rangeSpec: RangeDownloadSpec | null;
   tools: MediaToolsStatus;
@@ -563,12 +564,50 @@ async function runPipelineJob(
           }
         }
 
+        const translatedSentences: string[] = [];
+        for (const grp of sentenceGroups) {
+          translatedSentences.push(
+            (await translateTextSarvam(grp.text, project.targetLanguage, detectedLang ?? "auto")).trim() ||
+              grp.text,
+          );
+        }
+
+        // Lock consistent grammatical gender across ALL sentences (fixes "tha" vs "thi" flipping mid-clip!).
+        let finalSentences = translatedSentences;
+        const genderPref = project.speakerGender ?? "auto";
+        if (translatedSentences.length > 0 && hasSarvamKey) {
+          const genderRule =
+            genderPref === "male"
+              ? "The speaker is MALE. Use strictly masculine first-person grammar (e.g., Hindi: 'raha tha', 'karta hoon', 'mera', 'gaya') in EVERY sentence."
+              : genderPref === "female"
+                ? "The speaker is FEMALE. Use strictly feminine first-person grammar (e.g., Hindi: 'rahi thi', 'karti hoon', 'meri', 'gayi') in EVERY sentence."
+                : "Infer the single most likely speaker gender from the whole transcript (default to masculine when ambiguous in Hindi/Marathi/Punjabi) and keep it 100% CONSISTENT across EVERY sentence — NEVER switch between 'tha'/'thi' or 'raha'/'rahi' mid-clip.";
+          try {
+            const polished = await callSarvamJson<{ lines?: string[] }>(
+              `You are a native ${project.targetLanguage} copy editor polishing spoken video subtitles and voiceover. ` +
+                `${genderRule} Keep meaning accurate, natural, and concise for speaking aloud. ` +
+                `Return ONLY JSON: { "lines": ["...", ...] } with the EXACT same array length (${translatedSentences.length}).`,
+              JSON.stringify({ lines: translatedSentences }),
+            );
+            if (
+              Array.isArray(polished?.lines) &&
+              polished.lines.length === translatedSentences.length
+            ) {
+              finalSentences = polished.lines.map(
+                (l, i) => String(l ?? "").trim() || translatedSentences[i]!,
+              );
+              addLog(project, `Locked consistent grammatical gender (${genderPref}) via Sarvam 105B.`);
+            }
+          } catch {
+            // keep Mayura sentence translations cleanly if polish call times out
+          }
+        }
+
         const rebuiltCues: TimedCue[] = [];
         let cSeq = 1;
-        for (const grp of sentenceGroups) {
-          const translated = (
-            await translateTextSarvam(grp.text, project.targetLanguage, detectedLang ?? "auto")
-          ).trim() || grp.text;
+        for (let gIdx = 0; gIdx < sentenceGroups.length; gIdx++) {
+          const grp = sentenceGroups[gIdx]!;
+          const translated = finalSentences[gIdx] ?? grp.text;
           const words = translated.split(/\s+/).filter(Boolean);
           const span = Math.max(0.4, grp.endSec - grp.startSec);
           for (let wIdx = 0; wIdx < words.length; wIdx += maxWords) {
@@ -679,6 +718,7 @@ async function runPipelineJob(
           dubbedPath,
           detectedLang ?? "en-IN",
           Math.min(5, Math.max(3, project.template.maxWordsPerLine || 4)),
+          project.speakerGender ?? "auto",
         );
         if (dubRes.ok) {
           videoInputForRender = dubbedPath;
@@ -1083,6 +1123,7 @@ export function mountContentStudioRoutes(app: Hono): void {
       templateId?: unknown;
       captionsEnabled?: unknown;
       dubbingEnabled?: unknown;
+      speakerGender?: unknown;
       transcriptText?: unknown;
       instructions?: unknown;
     };
@@ -1183,6 +1224,10 @@ export function mountContentStudioRoutes(app: Hono): void {
     );
     const captionsEnabled = body.captionsEnabled !== false;
     const dubbingEnabled = Boolean(body.dubbingEnabled);
+    const speakerGender: "auto" | "male" | "female" =
+      body.speakerGender === "male" || body.speakerGender === "female"
+        ? body.speakerGender
+        : "auto";
     const manualTranscript =
       typeof body.transcriptText === "string" ? body.transcriptText.trim() : "";
     const instructions = typeof body.instructions === "string" ? body.instructions.trim() : "";
@@ -1228,6 +1273,7 @@ export function mountContentStudioRoutes(app: Hono): void {
       template,
       captionsEnabled,
       dubbingEnabled,
+      speakerGender,
       instructions,
       rangeSpec:
         sourceType === "youtube" ? buildRangeDownloadSpec(sourceUrl, startSec, endSec) : null,
