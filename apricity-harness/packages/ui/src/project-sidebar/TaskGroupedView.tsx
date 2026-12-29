@@ -1,4 +1,6 @@
 import { buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
+import { CloudTaskListRows } from "@/CloudHistoryModal.js";
 import { useComposerClientNamespace } from "@/hooks/useServices.js";
 import { readComposerWorkspaceScope } from "@/v4/composer/composerDraftStore.js";
 import {
@@ -514,10 +516,27 @@ export function TaskGroupedView({
               )
             }
           />
-          {drag.view.nodes.length === 0 && draftGroupId === undefined && !loading && (
-            <div className="px-3 py-2 text-ui-base text-foreground-subtle">
-              {intl.formatMessage({ id: "taskList.noTasks" })}
-            </div>
+          {!isDesktopRuntime() ? (
+            <CloudTaskListRows
+              excludeTitles={drag.view.nodes.flatMap((n) =>
+                n.type === "task" ? [n.task.title ?? ""] : [],
+              )}
+              fallbackEmpty={
+                drag.view.nodes.length === 0 && draftGroupId === undefined && !loading ? (
+                  <div className="px-3 py-2 text-ui-base text-foreground-subtle">
+                    {intl.formatMessage({ id: "taskList.noTasks" })}
+                  </div>
+                ) : null
+              }
+            />
+          ) : (
+            drag.view.nodes.length === 0 &&
+            draftGroupId === undefined &&
+            !loading && (
+              <div className="px-3 py-2 text-ui-base text-foreground-subtle">
+                {intl.formatMessage({ id: "taskList.noTasks" })}
+              </div>
+            )
           )}
           {organization.error && (
             <p role="alert" className="px-3 text-ui-sm text-destructive">

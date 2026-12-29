@@ -1,8 +1,8 @@
 import { Check, Copy, History, Search, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { RichMarkdownMessage } from "./RichMarkdownMessage.js";
 
-interface CloudConversation {
+export interface CloudConversation {
   id: string;
   title: string;
   model?: string;
@@ -24,6 +24,118 @@ function formatDate(iso?: string): string {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+function formatCompactAge(iso?: string): string {
+  if (!iso) return "";
+  const ms = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(ms) || ms < 60_000) return "now";
+  const mins = Math.floor(ms / 60_000);
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  return `${Math.floor(hrs / 24)}d`;
+}
+
+/**
+ * Renders saved Supabase conversations natively inside the sidebar Task list
+ * so chats remain visible and clickable even after server rebuilds.
+ */
+export function CloudTaskListRows({
+  excludeTitles,
+  fallbackEmpty,
+}: {
+  excludeTitles: string[];
+  fallbackEmpty: ReactNode;
+}) {
+  const [chats, setChats] = useState<CloudConversation[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const fetchList = useCallback(async () => {
+    try {
+      const resp = await fetch("/api/chats", { cache: "no-store" });
+      if (!resp.ok) {
+        setChats([]);
+        return;
+      }
+      const data = (await resp.json()) as { conversations?: CloudConversation[] };
+      const list = (Array.isArray(data.conversations) ? data.conversations : []).filter(
+        (c) => c && c.model !== "ws-acl" && !c.title?.startsWith("ws:"),
+      );
+      setChats(list);
+    } catch {
+      setChats([]);
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchList();
+    const onAuth = () => void fetchList();
+    window.addEventListener("apricity-auth-change", onAuth);
+    return () => window.removeEventListener("apricity-auth-change", onAuth);
+  }, [fetchList]);
+
+  const excludeSet = new Set(excludeTitles.map((t) => t.trim().toLowerCase()).filter(Boolean));
+  const visible = chats.filter((c) => !excludeSet.has((c.title || "").trim().toLowerCase()));
+
+  if (!loaded || visible.length === 0) {
+    return (
+      <>
+        {fallbackEmpty}
+        <CloudHistoryModal
+          open={Boolean(selectedId)}
+          initialChatId={selectedId}
+          onClose={() => {
+            setSelectedId(null);
+            void fetchList();
+          }}
+        />
+      </>
+    );
+  }
+
+  return (
+    <div className="space-y-0.5 px-1 pb-2">
+      {visible.map((chat) => (
+        <div key={chat.id} className="group relative flex items-center">
+          <button
+            type="button"
+            onClick={() => setSelectedId(chat.id)}
+            className="flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 pr-7 text-left text-[13px] text-foreground transition hover:bg-selected/70"
+          >
+            <span className="min-w-0 flex-1 truncate">{chat.title || "Untitled chat"}</span>
+            <span className="shrink-0 text-[11px] tabular-nums text-foreground-subtlest group-hover:hidden">
+              {formatCompactAge(chat.updated_at || chat.created_at)}
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-label={`Delete ${chat.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              void fetch(`/api/chats/${encodeURIComponent(chat.id)}`, { method: "DELETE" }).then(() =>
+                setChats((prev) => prev.filter((x) => x.id !== chat.id)),
+              );
+            }}
+            className="absolute right-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-foreground-subtlest opacity-0 transition hover:bg-selected hover:text-destructive group-hover:opacity-100"
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+      <CloudHistoryModal
+        open={Boolean(selectedId)}
+        initialChatId={selectedId}
+        onClose={() => {
+          setSelectedId(null);
+          void fetchList();
+        }}
+      />
+    </div>
+  );
+}
+
 /**
  * Permanent Supabase-backed chat history viewer inside Apricity Web.
  * Ensures every mirrored conversation survives server rebuilds and stays
@@ -31,9 +143,11 @@ function formatDate(iso?: string): string {
  */
 export function CloudHistoryModal({
   open,
+  initialChatId,
   onClose,
 }: {
   open: boolean;
+  initialChatId?: string | null;
   onClose: () => void;
 }) {
   const [chats, setChats] = useState<CloudConversation[]>([]);
@@ -63,13 +177,17 @@ export function CloudHistoryModal({
         (c) => c && c.model !== "ws-acl" && !c.title?.startsWith("ws:"),
       );
       setChats(list);
-      setActiveId((prev) => (prev && list.some((x) => x.id === prev) ? prev : list[0]?.id ?? null));
+      setActiveId((prev) => {
+        if (initialChatId && list.some((x) => x.id === initialChatId)) return initialChatId;
+        if (prev && list.some((x) => x.id === prev)) return prev;
+        return list[0]?.id ?? null;
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load cloud history.");
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [initialChatId]);
 
   const loadMessages = useCallback(async (id: string) => {
     setLoadingMsgs(true);

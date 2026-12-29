@@ -1,8 +1,7 @@
-import { CalendarClock, Film, History } from "lucide-react";
-import { memo, useState } from "react";
+import { CalendarClock, Film } from "lucide-react";
+import { memo } from "react";
 import { TID_AUTOMATIONS_OPEN } from "@apricity/shared/test-ids";
 import { isDesktopRuntime } from "@/lib/interfaceMode.js";
-import { CloudHistoryModal } from "@/CloudHistoryModal.js";
 import type { ProjectSidebarProps } from "@/project-sidebar/contract.js";
 import { Button } from "@/components/ui/button.js";
 import { NewTaskButtonGroup } from "@/NewTaskButtonGroup.js";
@@ -34,7 +33,6 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
 }) {
   const { intl } = useApricityIntl();
   const openContentStudio = useWorkspaceModeStore((state) => state.openContentStudio);
-  const [cloudHistoryOpen, setCloudHistoryOpen] = useState(false);
   const deviceNavigation = props.webRemoteControlWorkspaceSwitcher?.deviceNavigation;
   return (
     <div
@@ -71,19 +69,6 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
           Content Studio
         </Button>
       ) : null}
-      {!isDesktopRuntime() && !props.isWebRemoteControl ? (
-        <Button
-          variant="ghost"
-          size="lg"
-          className="w-full justify-start gap-2.5 px-2.5"
-          data-testid="cloud-history-sidebar-open"
-          onClick={() => setCloudHistoryOpen(true)}
-        >
-          <History className="size-4" />
-          Cloud history
-        </Button>
-      ) : null}
-      <CloudHistoryModal open={cloudHistoryOpen} onClose={() => setCloudHistoryOpen(false)} />
       {/* 扩展导航条目（nav.primary）：手机远控与「插件市场」一同隐藏；逻辑都在 extension-slots。 */}
       {!props.isWebRemoteControl && props.navPrimarySlot ? (
         <NavPrimarySlot
