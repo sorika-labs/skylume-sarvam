@@ -287,13 +287,51 @@ function mirrorWsConversationEvent(
 ): void {
   const convId = deterministicUuid(`ws-chat:${ownerId}:${sessionId}`);
   const meta = wsSessionMetaCache.get(convId) ?? { title: "New chat", model: "sarvam-105b" };
-  const rawDeltas = Array.isArray(evt["deltas"])
-    ? (evt["deltas"] as unknown[])
-    : evt["delta"] && typeof evt["delta"] === "object"
-      ? [evt["delta"]]
-      : evt["op"]
-        ? [evt]
-        : [];
+  // Unwrap TopicWireFrame.frame -> TopicFrame.payload ({ kind: "deltas" | "snapshot" }).
+  const inner =
+    evt["frame"] && typeof evt["frame"] === "object"
+      ? (evt["frame"] as Record<string, unknown>)
+      : evt;
+  const payloadObj =
+    inner["payload"] && typeof inner["payload"] === "object"
+      ? (inner["payload"] as Record<string, unknown>)
+      : inner;
+
+  const rawDeltas = Array.isArray(payloadObj["deltas"])
+    ? (payloadObj["deltas"] as unknown[])
+    : Array.isArray(inner["deltas"])
+      ? (inner["deltas"] as unknown[])
+      : payloadObj["delta"] && typeof payloadObj["delta"] === "object"
+        ? [payloadObj["delta"]]
+        : inner["op"]
+          ? [inner]
+          : [];
+
+  // Also capture title/completed rows from initial snapshot frames.
+  if (payloadObj["kind"] === "snapshot" && payloadObj["snapshot"] && typeof payloadObj["snapshot"] === "object") {
+    const snap = payloadObj["snapshot"] as Record<string, unknown>;
+    const snapMeta = snap["meta"] as Record<string, unknown> | undefined;
+    const snapTitle = typeof snapMeta?.["title"] === "string" ? snapMeta["title"].trim() : "";
+    if (snapTitle && snapTitle !== meta.title) {
+      meta.title = snapTitle.slice(0, 120);
+      wsSessionMetaCache.set(convId, meta);
+      void upsertConversationToSupabase({
+        id: convId,
+        owner_id: ownerId,
+        title: meta.title,
+        model: meta.model,
+        reasoning_effort: "high",
+        updated_at: new Date().toISOString(),
+      }).catch(() => {});
+    }
+    if (Array.isArray(snap["rows"])) {
+      for (const r of snap["rows"]) {
+        if (r && typeof r === "object") {
+          rawDeltas.push({ op: "row.upserted", row: r });
+        }
+      }
+    }
+  }
 
   for (const item of rawDeltas) {
     if (!item || typeof item !== "object") continue;
