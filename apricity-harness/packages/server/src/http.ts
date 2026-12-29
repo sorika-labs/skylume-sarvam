@@ -257,7 +257,167 @@ function extractSessionIdFromConversationTopic(topic: unknown): string | null {
   return sid ? sid : null;
 }
 
-function wrapAgentServiceForPublicWeb(baseService: unknown, ownerId: string | null): unknown {
+const mirroredWsItems = new Set<string>();
+const wsSessionMetaCache = new Map<string, { title: string; model: string }>();
+
+function deterministicUuid(seed: string): string {
+  const hex = createHash("sha256").update(seed).digest("hex").slice(0, 32).split("");
+  hex[12] = "4";
+  const variant = parseInt(hex[16]!, 16);
+  hex[16] = ((variant & 0x3) | 0x8).toString(16);
+  const s = hex.join("");
+  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20, 32)}`;
+}
+
+function trackMirrorKey(key: string): boolean {
+  if (mirroredWsItems.has(key)) return false;
+  if (mirroredWsItems.size > 5000) {
+    const first = mirroredWsItems.values().next().value;
+    if (first) mirroredWsItems.delete(first);
+  }
+  mirroredWsItems.add(key);
+  return true;
+}
+
+function mirrorWsConversationEvent(
+  ownerId: string,
+  sessionId: string,
+  evt: Record<string, unknown>,
+  onMirrorUsage?: (ownerId: string, modelId: string, rawTokens: number) => void,
+): void {
+  const convId = deterministicUuid(`ws-chat:${ownerId}:${sessionId}`);
+  const meta = wsSessionMetaCache.get(convId) ?? { title: "New chat", model: "sarvam-105b" };
+  const rawDeltas = Array.isArray(evt["deltas"])
+    ? (evt["deltas"] as unknown[])
+    : evt["delta"] && typeof evt["delta"] === "object"
+      ? [evt["delta"]]
+      : evt["op"]
+        ? [evt]
+        : [];
+
+  for (const item of rawDeltas) {
+    if (!item || typeof item !== "object") continue;
+    const d = item as Record<string, unknown>;
+    const op = typeof d["op"] === "string" ? d["op"] : "";
+
+    if (op === "state.updated") {
+      const patch = d["patch"] as Record<string, unknown> | undefined;
+      const patchMeta = patch?.["meta"] as Record<string, unknown> | undefined;
+      const nextTitle = typeof patchMeta?.["title"] === "string" ? patchMeta["title"].trim() : "";
+      if (nextTitle && nextTitle !== meta.title) {
+        meta.title = nextTitle.slice(0, 120);
+        wsSessionMetaCache.set(convId, meta);
+        void upsertConversationToSupabase({
+          id: convId,
+          owner_id: ownerId,
+          title: meta.title,
+          model: meta.model,
+          reasoning_effort: "high",
+          updated_at: new Date().toISOString(),
+        }).catch(() => {});
+      }
+      continue;
+    }
+
+    if (op !== "row.upserted" && op !== "row.appended") continue;
+    const row = d["row"] as Record<string, unknown> | undefined;
+    if (!row) continue;
+    const kind = typeof row["kind"] === "string" ? row["kind"] : "";
+    const rowId = row["rowId"];
+    const state = typeof row["state"] === "string" ? row["state"] : "";
+    const text = typeof row["text"] === "string" ? row["text"].trim() : "";
+
+    if (kind === "assistantText" && state === "complete" && text && rowId != null) {
+      const key = `${ownerId}:${sessionId}:assistant:${String(rowId)}`;
+      if (!trackMirrorKey(key)) continue;
+      const modelId =
+        typeof row["model"] === "string" && row["model"].trim()
+          ? row["model"].trim()
+          : meta.model;
+      meta.model = modelId;
+      wsSessionMetaCache.set(convId, meta);
+      void upsertConversationToSupabase({
+        id: convId,
+        owner_id: ownerId,
+        title: meta.title,
+        model: modelId,
+        reasoning_effort: "high",
+        updated_at: new Date().toISOString(),
+      })
+        .then(() =>
+          insertMessageToSupabase({
+            conversation_id: convId,
+            owner_id: ownerId,
+            role: "assistant",
+            content: text.slice(0, 40000),
+            metadata: {
+              model: modelId,
+              source: "ws-v4",
+              row_id: rowId,
+            },
+          }),
+        )
+        .catch(() => {});
+      onMirrorUsage?.(ownerId, modelId, Math.max(1, Math.ceil(text.length / 4)));
+    } else if (kind === "reasoning" && state === "complete" && text && rowId != null) {
+      const key = `${ownerId}:${sessionId}:reasoning:${String(rowId)}`;
+      if (!trackMirrorKey(key)) continue;
+      onMirrorUsage?.(ownerId, meta.model, Math.max(1, Math.ceil(text.length / 4)));
+    }
+  }
+}
+
+function mirrorWsUserMessage(
+  ownerId: string,
+  sessionId: string,
+  text: string,
+  modelId: string | undefined,
+  commandId: string | undefined,
+  onMirrorUsage?: (ownerId: string, modelId: string, rawTokens: number) => void,
+): void {
+  const cleanText = text.trim();
+  if (!ownerId || !sessionId || !cleanText) return;
+  const dedupKey = `${ownerId}:${sessionId}:user:${commandId || cleanText.slice(0, 120)}`;
+  if (!trackMirrorKey(dedupKey)) return;
+
+  const convId = deterministicUuid(`ws-chat:${ownerId}:${sessionId}`);
+  const prev = wsSessionMetaCache.get(convId);
+  const resolvedModel =
+    modelId && (modelId === "sarvam-105b" || modelId === "glm5.3-flash")
+      ? modelId
+      : prev?.model ?? "sarvam-105b";
+  const title =
+    prev?.title && prev.title !== "New chat"
+      ? prev.title
+      : cleanText.replace(/\s+/g, " ").slice(0, 72) || "New chat";
+  wsSessionMetaCache.set(convId, { title, model: resolvedModel });
+
+  void upsertConversationToSupabase({
+    id: convId,
+    owner_id: ownerId,
+    title,
+    model: resolvedModel,
+    reasoning_effort: "high",
+    updated_at: new Date().toISOString(),
+  })
+    .then(() =>
+      insertMessageToSupabase({
+        conversation_id: convId,
+        owner_id: ownerId,
+        role: "user",
+        content: cleanText.slice(0, 20000),
+        metadata: { model: resolvedModel, source: "ws-v4" },
+      }),
+    )
+    .catch(() => {});
+  onMirrorUsage?.(ownerId, resolvedModel, Math.max(1, Math.ceil(cleanText.length / 4)));
+}
+
+function wrapAgentServiceForPublicWeb(
+  baseService: unknown,
+  ownerId: string | null,
+  onMirrorUsage?: (ownerId: string, modelId: string, rawTokens: number) => void,
+): unknown {
   const target = baseService as Record<string | symbol, unknown>;
   const NOOP_EVENT = () => ({ dispose: () => {} });
 
@@ -301,6 +461,10 @@ function wrapAgentServiceForPublicWeb(baseService: unknown, ownerId: string | nu
                 const frameSid = extractSessionIdFromConversationTopic(rec?.["topic"]);
                 if (frameSid && !wsOwnerRegistry.isOwnedBy(frameSid, ownerId)) {
                   return;
+                }
+                const mirrorSid = frameSid ?? sid;
+                if (ownerId && mirrorSid && rec) {
+                  mirrorWsConversationEvent(ownerId, mirrorSid, rec, onMirrorUsage);
                 }
                 listener.call(thisArgs, evt);
               },
@@ -368,6 +532,29 @@ function wrapAgentServiceForPublicWeb(baseService: unknown, ownerId: string | nu
               cmdType: ack.result.type,
               status: ack.status,
             });
+            const payload = rawEnvelope?.["payload"] as Record<string, unknown> | undefined;
+            const firstInput = payload?.["firstInput"] as Record<string, unknown> | undefined;
+            const firstText = typeof firstInput?.["text"] === "string" ? firstInput["text"] : "";
+            const firstModelSel = firstInput?.["modelSelection"] as Record<string, unknown> | undefined;
+            const firstModel = typeof firstModelSel?.["modelId"] === "string" ? firstModelSel["modelId"] : undefined;
+            const cmdId = typeof rawEnvelope?.["commandId"] === "string" ? rawEnvelope["commandId"] : undefined;
+            if (firstText.trim()) {
+              mirrorWsUserMessage(ownerId, ack.result.sessionId, firstText, firstModel, cmdId, onMirrorUsage);
+            }
+          } else if (
+            ownerId &&
+            ack?.status === "accepted" &&
+            cmdType === "sendText" &&
+            targetSid
+          ) {
+            const payload = rawEnvelope?.["payload"] as Record<string, unknown> | undefined;
+            const sendText = typeof payload?.["text"] === "string" ? payload["text"] : "";
+            const modelSel = payload?.["modelSelection"] as Record<string, unknown> | undefined;
+            const sendModel = typeof modelSel?.["modelId"] === "string" ? modelSel["modelId"] : undefined;
+            const cmdId = typeof rawEnvelope?.["commandId"] === "string" ? rawEnvelope["commandId"] : undefined;
+            if (sendText.trim()) {
+              mirrorWsUserMessage(ownerId, targetSid, sendText, sendModel, cmdId, onMirrorUsage);
+            }
           } else if (cmdType === "createSession" && ack?.status !== "accepted") {
             console.warn("[ws-acl] v4 createSession non-accepted ack", {
               status: ack?.status ?? null,
@@ -545,6 +732,7 @@ function setupChannelServer(
   workspaceIdentityMapper?: SourceServerWorkspaceIdentityMapper,
   resourcePeers?: TopicResourcePeers,
   publicWebOwnerId?: string | null,
+  onMirrorUsage?: (ownerId: string, modelId: string, rawTokens: number) => void,
 ) {
   const socket = wrapWebSocket(ws);
   const protocol = new SocketProtocol(socket);
@@ -573,7 +761,7 @@ function setupChannelServer(
     overrides.set(
       IApricityAgentService.channelName,
       isPublicWebScope
-        ? wrapAgentServiceForPublicWeb(connectionScope.service, publicWebOwnerId)
+        ? wrapAgentServiceForPublicWeb(connectionScope.service, publicWebOwnerId, onMirrorUsage)
         : connectionScope.service,
     );
   }
@@ -2570,6 +2758,11 @@ export function createHttpServer(
             options.workspaceIdentityMapper,
             undefined,
             ownerId,
+            isPublicWebMode
+              ? (oid, mid, rawTok) => {
+                  void recordDailyUsage(oid, mid, rawTok);
+                }
+              : undefined,
           );
         },
       };
