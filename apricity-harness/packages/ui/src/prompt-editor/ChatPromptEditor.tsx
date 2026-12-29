@@ -8,6 +8,7 @@ import type {
   ReactNode,
 } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import { TID_CHAT_SEND_BUTTON } from "@apricity/shared/test-ids";
 import { ArrowUpIcon, Hand, XIcon } from "lucide-react";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
@@ -402,7 +403,7 @@ export function ChatPromptEditor({
         workspaceIdentity={workspaceIdentity}
         sessionId={taskId}
         container={resolvedTriggerPanelContainer}
-        showPlugins={enableMentionPanel !== false}
+        showPlugins={isDesktopRuntime() && enableMentionPanel !== false}
       />
     </span>
   ) : null;

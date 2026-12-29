@@ -1,4 +1,5 @@
 import type { DraftPluginUiOpenRequest } from "@/plugin-ui/contract.js";
+import { isDesktopRuntime } from "@/lib/interfaceMode.js";
 import { usePaneLayoutStore } from "@/v4/paneLayoutStore.js";
 import { useWorkbenchGroupStore } from "@/v4/workbenchGroupStore.js";
 /* eslint-disable max-lines -- workspace shell 当前集中编排 sidebar、chat、terminal 和 browser pane 的布局联动，先保持单文件收口，避免为满足行数限制打散关键布局状态。*/
@@ -1733,7 +1734,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
           onConnectRemote={onConnectRemote}
           onCancelRemote={onCancelRemoteProject}
         >
-          {isOfficeMode && !isWebRemoteControlShell ? (
+          {isDesktopRuntime() && isOfficeMode && !isWebRemoteControlShell ? (
             <WorkspacePluginPreview
               onOpen={handleOpenPluginStore}
               onSelectPlugin={handleSelectComposerPlugin}

@@ -284,6 +284,10 @@ const DESKTOP_ONLY_SETTINGS_SECTIONS = new Set<SettingsSectionId>([
   "dataSync",
   "shares",
   "worktrees",
+  "plugin",
+  "mcp",
+  "subagents",
+  "automations",
 ]);
 
 export function isSettingsSectionAvailable(
